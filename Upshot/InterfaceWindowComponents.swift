@@ -40,11 +40,23 @@ struct InterfaceSectionHeader: View {
     }
 }
 
+private struct SectionTextLeadingOutdentKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 0
+}
+
+extension EnvironmentValues {
+    var sectionTextLeadingOutdent: CGFloat {
+        get { self[SectionTextLeadingOutdentKey.self] }
+        set { self[SectionTextLeadingOutdentKey.self] = newValue }
+    }
+}
+
 struct InterfaceSection<Content: View>: View {
     let title: String?
     var detail: String? = nil
     var footer: String? = nil
     @ViewBuilder var content: () -> Content
+    @Environment(\.sectionTextLeadingOutdent) private var sectionTextLeadingOutdent
 
     init(_ title: String?, detail: String? = nil, footer: String? = nil, @ViewBuilder content: @escaping () -> Content) {
         self.title = title
@@ -59,6 +71,7 @@ struct InterfaceSection<Content: View>: View {
         } header: {
             if let title {
                 InterfaceSectionHeader(title, detail: detail)
+                    .offset(x: -sectionTextLeadingOutdent)
             }
         } footer: {
             if let footer {
@@ -66,6 +79,7 @@ struct InterfaceSection<Content: View>: View {
                     .font(.dsCaption)
                     .foregroundStyle(Palette.secondaryLabel)
                     .fixedSize(horizontal: false, vertical: true)
+                    .offset(x: -sectionTextLeadingOutdent)
             }
         }
     }

@@ -95,9 +95,6 @@ final class SettingsNavigation {
 struct SettingsView: View {
     @State private var navigation = SettingsNavigation.shared
     @State private var permissions = SettingsPermissions()
-    @State private var navigationHistory: [SettingsTab] = [.general]
-    @State private var historyIndex = 0
-    @State private var isHistoryNavigation = false
 
     var body: some View {
         NavigationSplitView(columnVisibility: .constant(.all)) {
@@ -116,71 +113,10 @@ struct SettingsView: View {
         .navigationTitle("Settings")
         .navigationSplitViewStyle(.balanced)
         .frame(minWidth: 660, minHeight: 540)
-        .toolbar {
-            ToolbarItemGroup(placement: .navigation) {
-                Button {
-                    goBack()
-                } label: {
-                    Image(systemName: "chevron.left")
-                }
-                .disabled(!canGoBack)
-                .help("Go Back")
-                .accessibilityLabel("Go Back")
-
-                Button {
-                    goForward()
-                } label: {
-                    Image(systemName: "chevron.right")
-                }
-                .disabled(!canGoForward)
-                .help("Go Forward")
-                .accessibilityLabel("Go Forward")
-            }
-        }
         .onAppear {
-            navigationHistory = [navigation.selectedTab]
-            historyIndex = 0
             permissions.beginWatching()
         }
         .onDisappear { permissions.endWatching() }
-        .onChange(of: navigation.selectedTab) { _, _ in
-            recordNavigation()
-        }
-    }
-
-    private var canGoBack: Bool {
-        historyIndex > 0
-    }
-
-    private var canGoForward: Bool {
-        historyIndex < navigationHistory.count - 1
-    }
-
-    private func goBack() {
-        guard canGoBack else { return }
-        isHistoryNavigation = true
-        historyIndex -= 1
-        navigation.selectedTab = navigationHistory[historyIndex]
-        DispatchQueue.main.async { isHistoryNavigation = false }
-    }
-
-    private func goForward() {
-        guard canGoForward else { return }
-        isHistoryNavigation = true
-        historyIndex += 1
-        navigation.selectedTab = navigationHistory[historyIndex]
-        DispatchQueue.main.async { isHistoryNavigation = false }
-    }
-
-    private func recordNavigation() {
-        guard !isHistoryNavigation else { return }
-        let tab = navigation.selectedTab
-        if navigationHistory[historyIndex] == tab { return }
-        if historyIndex < navigationHistory.count - 1 {
-            navigationHistory = Array(navigationHistory.prefix(historyIndex + 1))
-        }
-        navigationHistory.append(tab)
-        historyIndex = navigationHistory.count - 1
     }
 }
 
@@ -404,6 +340,7 @@ private struct SettingsDetailView: View {
             }
         }
         .navigationTitle(tab.title)
+        .environment(\.sectionTextLeadingOutdent, InterfaceMetrics.settingsSectionTextLeadingOutdent)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
