@@ -202,7 +202,7 @@ private struct InterfaceStyleGalleryFormColumn: View {
                     InterfaceValueWithUnitLabel(value: "80", unit: "%", unitSpacing: .none)
                 }
                 InterfaceRow("Row with status") {
-                    InterfaceRowStatusText("Paused until Cloud is set up.")
+                    InterfaceRowStatusText("Paused", help: "Paused until Cloud is set up.")
                     InterfaceValueWithUnitLabel(value: "3", unit: "seconds")
                 }
                 InterfaceRow("Row with icon", systemImage: "mic.fill") {
@@ -247,14 +247,14 @@ private struct InterfaceStyleGalleryFormColumn: View {
                     .interfacePresentedControlState(.disabled)
             }
 
-            InterfaceSection("Shortcut Row") {
+            InterfaceSection("Shortcut Row", footer: "Failure: macOS Screenshot uses this shortcut.", footerIsCritical: true) {
                 InterfaceShortcutRow("Assigned", keys: ["⌥", "1"], onRecord: {}, onClear: {})
                 InterfaceShortcutRow("Hover", keys: ["⌥", "2"], onRecord: {}, onClear: {})
                     .interfacePresentedControlState(.hover)
                 InterfaceShortcutRow("Customized", keys: ["⌃", "⇧", "3"], isCustomized: true, onRecord: {}, onClear: {}, onReset: {})
                 InterfaceShortcutRow("Recording", keys: ["⌥", "4"], isRecording: true, onRecord: {}, onClear: {})
                 InterfaceShortcutRow("Unassigned", keys: nil, onRecord: {}, onClear: {})
-                InterfaceShortcutRow("Failure", keys: ["⇧", "⌘", "5"], failure: "macOS Screenshot uses this shortcut.", onRecord: {}, onClear: {})
+                InterfaceShortcutRow("Failure", keys: ["⇧", "⌘", "5"], onRecord: {}, onClear: {})
                 InterfaceShortcutRow("Disabled", keys: ["⌥", "6"], onRecord: {}, onClear: {})
                     .interfacePresentedControlState(.disabled)
             }

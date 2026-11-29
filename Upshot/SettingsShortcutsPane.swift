@@ -92,7 +92,7 @@ struct SettingsShortcutsPane: View {
             } else {
                 InterfaceFormPage {
                     ForEach(subgroups) { subgroup in
-                        InterfaceSection(subgroup.title) {
+                        InterfaceSection(subgroup.title, footer: failureFooter(for: subgroup.actions), footerIsCritical: true) {
                             ForEach(subgroup.actions) { action in
                                 CaptureHotkeyShortcutRow(action: action, model: model)
                             }
@@ -115,6 +115,13 @@ struct SettingsShortcutsPane: View {
                 SettingsShortcutsSubgroup(id: "\(group.rawValue)-\(index)", title: index == 0 ? group.title : nil, actions: actions)
             }
         }
+    }
+
+    private func failureFooter(for actions: [CaptureHotkeyAction]) -> String? {
+        let failures = actions.compactMap { action in
+            model.isRecording(action) ? nil : model.failure(for: action).map { "\(action.title): \($0)" }
+        }
+        return failures.isEmpty ? nil : failures.joined(separator: "\n")
     }
 
     private func matchesSearch(_ action: CaptureHotkeyAction, group: SettingsShortcutsGroup, query: String) -> Bool {

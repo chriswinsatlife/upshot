@@ -116,7 +116,7 @@ struct SettingsPermissionRow: View {
         let granted = permissions.isGranted(kind)
         InterfaceRow(kind.title, systemImage: kind.systemImage) {
             if !granted && kind.isRequired {
-                InterfaceRowStatusText(kind.detail, isCritical: true)
+                InterfaceRowStatusText("Required", isCritical: true, help: kind.detail)
             }
             ZStack(alignment: .trailing) {
                 if granted {

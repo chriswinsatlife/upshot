@@ -67,7 +67,7 @@ struct CloudSettingsPane: View {
             InterfaceSection(nil) {
                 DisclosureGroup(isExpanded: $setupGuideExpanded.animation(reduceMotion ? nil : .fold)) {
                     InterfaceRow("1. Copy the upload token") {}
-                    InterfaceRow("2. Click Deploy to Cloudflare and paste the upload token as UPLOAD_TOKEN") {}
+                    InterfaceRow("2. Click Deploy to Cloudflare and paste the token") {}
                     InterfaceRow("3. Paste the worker URL and click Verify") {}
                     SetupVideoPlayer()
                         .frame(height: 200)

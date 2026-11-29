@@ -35,7 +35,7 @@ private struct ScreenshotAfterCaptureRow: View {
         if action == .upload && !CloudCredentialStore.shared.isConfigured {
             InterfaceRow(action.title) {
                 if isOn {
-                    InterfaceRowStatusText("Paused until Cloud is set up.")
+                    InterfaceRowStatusText("Paused", help: "Paused until Cloud is set up.")
                 }
                 InterfaceActionButton("Set Up Cloud…") { SettingsWindowController.show(tab: .cloud) }
                 InspectorToggle(action.title, isOn: $isOn)
@@ -74,7 +74,7 @@ private struct AfterCaptureToggleRow: View {
         let needsCloud = action == .upload && !isCloudConfigured
         return InterfaceRow(title) {
             if needsCloud && isOn {
-                InterfaceRowStatusText("Paused until Cloud is set up.")
+                InterfaceRowStatusText("Paused", help: "Paused until Cloud is set up.")
             }
             if needsCloud {
                 InterfaceActionButton("Set Up Cloud…") { SettingsWindowController.show(tab: .cloud) }

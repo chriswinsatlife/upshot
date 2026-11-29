@@ -120,7 +120,6 @@ struct CaptureHotkeyShortcutRow: View {
             keys: model.shortcut(for: action)?.displayTokens,
             isRecording: isRecording,
             isCustomized: model.isCustomized(action),
-            failure: isRecording ? nil : model.failure(for: action),
             onRecord: { model.toggleRecording(for: action) },
             onClear: { model.clear(action) },
             onReset: { model.reset(action) }

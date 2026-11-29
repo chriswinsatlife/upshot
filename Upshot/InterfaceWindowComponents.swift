@@ -157,12 +157,14 @@ struct InterfaceRow<Trailing: View>: View {
 struct InterfaceRowStatusText: View {
     let text: String
     var isCritical = false
+    var help: String? = nil
 
     @Environment(\.isEnabled) private var isEnabled
 
-    init(_ text: String, isCritical: Bool = false) {
+    init(_ text: String, isCritical: Bool = false, help: String? = nil) {
         self.text = text
         self.isCritical = isCritical
+        self.help = help
     }
 
     var body: some View {
@@ -172,7 +174,7 @@ struct InterfaceRowStatusText: View {
             .lineLimit(1)
             .truncationMode(.tail)
             .layoutPriority(-1)
-            .help(text)
+            .help(help ?? text)
     }
 }
 
@@ -295,7 +297,6 @@ struct InterfaceShortcutRow: View {
     let keys: [String]?
     var isRecording = false
     var isCustomized = false
-    var failure: String? = nil
     let onRecord: () -> Void
     var onClear: (() -> Void)? = nil
     var onReset: (() -> Void)? = nil
@@ -305,7 +306,6 @@ struct InterfaceShortcutRow: View {
         keys: [String]?,
         isRecording: Bool = false,
         isCustomized: Bool = false,
-        failure: String? = nil,
         onRecord: @escaping () -> Void,
         onClear: (() -> Void)? = nil,
         onReset: (() -> Void)? = nil
@@ -314,7 +314,6 @@ struct InterfaceShortcutRow: View {
         self.keys = keys
         self.isRecording = isRecording
         self.isCustomized = isCustomized
-        self.failure = failure
         self.onRecord = onRecord
         self.onClear = onClear
         self.onReset = onReset
@@ -322,9 +321,6 @@ struct InterfaceShortcutRow: View {
 
     var body: some View {
         InterfaceRow(title) {
-            if let failure {
-                InterfaceRowStatusText(failure, isCritical: true)
-            }
             if isCustomized, !isRecording, let onReset {
                 InterfaceResetButton(help: "Restore the default shortcut", action: onReset)
             }
