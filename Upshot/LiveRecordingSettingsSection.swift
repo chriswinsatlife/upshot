@@ -23,8 +23,7 @@ struct LiveRecordingSettingsSection: View {
 
             if doNotDisturb {
                 InterfaceTextFieldRow(
-                    "Focus shortcut",
-                    detail: "A Shortcuts shortcut that turns on Do Not Disturb and restores Focus.",
+                    "Focus shortcut in Shortcuts",
                     prompt: "Upshot Recording Focus",
                     text: $focusShortcutName
                 )
@@ -32,7 +31,7 @@ struct LiveRecordingSettingsSection: View {
         }
 
         InterfaceSection("Keystrokes") {
-            InterfaceToggleRow("Record typed keys", detail: "Shortcuts are always recorded.", isOn: $capturesTypedKeys)
+            InterfaceToggleRow("Record typed keys", isOn: $capturesTypedKeys)
         }
     }
 

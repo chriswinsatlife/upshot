@@ -34,12 +34,8 @@ struct SettingsGeneralPane: View {
 
     var body: some View {
         InterfaceFormPage {
-            InterfaceSection("App") {
-                Toggle(isOn: launchAtLoginBinding) {
-                    InterfaceRowLabel("Launch at login", detail: launchAtLoginDetail, detailIsCritical: launchAtLoginError != nil)
-                }
-                .frame(minHeight: InterfaceMetrics.rowMinimumHeight)
-
+            InterfaceSection("App", footer: launchAtLoginDetail, footerIsCritical: launchAtLoginError != nil) {
+                InterfaceToggleRow("Launch at login", isOn: launchAtLoginBinding)
                 InterfaceToggleRow("Show menu bar icon", isOn: $showMenuBarIcon)
                 InterfaceToggleRow("Show Dock icon", isOn: showDockIconBinding)
                 InterfaceToggleRow("Play sounds", isOn: $playSounds)

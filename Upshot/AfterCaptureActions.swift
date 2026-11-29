@@ -28,18 +28,6 @@ enum AfterCaptureAction: String, CaseIterable, Identifiable {
         }
     }
 
-    var subtitle: String {
-        switch self {
-        case .showOverlay: "Show the floating preview card after capturing."
-        case .copy: "Copy the capture to the clipboard."
-        case .save: "Automatically save the capture to the export folder."
-        case .upload: "Upload to your cloud and copy the share link."
-        case .annotate: "Jump straight into the annotation editor."
-        case .pin: "Pin the screenshot on top of everything for reference."
-        case .openVideoEditor: "Edit the clip, background, camera, audio, and zooms in one place."
-        }
-    }
-
     static func actions(for type: AfterCaptureType) -> [AfterCaptureAction] {
         switch type {
         case .screenshot:

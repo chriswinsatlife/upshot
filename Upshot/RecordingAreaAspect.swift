@@ -40,19 +40,6 @@ nonisolated struct RecordingAreaAspect: Equatable, Hashable, Sendable {
         return "\(Self.format(ratio)):1"
     }
 
-    /// What a preset is for, shown under its ratio in the menu.
-    var purpose: String? {
-        switch (width, height) {
-        case (16, 9): "YouTube, presentations"
-        case (16, 10): "Mac displays"
-        case (4, 3): "Classic"
-        case (1, 1): "Square posts"
-        case (4, 5): "Instagram feed"
-        case (9, 16): "Reels, Shorts, TikTok"
-        default: nil
-        }
-    }
-
     static let landscapePresets = [RecordingAreaAspect(16, 9), RecordingAreaAspect(16, 10), RecordingAreaAspect(4, 3)]
     static let square = RecordingAreaAspect(1, 1)
     static let portraitPresets = [RecordingAreaAspect(4, 5), RecordingAreaAspect(9, 16)]

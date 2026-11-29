@@ -360,7 +360,7 @@ struct StudioInspector: View {
                     Button("Change source", action: chooseCameraFootage)
                 }
             } else {
-                InterfaceRowLabel("Add a webcam video", detail: "Use your recorded camera or add a video to appear alongside your screen.")
+                InterfaceRowLabel("Add a webcam video")
                 Button("Upload footage", action: chooseCameraFootage)
             }
             if model.isLoadingCameraSource { ProgressView().controlSize(.small) }

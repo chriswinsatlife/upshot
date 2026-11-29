@@ -33,10 +33,10 @@ private struct ScreenshotAfterCaptureRow: View {
 
     var body: some View {
         if action == .upload && !CloudCredentialStore.shared.isConfigured {
-            InterfaceRow(
-                action.title,
-                detail: isOn ? "Paused until Cloud is set up." : nil
-            ) {
+            InterfaceRow(action.title) {
+                if isOn {
+                    InterfaceRowStatusText("Paused until Cloud is set up.")
+                }
                 InterfaceActionButton("Set Up Cloud…") { SettingsWindowController.show(tab: .cloud) }
                 InspectorToggle(action.title, isOn: $isOn)
                     .disabled(!isOn)
@@ -50,7 +50,6 @@ private struct ScreenshotAfterCaptureRow: View {
 private struct AfterCaptureToggleRow: View {
     @AppStorage private var isOn: Bool
     private let title: String
-    private let subtitle: String
     private let action: AfterCaptureAction
     private let type: AfterCaptureType
 
@@ -59,7 +58,6 @@ private struct AfterCaptureToggleRow: View {
         self.action = action
         self.type = type
         title = action.title
-        subtitle = action.subtitle
     }
 
     var body: some View {
@@ -74,7 +72,10 @@ private struct AfterCaptureToggleRow: View {
 
     private var recordingRow: some View {
         let needsCloud = action == .upload && !isCloudConfigured
-        return InterfaceRow(title, detail: needsCloud && isOn ? "Paused until Cloud is set up." : nil) {
+        return InterfaceRow(title) {
+            if needsCloud && isOn {
+                InterfaceRowStatusText("Paused until Cloud is set up.")
+            }
             if needsCloud {
                 InterfaceActionButton("Set Up Cloud…") { SettingsWindowController.show(tab: .cloud) }
             }
@@ -88,7 +89,7 @@ private struct AfterCaptureToggleRow: View {
     @ViewBuilder
     private var screenshotRow: some View {
         Toggle(isOn: $isOn) {
-            InterfaceRowLabel(title, detail: subtitle)
+            InterfaceRowLabel(title)
         }
         .toggleStyle(.ink)
         .disabled(action == .upload && !isOn && !CloudCredentialStore.shared.isConfigured)

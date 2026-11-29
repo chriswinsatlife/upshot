@@ -233,16 +233,16 @@ private struct CaptureCodeFeedbackRow: View {
                 .foregroundStyle(Palette.label)
                 .frame(width: InterfaceMetrics.flyoutIconSlotWidth)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: InterfaceMetrics.rowLabelToDetailSpacing) {
-                HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                    Text(title)
-                        .font(.dsBodyEmphasis)
-                        .foregroundStyle(Palette.label)
-                    if let payloadEncoding {
-                        Text(payloadEncoding)
-                            .font(.dsCaption)
-                            .foregroundStyle(Palette.secondaryLabel)
-                    }
+            HStack(alignment: .firstTextBaseline, spacing: Space.s) {
+                Text(title)
+                    .font(.dsBodyEmphasis)
+                    .foregroundStyle(Palette.label)
+                    .fixedSize()
+                if let payloadEncoding {
+                    Text(payloadEncoding)
+                        .font(.dsCaption)
+                        .foregroundStyle(Palette.secondaryLabel)
+                        .fixedSize()
                 }
                 Text(payload)
                     .font(.dsCaption)
@@ -250,6 +250,7 @@ private struct CaptureCodeFeedbackRow: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .textSelection(.enabled)
+                    .help(payload)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             HStack(spacing: Space.xxs) {

@@ -117,7 +117,6 @@ struct CaptureHotkeyShortcutRow: View {
         let isRecording = model.isRecording(action)
         InterfaceShortcutRow(
             action.title,
-            detail: isRecording ? "Include ⌘, ⌥, ⌃, or ⇧. Press Esc to cancel." : nil,
             keys: model.shortcut(for: action)?.displayTokens,
             isRecording: isRecording,
             isCustomized: model.isCustomized(action),

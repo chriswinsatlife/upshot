@@ -17,12 +17,8 @@ private struct TextRecognitionLibrarySection: View {
         InterfaceSection("Library") {
             InterfaceToggleRow("Analyze captures for search and categories", isOn: $analyzeCaptures)
             if analyzeCaptures, CaptureLibraryAnalyzer.isModelAvailable {
-                InterfaceToggleRow(
-                    "Sort existing captures",
-                    detail: "Uses Apple Intelligence. A large Library can take an hour or more.",
-                    isOn: $sortExistingCaptures
-                )
-                .transition(.blurPop)
+                InterfaceToggleRow("Sort existing captures", isOn: $sortExistingCaptures)
+                    .transition(.blurPop)
             }
         }
         .motion(value: analyzeCaptures)

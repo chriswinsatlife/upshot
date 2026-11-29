@@ -33,7 +33,10 @@ private struct ScreenshotCaptureSettingsSection: View {
             InterfaceToggleRow("Show cursor", isOn: $showCursor)
             AreaSelectionSettingsSection()
             InterfaceToggleRow("Hide desktop icons while capturing", isOn: $hideDesktopIcons)
-            InterfaceRow("Desktop icons", detail: desktopIconError, detailIsCritical: desktopIconError != nil) {
+            InterfaceRow("Desktop icons") {
+                if let desktopIconError {
+                    InterfaceRowStatusText(desktopIconError, isCritical: true)
+                }
                 InterfaceActionButton(desktopIconsManuallyHidden ? "Show" : "Hide", action: toggleDesktopIcons)
             }
             InterfaceToggleRow("Trim menu bar from fullscreen captures", isOn: $trimFullscreenMenuBar)

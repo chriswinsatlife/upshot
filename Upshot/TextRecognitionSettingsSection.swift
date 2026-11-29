@@ -10,8 +10,8 @@ struct TextRecognitionSettingsSection: View {
     @State private var languageError: String?
 
     var body: some View {
-        InterfaceSection("Text") {
-            InterfacePickerRow("Language", detail: languageError, selection: $language) {
+        InterfaceSection("Text", footer: languageError, footerIsCritical: languageError != nil) {
+            InterfacePickerRow("Language", selection: $language) {
                 Text("Automatic").tag("")
                 Divider()
                 ForEach(languages, id: \.self) { identifier in

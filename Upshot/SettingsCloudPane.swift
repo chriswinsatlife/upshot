@@ -40,7 +40,7 @@ struct CloudSettingsPane: View {
 
     var body: some View {
         InterfaceFormPage {
-            InterfaceSection("Cloudflare Worker") {
+            InterfaceSection("Cloudflare Worker", footer: connectionFailureMessage, footerIsCritical: true) {
                 uploadTokenRow
 
                 InterfaceRow("Worker") {
@@ -55,7 +55,8 @@ struct CloudSettingsPane: View {
                 workerURLRow
 
                 if isWorkerOutdated, let deployed = deployedWorkerVersion, let latest = latestWorkerVersion {
-                    InterfaceRow("Worker update available", detail: "v\(deployed) → v\(latest)") {
+                    InterfaceRow("Worker update available") {
+                        InterfaceRowStatusText("v\(deployed) → v\(latest)")
                         Button("How to Update") {
                             Self.open(updateGuideURL)
                         }
@@ -66,10 +67,7 @@ struct CloudSettingsPane: View {
             InterfaceSection(nil) {
                 DisclosureGroup(isExpanded: $setupGuideExpanded.animation(reduceMotion ? nil : .fold)) {
                     InterfaceRow("1. Copy the upload token") {}
-                    InterfaceRow(
-                        "2. Click Deploy to Cloudflare",
-                        detail: "Cloudflare clones the worker, creates its R2 and D1 storage, and asks for the UPLOAD_TOKEN secret. Paste the upload token there."
-                    ) {}
+                    InterfaceRow("2. Click Deploy to Cloudflare and paste the upload token as UPLOAD_TOKEN") {}
                     InterfaceRow("3. Paste the worker URL and click Verify") {}
                     SetupVideoPlayer()
                         .frame(height: 200)
@@ -132,7 +130,7 @@ struct CloudSettingsPane: View {
 
     private var workerURLRow: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            InterfaceRow("Worker URL", detail: connectionFailureMessage, detailIsCritical: true) {
+            InterfaceRow("Worker URL") {
                 connectionStatusLabel
                     .motion(.morphQuick, value: workerStatus)
                 Button("Verify") {

@@ -59,7 +59,7 @@ struct SettingsQuickAccessPane: View {
             }
 
             InterfaceSection(nil) {
-                InterfaceToggleRow("Close after dragging", detail: "Hold Option while dragging to keep the card.", isOn: $closeAfterDragging)
+                InterfaceToggleRow("Close after dragging", isOn: $closeAfterDragging)
                 InterfaceToggleRow("Close after uploading", isOn: $closeAfterUploading)
                 InterfacePickerRow("Save button", selection: saveButtonUsesFolderBinding) {
                     Text("Save to Export Folder").tag(true)

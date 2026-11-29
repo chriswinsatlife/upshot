@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -12,6 +13,9 @@ struct ScreenshotOutputSettingsSection: View {
     @AppStorage(UpshotPreferences.screenshotBorderKey) private var border = false
     @AppStorage(UpshotPreferences.screenshotRetinaSuffixKey) private var retinaSuffix = false
     @AppStorage(UpshotPreferences.screenshotAskForNameKey) private var askForName = false
+    @AppStorage(UpshotPreferences.screenshotFilenameTemplateKey) private var filenameTemplate = ScreenshotFileNaming.defaultTemplate
+    @AppStorage(UpshotPreferences.screenshotFilenameCounterKey) private var filenameCounter = 0
+    @State private var fileNamePreviewDate = Date()
 
     private var exportFormat: Binding<ScreenshotExportFormat> {
         Binding(
@@ -60,19 +64,32 @@ struct ScreenshotOutputSettingsSection: View {
             InterfaceToggleRow("Add 1px border", isOn: $border)
         }
 
-        InterfaceSection(nil) {
-            ScreenshotFileNameTemplateRow(scaleToOneX: scaleToOneX)
+        InterfaceSection(nil, footer: fileNameFooter, footerIsCritical: fileNameTemplateError != nil) {
+            ScreenshotFileNameTemplateRow()
+                .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { fileNamePreviewDate = $0 }
             InterfaceToggleRow("Add @2x to Retina file names", isOn: $retinaSuffix)
             InterfaceToggleRow("Ask for a name after every capture", isOn: $askForName)
         }
     }
+
+    private var fileNameTemplateError: String? {
+        ScreenshotFileNaming.templateError(filenameTemplate)
+    }
+
+    private var fileNameFooter: String {
+        fileNameTemplateError ?? ScreenshotFileNaming.captureFileName(
+            date: fileNamePreviewDate,
+            appName: "Safari",
+            captureType: .window,
+            outputScale: scaleToOneX ? 1 : 2,
+            template: filenameTemplate,
+            counter: filenameCounter < Int.max ? max(0, filenameCounter) + 1 : 1
+        )
+    }
 }
 
 private struct ScreenshotFileNameTemplateRow: View {
-    let scaleToOneX: Bool
-
     @AppStorage(UpshotPreferences.screenshotFilenameTemplateKey) private var filenameTemplate = ScreenshotFileNaming.defaultTemplate
-    @AppStorage(UpshotPreferences.screenshotFilenameCounterKey) private var filenameCounter = 0
 
     private let tokenTitles: [String: String] = [
         "{date}": "Date",
@@ -83,48 +100,27 @@ private struct ScreenshotFileNameTemplateRow: View {
     ]
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { timeline in
-            let templateError = ScreenshotFileNaming.templateError(filenameTemplate)
-            InterfaceRow(
-                "File name",
-                detail: templateError ?? previewFileName(date: timeline.date),
-                detailIsCritical: templateError != nil
-            ) {
-                TextField("", text: $filenameTemplate, prompt: Text(ScreenshotFileNaming.defaultTemplate))
-                    .labelsHidden()
-                    .font(.dsBody)
-                    .interfaceFieldChrome()
-                    .frame(width: 200)
-                    .accessibilityLabel("File name template")
-                Menu {
-                    ForEach(ScreenshotFileNaming.tokens, id: \.self) { token in
-                        Button {
-                            filenameTemplate.append(token)
-                        } label: {
-                            Text(tokenTitles[token] ?? token)
-                            Text(token)
-                        }
+        InterfaceRow("File name") {
+            TextField("", text: $filenameTemplate, prompt: Text(ScreenshotFileNaming.defaultTemplate))
+                .labelsHidden()
+                .font(.dsBody)
+                .interfaceFieldChrome()
+                .frame(width: 200)
+                .accessibilityLabel("File name template")
+            Menu {
+                ForEach(ScreenshotFileNaming.tokens, id: \.self) { token in
+                    Button(tokenTitles[token] ?? token) {
+                        filenameTemplate.append(token)
                     }
-                } label: {
-                    Text("Insert")
                 }
-                .menuStyle(.button)
-                .buttonStyle(.interfaceAction)
-                .fixedSize()
-                .accessibilityLabel("Insert file name token")
+            } label: {
+                Text("Insert")
             }
+            .menuStyle(.button)
+            .buttonStyle(.interfaceAction)
+            .fixedSize()
+            .accessibilityLabel("Insert file name token")
         }
-    }
-
-    private func previewFileName(date: Date) -> String {
-        ScreenshotFileNaming.captureFileName(
-            date: date,
-            appName: "Safari",
-            captureType: .window,
-            outputScale: scaleToOneX ? 1 : 2,
-            template: filenameTemplate,
-            counter: filenameCounter < Int.max ? max(0, filenameCounter) + 1 : 1
-        )
     }
 }
 
@@ -152,12 +148,11 @@ struct WindowScreenshotSettingsSection: View {
     }
 
     var body: some View {
-        InterfaceSection("Window Screenshots") {
-            InterfacePickerRow(
-                "Background",
-                detail: backgroundMode == .transparent && exportFormat != .png ? "Transparent padding needs the PNG format." : nil,
-                selection: $windowBackground
-            ) {
+        InterfaceSection(
+            "Window Screenshots",
+            footer: backgroundMode == .transparent && exportFormat != .png ? "Transparent padding needs the PNG format." : nil
+        ) {
+            InterfacePickerRow("Background", selection: $windowBackground) {
                 ForEach(WindowScreenshotBackgroundMode.allCases) { mode in
                     Text(mode.title).tag(mode.rawValue)
                 }
@@ -221,11 +216,7 @@ struct ScreenshotBackgroundPresetSettingsSection: View {
 
     var body: some View {
         InterfaceSection("Background Preset") {
-            InterfacePickerRow(
-                "Apply to screenshots",
-                detail: applyBackgroundPreset ? "Hold Shift while capturing to skip the preset." : nil,
-                selection: presetSelection
-            ) {
+            InterfacePickerRow("Apply to screenshots", selection: presetSelection) {
                 Text("None").tag(String?.none)
                 Divider()
                 Text("Active annotation preset").tag(String?.some(""))

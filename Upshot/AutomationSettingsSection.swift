@@ -13,12 +13,8 @@ struct AutomationSettingsSection: View {
     }
 
     var body: some View {
-        InterfaceSection("Configuration File") {
-            InterfaceRow(
-                configurationFileName,
-                detail: failureMessage,
-                detailIsCritical: failureMessage != nil
-            ) {
+        InterfaceSection("Configuration File", footer: failureMessage, footerIsCritical: failureMessage != nil) {
+            InterfaceRow(configurationFileName) {
                 Button("Reload", action: reloadConfiguration)
                 Button("Reveal in Finder", action: revealConfiguration)
             }

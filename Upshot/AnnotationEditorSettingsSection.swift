@@ -50,11 +50,7 @@ struct AnnotationEditorSettingsSection: View {
                     Text(tool.title).tag(tool.rawValue)
                 }
             }
-            InterfaceToggleRow(
-                "Inverse arrow direction",
-                detail: "Hold ⌥ while drawing to switch direction.",
-                isOn: $inverseArrowDirection
-            )
+            InterfaceToggleRow("Inverse arrow direction", isOn: $inverseArrowDirection)
             InterfaceToggleRow("Smooth drawing", isOn: smoothDrawing)
             InterfaceToggleRow("Draw shadows on annotations", isOn: $objectShadows)
             InterfaceToggleRow("Automatically expand canvas", isOn: $automaticallyExpandCanvas)

@@ -201,7 +201,8 @@ private struct InterfaceStyleGalleryFormColumn: View {
                 InterfaceRow("Row") {
                     InterfaceValueWithUnitLabel(value: "80", unit: "%", unitSpacing: .none)
                 }
-                InterfaceRow("Row with detail", detail: "Detail text appears only when the title is not enough.") {
+                InterfaceRow("Row with status") {
+                    InterfaceRowStatusText("Paused until Cloud is set up.")
                     InterfaceValueWithUnitLabel(value: "3", unit: "seconds")
                 }
                 InterfaceRow("Row with icon", systemImage: "mic.fill") {

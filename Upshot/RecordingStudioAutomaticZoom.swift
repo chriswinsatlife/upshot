@@ -85,11 +85,7 @@ struct RecordingAutomaticallyAddsZoomsRow: View {
     @AppStorage(RecordingStudioZoomPreferences.automaticallyAddsZoomsKey) private var enabled = true
 
     var body: some View {
-        InterfaceToggleRow(
-            "Automatically add zooms",
-            detail: "Add zooms on new recordings. Turning this off won't remove existing zooms.",
-            isOn: $enabled
-        )
+        InterfaceToggleRow("Automatically add zooms", isOn: $enabled)
         .onChange(of: enabled) { _, value in
             AppLog.event("settings", "automatic_recording_zooms_changed", fields: ["enabled": String(value)])
         }

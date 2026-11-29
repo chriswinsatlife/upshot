@@ -85,9 +85,6 @@ private struct RecordingAreaAspectMenuItems: View {
     private func item(_ aspect: RecordingAreaAspect) -> some View {
         Toggle(isOn: selection(aspect)) {
             Text(aspect.title)
-            if let purpose = aspect.purpose {
-                Text(purpose)
-            }
         }
     }
 

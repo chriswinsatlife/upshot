@@ -193,8 +193,8 @@ struct StudioActionFooter: View {
                 completedLine("Link copied")
             }
         case .failed(let title, let message):
-            InterfaceRow(title, detail: message, systemImage: "exclamationmark.triangle", detailIsCritical: true) {
-                EmptyView()
+            InterfaceRow(title, systemImage: "exclamationmark.triangle") {
+                InterfaceRowStatusText(message, isCritical: true)
             }
             .help(message)
         }

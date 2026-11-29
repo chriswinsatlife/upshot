@@ -23,11 +23,7 @@ struct CaptureHistorySettingsSection: View {
 
     var body: some View {
         InterfaceSection("Capture History") {
-            InterfacePickerRow(
-                "Keep history",
-                detail: keptRetentionDays > 0 ? "Older captures move to the Trash." : nil,
-                selection: retentionDaysBinding
-            ) {
+            InterfacePickerRow("Keep history", selection: retentionDaysBinding) {
                 ForEach(retentionDayOptions, id: \.self) { days in
                     Text(Self.retentionTitle(days: days)).tag(days)
                 }

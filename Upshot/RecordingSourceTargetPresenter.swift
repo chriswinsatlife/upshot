@@ -441,17 +441,17 @@ private struct RecordingSourceTargetCard: View {
         InterfaceFlyoutMenu {
             HStack(spacing: Space.ml) {
                 icon
-                VStack(alignment: .leading, spacing: InterfaceMetrics.rowLabelToDetailSpacing) {
-                    Text(target.title)
-                        .font(.dsHeadline)
-                        .foregroundStyle(Palette.label)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                    Text(target.detail)
-                        .font(.dsCaption)
-                        .foregroundStyle(Palette.secondaryLabel)
-                        .lineLimit(1)
-                }
+                Text(target.title)
+                    .font(.dsHeadline)
+                    .foregroundStyle(Palette.label)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Spacer(minLength: Space.l)
+                Text(target.detail)
+                    .font(.dsCaption)
+                    .foregroundStyle(Palette.secondaryLabel)
+                    .lineLimit(1)
+                    .fixedSize()
             }
             .padding(Space.m)
             .frame(maxWidth: Self.maximumHeaderWidth, alignment: .leading)

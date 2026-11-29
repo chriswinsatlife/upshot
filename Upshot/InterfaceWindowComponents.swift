@@ -55,13 +55,21 @@ struct InterfaceSection<Content: View>: View {
     let title: String?
     var detail: String? = nil
     var footer: String? = nil
+    var footerIsCritical = false
     @ViewBuilder var content: () -> Content
     @Environment(\.sectionTextLeadingOutdent) private var sectionTextLeadingOutdent
 
-    init(_ title: String?, detail: String? = nil, footer: String? = nil, @ViewBuilder content: @escaping () -> Content) {
+    init(
+        _ title: String?,
+        detail: String? = nil,
+        footer: String? = nil,
+        footerIsCritical: Bool = false,
+        @ViewBuilder content: @escaping () -> Content
+    ) {
         self.title = title
         self.detail = detail
         self.footer = footer
+        self.footerIsCritical = footerIsCritical
         self.content = content
     }
 
@@ -77,7 +85,7 @@ struct InterfaceSection<Content: View>: View {
             if let footer {
                 Text(footer)
                     .font(.dsCaption)
-                    .foregroundStyle(Palette.secondaryLabel)
+                    .foregroundStyle(footerIsCritical ? Palette.destructiveLabel : Palette.secondaryLabel)
                     .fixedSize(horizontal: false, vertical: true)
                     .offset(x: -sectionTextLeadingOutdent)
             }
@@ -115,24 +123,18 @@ struct InterfaceRowLabel: View {
 
 struct InterfaceRow<Trailing: View>: View {
     let title: String
-    var detail: String? = nil
     var systemImage: String? = nil
-    var detailIsCritical = false
     @ViewBuilder var trailing: () -> Trailing
 
     @Environment(\.isEnabled) private var isEnabled
 
     init(
         _ title: String,
-        detail: String? = nil,
         systemImage: String? = nil,
-        detailIsCritical: Bool = false,
         @ViewBuilder trailing: @escaping () -> Trailing
     ) {
         self.title = title
-        self.detail = detail
         self.systemImage = systemImage
-        self.detailIsCritical = detailIsCritical
         self.trailing = trailing
     }
 
@@ -144,7 +146,7 @@ struct InterfaceRow<Trailing: View>: View {
                     .foregroundStyle(isEnabled ? Palette.secondaryLabel : Palette.disabledLabel)
                     .frame(width: 18)
             }
-            InterfaceRowLabel(title, detail: detail, detailIsCritical: detailIsCritical)
+            InterfaceRowLabel(title)
             Spacer(minLength: Space.l)
             trailing()
         }
@@ -152,20 +154,40 @@ struct InterfaceRow<Trailing: View>: View {
     }
 }
 
+struct InterfaceRowStatusText: View {
+    let text: String
+    var isCritical = false
+
+    @Environment(\.isEnabled) private var isEnabled
+
+    init(_ text: String, isCritical: Bool = false) {
+        self.text = text
+        self.isCritical = isCritical
+    }
+
+    var body: some View {
+        Text(text)
+            .font(.dsBody)
+            .foregroundStyle(isCritical ? Palette.destructiveLabel : isEnabled ? Palette.secondaryLabel : Palette.disabledLabel)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .layoutPriority(-1)
+            .help(text)
+    }
+}
+
 struct InterfaceToggleRow: View {
     let title: String
-    var detail: String? = nil
     @Binding var isOn: Bool
 
-    init(_ title: String, detail: String? = nil, isOn: Binding<Bool>) {
+    init(_ title: String, isOn: Binding<Bool>) {
         self.title = title
-        self.detail = detail
         self._isOn = isOn
     }
 
     var body: some View {
         Toggle(isOn: $isOn) {
-            InterfaceRowLabel(title, detail: detail)
+            InterfaceRowLabel(title)
         }
         .toggleStyle(.ink)
         .frame(minHeight: InterfaceMetrics.rowMinimumHeight)
@@ -174,13 +196,11 @@ struct InterfaceToggleRow: View {
 
 struct InterfacePickerRow<Selection: Hashable, Options: View>: View {
     let title: String
-    var detail: String? = nil
     @Binding var selection: Selection
     @ViewBuilder var options: () -> Options
 
-    init(_ title: String, detail: String? = nil, selection: Binding<Selection>, @ViewBuilder options: @escaping () -> Options) {
+    init(_ title: String, selection: Binding<Selection>, @ViewBuilder options: @escaping () -> Options) {
         self.title = title
-        self.detail = detail
         self._selection = selection
         self.options = options
     }
@@ -189,7 +209,7 @@ struct InterfacePickerRow<Selection: Hashable, Options: View>: View {
         Picker(selection: $selection) {
             options()
         } label: {
-            InterfaceRowLabel(title, detail: detail)
+            InterfaceRowLabel(title)
         }
         .pickerStyle(.menu)
         .frame(minHeight: InterfaceMetrics.rowMinimumHeight)
@@ -198,21 +218,19 @@ struct InterfacePickerRow<Selection: Hashable, Options: View>: View {
 
 struct InterfaceTextFieldRow: View {
     let title: String
-    var detail: String? = nil
     var prompt: String = ""
     var fieldWidth: CGFloat = 220
     @Binding var text: String
 
-    init(_ title: String, detail: String? = nil, prompt: String = "", fieldWidth: CGFloat = 220, text: Binding<String>) {
+    init(_ title: String, prompt: String = "", fieldWidth: CGFloat = 220, text: Binding<String>) {
         self.title = title
-        self.detail = detail
         self.prompt = prompt
         self.fieldWidth = fieldWidth
         self._text = text
     }
 
     var body: some View {
-        InterfaceRow(title, detail: detail) {
+        InterfaceRow(title) {
             TextField("", text: $text, prompt: Text(prompt))
                 .labelsHidden()
                 .font(.dsBody)
@@ -226,23 +244,21 @@ struct InterfaceTextFieldRow: View {
 
 struct InterfaceFolderRow: View {
     let title: String
-    var detail: String? = nil
     let folderURL: URL
     var onReset: (() -> Void)? = nil
     let onChoose: () -> Void
 
     @Environment(\.isEnabled) private var isEnabled
 
-    init(_ title: String, detail: String? = nil, folderURL: URL, onReset: (() -> Void)? = nil, onChoose: @escaping () -> Void) {
+    init(_ title: String, folderURL: URL, onReset: (() -> Void)? = nil, onChoose: @escaping () -> Void) {
         self.title = title
-        self.detail = detail
         self.folderURL = folderURL
         self.onReset = onReset
         self.onChoose = onChoose
     }
 
     var body: some View {
-        InterfaceRow(title, detail: detail) {
+        InterfaceRow(title) {
             if let onReset {
                 InterfaceResetButton(help: "Use the default folder", action: onReset)
             }
@@ -276,7 +292,6 @@ struct InterfaceFolderRow: View {
 
 struct InterfaceShortcutRow: View {
     let title: String
-    var detail: String? = nil
     let keys: [String]?
     var isRecording = false
     var isCustomized = false
@@ -287,7 +302,6 @@ struct InterfaceShortcutRow: View {
 
     init(
         _ title: String,
-        detail: String? = nil,
         keys: [String]?,
         isRecording: Bool = false,
         isCustomized: Bool = false,
@@ -297,7 +311,6 @@ struct InterfaceShortcutRow: View {
         onReset: (() -> Void)? = nil
     ) {
         self.title = title
-        self.detail = detail
         self.keys = keys
         self.isRecording = isRecording
         self.isCustomized = isCustomized
@@ -308,7 +321,10 @@ struct InterfaceShortcutRow: View {
     }
 
     var body: some View {
-        InterfaceRow(title, detail: failure ?? detail, detailIsCritical: failure != nil) {
+        InterfaceRow(title) {
+            if let failure {
+                InterfaceRowStatusText(failure, isCritical: true)
+            }
             if isCustomized, !isRecording, let onReset {
                 InterfaceResetButton(help: "Restore the default shortcut", action: onReset)
             }

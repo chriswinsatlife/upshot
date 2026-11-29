@@ -123,12 +123,10 @@ struct AnnotationEditorInspector: View {
 
             Section {
                 let isCameraExpanded = expansionBinding(for: .camera)
-                InterfaceRow(
-                    "Camera",
-                    detail: isCameraExpanded.wrappedValue
-                        ? nil
-                        : AnnotationInspectorSummary.camera(model.backgroundSettings.camera)
-                ) {
+                InterfaceRow("Camera") {
+                    if !isCameraExpanded.wrappedValue, let summary = AnnotationInspectorSummary.camera(model.backgroundSettings.camera) {
+                        InterfaceRowStatusText(summary)
+                    }
                     if !model.backgroundSettings.camera.isDefault {
                         resetButton("Reset camera") {
                             model.backgroundSettings.camera = AnnotationCameraSettings()

@@ -362,6 +362,10 @@ struct LibraryCellContent: View {
                             thumbnail(item).frame(width: 76, height: 50)
                             labels(item)
                             Spacer(minLength: 8)
+                            Text(item.subtitle)
+                                .font(.dsCaption)
+                                .foregroundStyle(Palette.secondaryLabel)
+                                .lineLimit(1)
                             Text(item.kindTitle)
                                 .font(.dsCaption)
                                 .foregroundStyle(Palette.secondaryLabel)
@@ -397,29 +401,23 @@ struct LibraryCellContent: View {
     }
 
     private func labels(_ item: CaptureLibraryItem) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 5) {
-                Text(item.name)
-                    .font(.dsBodyEmphasis)
-                    .foregroundStyle(Palette.label)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                if item.cloudURL != nil {
-                    Image(systemName: "link")
-                        .font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(Palette.secondaryLabel)
-                }
-                if item.hasDraft {
-                    Circle()
-                        .fill(Palette.warning)
-                        .frame(width: 5, height: 5)
-                        .help("Unsaved edits")
-                }
-            }
-            Text(item.subtitle)
-                .font(.dsCaption)
-                .foregroundStyle(Palette.secondaryLabel)
+        HStack(spacing: 5) {
+            Text(item.name)
+                .font(.dsBodyEmphasis)
+                .foregroundStyle(Palette.label)
                 .lineLimit(1)
+                .truncationMode(.middle)
+            if item.cloudURL != nil {
+                Image(systemName: "link")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(Palette.secondaryLabel)
+            }
+            if item.hasDraft {
+                Circle()
+                    .fill(Palette.warning)
+                    .frame(width: 5, height: 5)
+                    .help("Unsaved edits")
+            }
         }
     }
 

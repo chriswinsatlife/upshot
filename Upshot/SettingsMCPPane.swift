@@ -50,11 +50,7 @@ struct MCPSettingsPane: View {
     var body: some View {
         InterfaceFormPage {
             InterfaceSection("AI Agents") {
-                InterfaceToggleRow(
-                    "Allow AI agents",
-                    detail: "Agents can read, edit, and export recordings on this Mac.",
-                    isOn: $agentServerEnabled
-                )
+                InterfaceToggleRow("Allow AI agents", isOn: $agentServerEnabled)
                 .onChange(of: agentServerEnabled) { _, _ in
                     AgentServer.shared.updateForPreference()
                     serverIsRunning = Self.currentServerIsRunning
