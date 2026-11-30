@@ -1,5 +1,6 @@
 
 import AppKit
+import AVFAudio
 import ImageIO
 import ScreenCaptureKit
 import SwiftUI
@@ -322,7 +323,7 @@ final class CaptureCoordinator {
     @discardableResult
     private func finishCapture(url: URL, displayID: CGDirectDisplayID?, source: CaptureSource?, presentsPreview: Bool) -> URL {
         if UpshotPreferences.playSounds {
-            CaptureFeedbackSound.play()
+            CaptureFeedbackSound.shared.play()
         }
         let historyURL = presentsPreview
             ? showPreview(url: url, displayID: displayID, source: source)
@@ -348,18 +349,33 @@ final class CaptureCoordinator {
     }
 }
 
-@MainActor
-private enum CaptureFeedbackSound {
-    private static let sound: NSSound? = {
-        let url = URL(fileURLWithPath: "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/system/Screen Capture.aif")
-        return NSSound(contentsOf: url, byReference: true)
-    }()
+private nonisolated final class CaptureFeedbackSound: @unchecked Sendable {
+    static let shared = CaptureFeedbackSound()
 
-    static func play() {
-        guard let sound else { return }
+    private let soundURL = URL(fileURLWithPath: "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/system/Screen Capture.aif")
+    private let queue = DispatchQueue(label: "co.chrisyork.upshot.capture-feedback-sound", qos: .userInitiated)
+    private var player: AVAudioPlayer?
 
-        sound.stop()
-        sound.currentTime = 0
-        sound.play()
+    func play() {
+        let requested = ProcessInfo.processInfo.systemUptime
+        queue.async { [self] in
+            let started = ProcessInfo.processInfo.systemUptime
+            let player: AVAudioPlayer
+            do {
+                player = try self.player ?? AVAudioPlayer(contentsOf: soundURL)
+            } catch {
+                AppLog.event("capture", "capture_sound_unavailable", fields: ["error": AppLog.error(error)])
+                return
+            }
+            self.player = player
+            player.currentTime = 0
+            let playing = player.play()
+            let finished = ProcessInfo.processInfo.systemUptime
+            AppLog.event("capture", "capture_sound_played", fields: [
+                "play_milliseconds": String(format: "%.1f", (finished - started) * 1000),
+                "playing": String(describing: playing),
+                "queue_wait_milliseconds": String(format: "%.1f", (started - requested) * 1000)
+            ])
+        }
     }
 }
