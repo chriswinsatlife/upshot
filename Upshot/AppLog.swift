@@ -176,12 +176,6 @@ nonisolated final class AppLogStore: @unchecked Sendable {
 
     func prepareCrashCapture() {
         crashWriter.prepare()
-        let directory = crashWriter.fileURL.deletingLastPathComponent()
-        DispatchQueue.global(qos: .utility).async {
-            let removed = CrashLogWriter.removeEmptyFilesOfEndedProcesses(in: directory)
-            guard removed > 0 else { return }
-            AppLog.event("crash", "crash_files_of_ended_processes_removed", fields: ["count": String(removed)])
-        }
     }
 
     func removeEmptyCrashFile() {

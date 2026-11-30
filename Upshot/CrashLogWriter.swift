@@ -20,7 +20,14 @@ nonisolated final class CrashLogWriter: @unchecked Sendable {
         do {
             try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             descriptor = Darwin.open(fileURL.path, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC | O_NONBLOCK, 0o600)
-            if descriptor >= 0 { prepared.store(true, ordering: .releasing) }
+            guard descriptor >= 0 else { return }
+            prepared.store(true, ordering: .releasing)
+            let directory = fileURL.deletingLastPathComponent()
+            DispatchQueue.global(qos: .utility).async {
+                let removed = Self.removeEmptyFilesOfEndedProcesses(in: directory)
+                guard removed > 0 else { return }
+                AppLog.event("crash", "crash_files_of_ended_processes_removed", fields: ["count": String(removed)])
+            }
         } catch {
         }
     }
