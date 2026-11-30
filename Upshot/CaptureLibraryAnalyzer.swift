@@ -20,6 +20,9 @@ nonisolated enum CaptureLibraryAnalyzer {
             frames = try await readFrames(item)
         } catch is CancellationError {
             return nil
+        } catch where !FileManager.default.fileExists(atPath: item.fileURL.path) {
+            AppLog.event("library", "capture_library_capture_deleted_before_analysis", fields: ["id": AppLog.identifier(String(describing: item.id))])
+            return nil
         } catch {
             AppLog.event("library", "capture_library_capture_failed", fields: ["error": AppLog.error(error), "id": AppLog.identifier(String(describing: item.id))])
             return nil

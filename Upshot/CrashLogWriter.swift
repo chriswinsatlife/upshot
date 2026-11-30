@@ -25,6 +25,21 @@ nonisolated final class CrashLogWriter: @unchecked Sendable {
         }
     }
 
+    static func removeEmptyFilesOfEndedProcesses(in directory: URL) -> Int {
+        let prefix = "upshot-crash-"
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else { return 0 }
+        var removed = 0
+        for name in names where name.hasPrefix(prefix) && name.hasSuffix(".log") {
+            guard let pidText = name.dropFirst(prefix.count).split(separator: "-", maxSplits: 1).first,
+                  let pid = pid_t(pidText), pid != getpid(), kill(pid, 0) == -1, errno == ESRCH else { continue }
+            let path = directory.appendingPathComponent(name).path
+            var status = stat()
+            guard stat(path, &status) == 0, status.st_size == 0, unlink(path) == 0 else { continue }
+            removed += 1
+        }
+        return removed
+    }
+
     func removeIfEmpty() {
         guard prepared.load(ordering: .acquiring) else { return }
         var status = stat()

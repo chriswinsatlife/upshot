@@ -9,7 +9,7 @@ approval_status: not_approved
 
 Upshot writes application events to `~/Library/Logs/Upshot/upshot.log` and Apple's unified log. The subsystem is `co.chrisyork.upshot`. Categories identify application, capture, annotation, recording, library, quick_access, settings, automation, rendering, crash, logging, and verification events.
 
-Crash records use a separate preopened file, `~/Library/Logs/Upshot/upshot-crash-<pid>-<session_id>.log`. This descriptor is independent of the background event writer and its process lock.
+Crash records use a separate preopened file, `~/Library/Logs/Upshot/upshot-crash-<pid>-<session_id>.log`. This descriptor is independent of the background event writer and its process lock. A process removes its own crash file at exit when the file is empty. A process stopped with SIGKILL cannot do this, so each launch removes empty crash files whose process is no longer running and logs `event=crash_files_of_ended_processes_removed` with the count.
 
 The file rotates before an append would exceed 5 MiB. Three backups, `upshot.log.1` through `upshot.log.3`, retain earlier events. The newest backup is `.1`. Crash files retain the independently written exception and breadcrumbs; ordinary log rotation does not move or remove their descriptors. Files use owner-only permissions. A process lock coordinates concurrent writers and rotation.
 
