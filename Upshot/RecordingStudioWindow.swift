@@ -177,7 +177,7 @@ struct RecordingStudioContent: View {
     private var stage: some View {
         StudioCanvas(model: model, bottomReserve: floatsChrome ? 72 : 0)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(AnnotationEditorWorkspaceBackground())
+            .background(AnnotationEditorBackground())
             .overlay(alignment: .bottom) {
                 if model.isCroppingVideo {
                     GlassCropBar(

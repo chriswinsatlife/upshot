@@ -70,7 +70,7 @@ enum StateRenderLibraryCatalog {
 
     private static func libraryFixture(items: [CaptureLibraryItem], analyzed: Bool, variant: String) -> LibraryFixture {
         let sources: [String: CaptureSource] = [
-            "Release Overview": CaptureSource(bundleIdentifier: "com.apple.Safari", appName: "Safari", windowTitle: "Release Overview – Upshot Workspace"),
+            "Release Overview": CaptureSource(bundleIdentifier: "com.apple.Safari", appName: "Safari", windowTitle: "Release Overview – Upshot Release"),
             "Capture Workflow": CaptureSource(bundleIdentifier: "com.apple.Preview", appName: "Preview", windowTitle: "Capture Workflow.pdf"),
             "Design Review": CaptureSource(bundleIdentifier: "com.apple.Safari", appName: "Safari", windowTitle: "Design Review"),
             "Project Notes": CaptureSource(bundleIdentifier: "com.apple.Notes", appName: "Notes", windowTitle: "Project Notes")
@@ -100,8 +100,8 @@ enum StateRenderLibraryCatalog {
                 lines: item.isVideo ? CaptureTextLines() : textLines(title: baseName),
                 transcript: item.isVideo ? "This walkthrough shows how a capture moves from the selection to the shared link." : nil,
                 category: category,
-                title: item.isVideo ? "Capture walkthrough" : "\(baseName) workspace",
-                keywords: item.isVideo ? ["walkthrough", "capture"] : ["workspace", "review", "release"],
+                title: item.isVideo ? "Capture walkthrough" : "\(baseName) review",
+                keywords: item.isVideo ? ["walkthrough", "capture"] : ["review", "release"],
                 classifier: .rules
             )
         }
@@ -115,7 +115,7 @@ enum StateRenderLibraryCatalog {
 
     private static func textLines(title: String) -> CaptureTextLines {
         CaptureTextLines([
-            CaptureTextLine(text: "UPSHOT / WORKSPACE", box: CGRect(x: 0.172, y: 0.124, width: 0.15, height: 0.024)),
+            CaptureTextLine(text: "UPSHOT / RELEASE", box: CGRect(x: 0.172, y: 0.124, width: 0.15, height: 0.024)),
             CaptureTextLine(text: title, box: CGRect(x: 0.102, y: 0.244, width: 0.28, height: 0.062)),
             CaptureTextLine(text: "Capture, annotate, and share a clear view of the work.", box: CGRect(x: 0.103, y: 0.326, width: 0.41, height: 0.03)),
             CaptureTextLine(text: "Screenshots", box: CGRect(x: 0.119, y: 0.446, width: 0.11, height: 0.035)),

@@ -2,3 +2,4 @@ source_repository: chriswinsatlife/uyuni
 source_path: packages/uyuni_live_state_swift
 source_commit: a210a019da8a7e512b85e0acde088cadcf8cc8b7
 copied_by: scripts/update-uyuni-live-state-package.sh
+local_changes: AppKit operation names and test fixture terminology

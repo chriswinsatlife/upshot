@@ -117,7 +117,7 @@ struct StateRenderFixtures {
                 NSBezierPath(ovalIn: CGRect(x: 108 + index * 25, y: 688, width: 13, height: 13)).fill()
             }
             let dark = NSColor(calibratedRed: 0.12, green: 0.17, blue: 0.25, alpha: 1)
-            ("UPSHOT / WORKSPACE" as NSString).draw(at: CGPoint(x: 220, y: 683), withAttributes: [.font: NSFont.systemFont(ofSize: 15, weight: .semibold), .foregroundColor: dark])
+            ("UPSHOT / RELEASE" as NSString).draw(at: CGPoint(x: 220, y: 683), withAttributes: [.font: NSFont.systemFont(ofSize: 15, weight: .semibold), .foregroundColor: dark])
             (title as NSString).draw(at: CGPoint(x: 130, y: 555), withAttributes: [.font: NSFont.systemFont(ofSize: 42, weight: .bold), .foregroundColor: dark])
             ("Capture, annotate, and share a clear view of the work." as NSString).draw(at: CGPoint(x: 132, y: 515), withAttributes: [.font: NSFont.systemFont(ofSize: 20), .foregroundColor: NSColor.darkGray])
             for index in 0..<3 {

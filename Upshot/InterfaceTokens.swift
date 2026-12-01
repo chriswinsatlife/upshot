@@ -141,8 +141,8 @@ enum Palette {
         light: .white,
         dark: .windowBackgroundColor
     )
-    static let workspace = Color.appearanceDependent(
-        "upshot.workspace",
+    static let editorBackground = Color.appearanceDependent(
+        "upshot.editorBackground",
         light: NSColor(white: 0.93, alpha: 1),
         dark: NSColor(white: 0.16, alpha: 1)
     )

@@ -241,7 +241,7 @@ struct AnnotationEditorWindow: View {
 
     private var mainContent: some View {
         ZStack {
-            AnnotationEditorWorkspaceBackground()
+            AnnotationEditorBackground()
 
             if let previewImage = model.previewImage, model.imageSize != .zero {
                 AnnotationCanvas(

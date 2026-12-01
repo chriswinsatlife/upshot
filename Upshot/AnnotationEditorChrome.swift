@@ -102,14 +102,14 @@ struct LowResolutionPreviewNotice: View {
     }
 }
 
-struct AnnotationEditorWorkspaceBackground: View {
+struct AnnotationEditorBackground: View {
     private let dotSpacing: CGFloat = 18
     private let dotRadius: CGFloat = 1.15
 
     var body: some View {
         ZStack {
             Rectangle()
-                .fill(Palette.workspace)
+                .fill(Palette.editorBackground)
 
             Canvas { context, size in
                 var path = Path()

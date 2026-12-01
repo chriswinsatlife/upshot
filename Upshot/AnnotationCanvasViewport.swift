@@ -196,7 +196,7 @@ nonisolated struct AnnotationCanvasViewport {
 
     /// An overflowing axis stops at either canvas edge, or `overscroll` past
     /// it (the bottom also clears the floating chrome). A fitting axis stays
-    /// centered and cannot be scrolled into empty workspace.
+    /// centered and cannot be scrolled into empty canvas area.
     private mutating func constrainToCanvasEdges() {
         guard let layout else { return }
         let size = frame.size

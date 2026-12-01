@@ -15,7 +15,7 @@ struct LiveStateInteractionGuardTests {
         try #require(imp_getBlock(implementation) != nil)
     }
 
-    @Test func workspaceOpensReturnFailureWithoutOpening() throws {
+    @Test func appKitOpensReturnFailureWithoutOpening() throws {
         try requireReplaced(NSWorkspace.self, "openURL:")
         #expect(!NSWorkspace.shared.open(URL(string: "https://example.com")!))
     }

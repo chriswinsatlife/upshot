@@ -33,14 +33,14 @@ struct EditorViewportChecks {
             near(frame.midX, viewport.width / 2, "Fitting width stays centered")
         } else {
             precondition(frame.minX <= 0.00001 && frame.maxX >= viewport.width - 0.00001,
-                         "Horizontal panning exposed workspace past an image edge")
+                         "Horizontal panning exposed the canvas past an image edge")
             checks += 1
         }
         if frame.height <= viewport.height {
             near(frame.midY, viewport.height / 2, "Fitting height stays centered")
         } else {
             precondition(frame.minY <= 0.00001 && frame.maxY >= viewport.height - 0.00001,
-                         "Vertical panning exposed workspace past an image edge")
+                         "Vertical panning exposed the canvas past an image edge")
             checks += 1
         }
     }
@@ -173,7 +173,7 @@ struct EditorViewportChecks {
         sameFrame(small.frame, beforeScroll, "Reject invalid magnification")
         small.endPinch()
         small.pan(by: CGSize(width: 8, height: 6))
-        sameFrame(small.frame, beforeScroll, "Fitting image cannot pan into workspace")
+        sameFrame(small.frame, beforeScroll, "Fitting image cannot pan beyond the image")
         small.pan(by: CGSize(width: 100000, height: -100000))
         assertEdges(small)
 

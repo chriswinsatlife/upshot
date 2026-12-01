@@ -4,14 +4,14 @@ import Testing
 @testable import UyuniLiveState
 
 struct LiveStatePrivateBundleTests {
-    let workspace: URL
+    let temporaryDirectory: URL
     let source: URL
     let root: URL
 
     init() throws {
-        workspace = FileManager.default.temporaryDirectory.appendingPathComponent("UyuniLiveStatePrivateBundleTests-\(UUID().uuidString)", isDirectory: true)
-        source = workspace.appendingPathComponent("Sample.app", isDirectory: true)
-        root = workspace.appendingPathComponent("copies", isDirectory: true)
+        temporaryDirectory = FileManager.default.temporaryDirectory.appendingPathComponent("UyuniLiveStatePrivateBundleTests-\(UUID().uuidString)", isDirectory: true)
+        source = temporaryDirectory.appendingPathComponent("Sample.app", isDirectory: true)
+        root = temporaryDirectory.appendingPathComponent("copies", isDirectory: true)
         let executables = source.appendingPathComponent("Contents/MacOS", isDirectory: true)
         try FileManager.default.createDirectory(at: executables, withIntermediateDirectories: true)
         try Data("first build".utf8).write(to: executables.appendingPathComponent("Sample"))
@@ -20,7 +20,7 @@ struct LiveStatePrivateBundleTests {
     }
 
     func cleanUp() {
-        try? FileManager.default.removeItem(at: workspace)
+        try? FileManager.default.removeItem(at: temporaryDirectory)
     }
 
     @Test func aBuildIsCopiedOnceAndEachProcessHoldsItsCopy() throws {

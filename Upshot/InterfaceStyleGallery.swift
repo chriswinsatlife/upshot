@@ -112,7 +112,7 @@ private struct InterfaceStyleGallerySidebarColumn: View {
                 }
                 .padding(.vertical, Space.ml)
                 .frame(width: InterfaceMetrics.sidebarWidth, height: 430)
-                .background(Palette.workspace, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+                .background(Palette.editorBackground, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
 
                 VStack(alignment: .leading, spacing: Space.s) {
                     InterfaceStyleGalleryStateList(states: [

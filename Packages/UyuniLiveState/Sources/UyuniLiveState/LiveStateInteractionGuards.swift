@@ -31,30 +31,30 @@ enum LiveStateInteractionGuards {
 
         typealias OpenCompletion = @convention(block) (NSRunningApplication?, NSError?) -> Void
         let openURL: @convention(block) (NSWorkspace, NSURL) -> Bool = { _, url in
-            blocked("workspace_open_url", ["url": url.absoluteString ?? ""])
+            blocked("appkit_open_url", ["url": url.absoluteString ?? ""])
             return false
         }
         let openURLWithConfiguration: @convention(block) (NSWorkspace, NSURL, NSWorkspace.OpenConfiguration, OpenCompletion?) -> Void = { _, url, _, completion in
-            blocked("workspace_open_url", ["url": url.absoluteString ?? ""])
+            blocked("appkit_open_url", ["url": url.absoluteString ?? ""])
             completion?(nil, blockedOpenError)
         }
         let openURLsWithApplication: @convention(block) (NSWorkspace, NSArray, NSURL, NSWorkspace.OpenConfiguration, OpenCompletion?) -> Void = { _, urls, application, _, completion in
-            blocked("workspace_open_urls_with_application", ["urls": urls.count, "application": application.lastPathComponent ?? ""])
+            blocked("appkit_open_urls_with_application", ["urls": urls.count, "application": application.lastPathComponent ?? ""])
             completion?(nil, blockedOpenError)
         }
         let openApplication: @convention(block) (NSWorkspace, NSURL, NSWorkspace.OpenConfiguration, OpenCompletion?) -> Void = { _, application, _, completion in
-            blocked("workspace_open_application", ["application": application.lastPathComponent ?? ""])
+            blocked("appkit_open_application", ["application": application.lastPathComponent ?? ""])
             completion?(nil, blockedOpenError)
         }
         let openFile: @convention(block) (NSWorkspace, NSString) -> Bool = { _, path in
-            blocked("workspace_open_file", ["file": path.lastPathComponent])
+            blocked("appkit_open_file", ["file": path.lastPathComponent])
             return false
         }
         let activateFileViewer: @convention(block) (NSWorkspace, NSArray) -> Void = { _, urls in
-            blocked("workspace_activate_file_viewer", ["urls": urls.count])
+            blocked("appkit_activate_file_viewer", ["urls": urls.count])
         }
         let selectFile: @convention(block) (NSWorkspace, NSString?, NSString) -> Bool = { _, path, _ in
-            blocked("workspace_select_file", ["file": path?.lastPathComponent ?? ""])
+            blocked("appkit_select_file", ["file": path?.lastPathComponent ?? ""])
             return false
         }
         replace(NSWorkspace.self, "openURL:", openURL)
