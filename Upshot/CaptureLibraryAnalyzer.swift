@@ -32,14 +32,18 @@ nonisolated enum CaptureLibraryAnalyzer {
 
         var lines: [CaptureTextLine] = []
         var seen = Set<String>()
+        var needsTextRecognitionRetry = false
         for (index, frame) in frames.enumerated() {
             guard !Task.isCancelled else { return nil }
             let recognized: [ImageTextLine]
             do {
-                recognized = try await ImageTextRecognizer.recognizeLines(in: frame, requiresBounds: true)
+                let result = try await ImageTextRecognizer.recognizeLibraryLines(in: frame)
+                recognized = result.lines
+                needsTextRecognitionRetry = needsTextRecognitionRetry || result.needsBoundsRetry
             } catch is CancellationError {
                 return nil
             } catch {
+                needsTextRecognitionRetry = true
                 AppLog.event("library", "capture_library_text_recognition_failed", fields: ["error": AppLog.error(error), "frame": String(describing: index), "id": AppLog.identifier(String(describing: item.id))])
                 continue
             }
@@ -54,6 +58,10 @@ nonisolated enum CaptureLibraryAnalyzer {
         let featurePrint = try? makeFeaturePrint(of: primary)
         var analysis = CaptureAnalysis(id: item.id, fingerprint: item.thumbnailKey)
         analysis.lines = CaptureTextLines(lines)
+        analysis.textRecognitionNeedsRetry = needsTextRecognitionRetry
+        if needsTextRecognitionRetry, lines.isEmpty, let previous {
+            analysis.lines = previous.lines
+        }
         analysis.transcript = item.session.flatMap(transcript)
         analysis.hasFeaturePrint = featurePrint != nil
         if let previous, previous.classifier == .model {

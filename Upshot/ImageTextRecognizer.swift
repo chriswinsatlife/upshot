@@ -49,6 +49,11 @@ nonisolated struct ImageTextLine: Sendable {
 }
 
 nonisolated enum ImageTextRecognizer {
+    struct LibraryResult: Sendable {
+        var lines: [ImageTextLine]
+        var needsBoundsRetry: Bool
+    }
+
     private static let liveTextAnalyzer = ImageAnalyzer()
     private static let enhancementContext = CIContext(options: [.cacheIntermediates: false])
 
@@ -72,7 +77,7 @@ nonisolated enum ImageTextRecognizer {
 
     static func recognizeText(in image: CGImage) async throws -> String {
         let options = await TextRecognitionOptions.current
-        let lines = try await recognizeLines(in: image, options: options)
+        let lines = try await recognizeLines(in: image, options: options).lines
         let text = formattedText(lines.map(\.text), keepLineBreaks: options.keepLineBreaks)
         let codes: [DetectedCaptureCode]
         do {
@@ -90,7 +95,11 @@ nonisolated enum ImageTextRecognizer {
     }
 
     static func recognizeLines(in image: CGImage, requiresBounds: Bool = false, includeCharacterBounds: Bool = false) async throws -> [ImageTextLine] {
-        try await recognizeLines(in: image, options: await TextRecognitionOptions.current, requiresBounds: requiresBounds, includeCharacterBounds: includeCharacterBounds)
+        try await recognizeLines(in: image, options: await TextRecognitionOptions.current, requiresBounds: requiresBounds, includeCharacterBounds: includeCharacterBounds).lines
+    }
+
+    static func recognizeLibraryLines(in image: CGImage) async throws -> LibraryResult {
+        try await recognizeLines(in: image, options: await TextRecognitionOptions.current, requiresBounds: true, preserveUnboundedText: true)
     }
 
     static func formattedText(_ lines: [String], keepLineBreaks: Bool) -> String {
@@ -121,8 +130,9 @@ nonisolated enum ImageTextRecognizer {
     }
 
     private static func recognizeLines(
-        in image: CGImage, options: TextRecognitionOptions, requiresBounds: Bool = false, includeCharacterBounds: Bool = false
-    ) async throws -> [ImageTextLine] {
+        in image: CGImage, options: TextRecognitionOptions, requiresBounds: Bool = false, includeCharacterBounds: Bool = false,
+        preserveUnboundedText: Bool = false
+    ) async throws -> LibraryResult {
         try Task.checkCancellation()
         var liveText: [ImageTextLine] = []
         if ImageAnalyzer.isSupported {
@@ -132,7 +142,7 @@ nonisolated enum ImageTextRecognizer {
                     configuration.locales = [options.language]
                 } else {
                     AppLog.event("capture", "text_recognition_live_text_skipped_selected_language_unavailable")
-                    return try await recognizeVisionLines(in: image, options: options, includeCharacterBounds: includeCharacterBounds)
+                    return LibraryResult(lines: try await recognizeVisionLines(in: image, options: options, includeCharacterBounds: includeCharacterBounds), needsBoundsRetry: false)
                 }
             }
             do {
@@ -142,7 +152,7 @@ nonisolated enum ImageTextRecognizer {
                     .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
                     .map { ImageTextLine(text: $0, bounds: nil, characterBounds: []) }
                 AppLog.event("capture", "text_recognition_live_text_completed", fields: ["lines": String(describing: liveText.count)])
-                if !liveText.isEmpty, !requiresBounds { return liveText }
+                if !liveText.isEmpty, !requiresBounds { return LibraryResult(lines: liveText, needsBoundsRetry: false) }
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
@@ -151,8 +161,16 @@ nonisolated enum ImageTextRecognizer {
         } else {
             AppLog.event("capture", "text_recognition_live_text_unavailable_trying_vision")
         }
-        let lines = try await recognizeVisionLines(in: image, options: options, includeCharacterBounds: includeCharacterBounds)
-        return lines.isEmpty && !requiresBounds ? liveText : lines
+        do {
+            let lines = try await recognizeVisionLines(in: image, options: options, includeCharacterBounds: includeCharacterBounds)
+            return LibraryResult(lines: lines.isEmpty && !requiresBounds ? liveText : lines, needsBoundsRetry: false)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            guard preserveUnboundedText, !liveText.isEmpty else { throw error }
+            AppLog.event("library", "capture_library_text_bounds_failed_preserving_live_text", fields: ["error": AppLog.error(error), "lines": String(liveText.count)])
+            return LibraryResult(lines: liveText, needsBoundsRetry: true)
+        }
     }
 
     @concurrent

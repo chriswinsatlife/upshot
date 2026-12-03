@@ -107,7 +107,9 @@ final class CaptureLibraryIndex {
             let analysis = analyses[item.id] ?? unpublished[item.id]
             guard let analysis,
                   analysis.version == CaptureAnalysis.currentVersion,
-                  analysis.fingerprint == item.thumbnailKey else {
+                  analysis.fingerprint == item.thumbnailKey,
+                  analysis.textRecognitionNeedsRetry != true,
+                  analysis.textRecognitionNeedsRetry != nil || !analysis.lines.isEmpty else {
                 reads.append(item)
                 continue
             }

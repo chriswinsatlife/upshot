@@ -122,6 +122,7 @@ nonisolated struct CaptureAnalysis: Codable, Sendable, Equatable {
     var version = Self.currentVersion
     var fingerprint: String
     var lines = CaptureTextLines()
+    var textRecognitionNeedsRetry: Bool?
     var transcript: String?
     var category: CaptureCategory?
     var title: String?
