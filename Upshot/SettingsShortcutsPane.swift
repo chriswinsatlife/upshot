@@ -101,7 +101,15 @@ struct SettingsShortcutsPane: View {
                 }
             }
         }
-        .searchable(text: $searchText, placement: .toolbar, prompt: "Search shortcuts")
+        .toolbar {
+            ToolbarSpacer(.flexible, placement: .primaryAction)
+            ToolbarItem(id: "shortcuts-search", placement: .primaryAction) {
+                InterfaceSidebarSearchField(prompt: "Search shortcuts", text: $searchText)
+                    .frame(width: InterfaceMetrics.sidebarWidth - 2 * Space.ml)
+                    .padding(.trailing, Space.xl)
+            }
+            .sharedBackgroundVisibility(.hidden)
+        }
         .modifier(CaptureHotkeySettingsLifecycle(model: model))
     }
 
