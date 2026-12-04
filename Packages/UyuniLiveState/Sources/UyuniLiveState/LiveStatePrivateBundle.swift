@@ -233,7 +233,7 @@ enum LiveStatePrivateBundle {
     static func unregister(_ bundle: URL) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister")
-        process.arguments = ["-u", bundle.path]
+        process.arguments = ["-u", bundle.resolvingSymlinksInPath().path]
         process.standardOutput = FileHandle.nullDevice
         do {
             try process.run()
