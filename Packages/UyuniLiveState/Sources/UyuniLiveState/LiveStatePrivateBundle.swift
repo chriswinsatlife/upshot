@@ -4,12 +4,14 @@ import Foundation
 
 enum LiveStatePrivateBundle {
     static let sourceEnvironmentKey = "UYUNI_LIVE_STATE_PRIVATE_BUNDLE_SOURCE"
-    static let rootDirectoryName = "UyuniLiveState"
+    static let rootDirectoryName = ".UyuniLiveState"
+    static var applicationName: String { ProcessInfo.processInfo.environment["UYUNI_LIVE_STATE_APPLICATION_NAME"] ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? ProcessInfo.processInfo.processName }
     static let completeMarkerName = "complete"
     static let lockFileName = "in_use.lock"
     static let stagingPrefix = ".staging-"
     static let stagingLifetimeSeconds: TimeInterval = 3600
     static let preparationAttempts = 3
+    private static let infoPlistPath = "Contents/Info.plist"
 
     struct Copy {
         let bundle: URL
@@ -49,8 +51,8 @@ enum LiveStatePrivateBundle {
             guard executablePath.hasPrefix(bundlePath + "/") else {
                 throw Failure(description: "The executable \(executablePath) is outside the bundle \(bundlePath).")
             }
-            let copy = try prepareCopy(of: bundle, in: root)
-            let target = copy.bundle.path + executablePath.dropFirst(bundlePath.count)
+            let copy = try prepareCopy(of: bundle, in: root, launchInfo: backgroundLaunchInfo(for: bundle))
+            let target = copy.bundle.appendingPathComponent("Contents/MacOS/" + Self.applicationName).path
             LiveStateLog.event("private_bundle_prepared", [
                 "sourceBundle": bundle.path, "bundle": copy.bundle.path, "executable": target, "key": copy.key,
                 "created": copy.created, "removedDirectories": copy.removedDirectories,
@@ -74,13 +76,27 @@ enum LiveStatePrivateBundle {
         exit(1)
     }
 
-    static func contentKey(of bundle: URL) throws -> String {
+    private static func backgroundLaunchInfo(for bundle: URL) throws -> Data? {
+        let plist = try Data(contentsOf: bundle.appendingPathComponent(infoPlistPath))
+        guard var properties = try PropertyListSerialization.propertyList(from: plist, format: nil) as? [String: Any] else {
+            throw Failure(description: "The application launch configuration is invalid.")
+        }
+        properties["CFBundleName"] = applicationName
+        properties["CFBundleDisplayName"] = applicationName
+        properties["CFBundleExecutable"] = applicationName
+        properties.removeValue(forKey: "LSUIElement")
+        properties["LSBackgroundOnly"] = true
+        return try PropertyListSerialization.data(fromPropertyList: properties, format: .xml, options: 0)
+    }
+
+    static func contentKey(of bundle: URL, excludingInfoPlist: Bool = false) throws -> String {
         let base = bundle.path
         guard let enumerator = FileManager.default.enumerator(atPath: base) else {
             throw Failure(description: "The bundle \(base) could not be listed.")
         }
         var lines: [String] = []
         while let relative = enumerator.nextObject() as? String {
+            if excludingInfoPlist && relative == infoPlistPath { continue }
             let path = base + "/" + relative
             var status = stat()
             guard lstat(path, &status) == 0 else {
@@ -101,12 +117,15 @@ enum LiveStatePrivateBundle {
         return digest.prefix(8).map { String(format: "%02x", $0) }.joined()
     }
 
-    static func prepareCopy(of source: URL, in root: URL) throws -> Copy {
+    static func prepareCopy(of source: URL, in root: URL, launchInfo: Data? = nil) throws -> Copy {
         let fileManager = FileManager.default
         try fileManager.createDirectory(at: root, withIntermediateDirectories: true)
         let key = try contentKey(of: source)
-        let directory = root.appendingPathComponent("\(source.deletingPathExtension().lastPathComponent)-\(key)", isDirectory: true)
-        let bundle = directory.appendingPathComponent(source.lastPathComponent, isDirectory: true)
+        let modifiesInfoPlist = launchInfo != nil
+        let sourceContentKey = modifiesInfoPlist ? try contentKey(of: source, excludingInfoPlist: true) : key
+        let directorySuffix = modifiesInfoPlist ? "\(key)-background" : key
+        let directory = root.appendingPathComponent("\(applicationName)-\(directorySuffix)", isDirectory: true)
+        let bundle = directory.appendingPathComponent(applicationName + ".app", isDirectory: true)
         let marker = directory.appendingPathComponent(completeMarkerName).path
         var created = false
         var problems: [String] = []
@@ -116,7 +135,7 @@ enum LiveStatePrivateBundle {
                     problems.append("the incomplete copy \(directory.path) is in use")
                     continue
                 }
-                if try createCopy(of: source, at: directory, in: root) { created = true }
+                if try createCopy(of: source, at: directory, in: root, launchInfo: launchInfo) { created = true }
             }
             let descriptor = open(directory.appendingPathComponent(lockFileName).path, O_RDONLY)
             guard descriptor >= 0 else {
@@ -133,10 +152,11 @@ enum LiveStatePrivateBundle {
                 problems.append("the copy \(directory.path) was removed while it was being locked")
                 continue
             }
-            let copiedKey = try contentKey(of: bundle)
-            guard copiedKey == key else {
+            let copiedKey = try contentKey(of: bundle, excludingInfoPlist: modifiesInfoPlist)
+            let copiedLaunchInfo = modifiesInfoPlist ? try? Data(contentsOf: bundle.appendingPathComponent(infoPlistPath)) : nil
+            guard (modifiesInfoPlist || copiedKey == sourceContentKey), copiedLaunchInfo == launchInfo else {
                 close(descriptor)
-                problems.append("the copy \(directory.path) has the content key \(copiedKey) instead of \(key)")
+                problems.append("the copy \(directory.path) does not match the source or the capture launch configuration")
                 _ = removeDirectoryIfUnused(directory)
                 continue
             }
@@ -146,24 +166,35 @@ enum LiveStatePrivateBundle {
         throw Failure(description: "No usable copy of \(source.path) was prepared in \(root.path) after \(preparationAttempts) attempts: \(problems.joined(separator: "; ")).")
     }
 
-    static func createCopy(of source: URL, at directory: URL, in root: URL) throws -> Bool {
+    static func createCopy(of source: URL, at directory: URL, in root: URL, launchInfo: Data?) throws -> Bool {
         let fileManager = FileManager.default
         let staging = root.appendingPathComponent("\(stagingPrefix)\(getpid())-\(UUID().uuidString)", isDirectory: true)
         try fileManager.createDirectory(at: staging, withIntermediateDirectories: false)
-        let bundle = staging.appendingPathComponent(source.lastPathComponent, isDirectory: true)
+        defer { try? fileManager.removeItem(at: staging) }
+        let bundle = staging.appendingPathComponent(applicationName + ".app", isDirectory: true)
         guard copyfile(source.path, bundle.path, nil, copyfile_flags_t(COPYFILE_CLONE | COPYFILE_RECURSIVE)) == 0 else {
             let code = errno
-            try? fileManager.removeItem(at: staging)
             throw Failure(description: "The bundle \(source.path) could not be copied to \(bundle.path): \(String(cString: strerror(code))).")
+        }
+        if let launchInfo {
+            let original = Bundle(url: source)?.object(forInfoDictionaryKey: "CFBundleExecutable") as? String ?? source.deletingPathExtension().lastPathComponent
+            if original != applicationName {
+                try fileManager.moveItem(at: bundle.appendingPathComponent("Contents/MacOS/" + original), to: bundle.appendingPathComponent("Contents/MacOS/" + applicationName))
+            }
+            try launchInfo.write(to: bundle.appendingPathComponent(infoPlistPath), options: .atomic)
+            let signing = Process()
+            signing.executableURL = URL(fileURLWithPath: "/usr/bin/codesign")
+            signing.arguments = ["--force", "--deep", "--sign", "-", bundle.path]
+            try signing.run()
+            signing.waitUntilExit()
+            guard signing.terminationStatus == 0 else { throw Failure(description: "The private background application could not be signed.") }
         }
         guard fileManager.createFile(atPath: staging.appendingPathComponent(lockFileName).path, contents: nil),
               fileManager.createFile(atPath: staging.appendingPathComponent(completeMarkerName).path, contents: Data(source.path.utf8)) else {
-            try? fileManager.removeItem(at: staging)
             throw Failure(description: "The lock and completion files could not be written in \(staging.path).")
         }
         if rename(staging.path, directory.path) == 0 { return true }
         let code = errno
-        try? fileManager.removeItem(at: staging)
         if code == EEXIST || code == ENOTEMPTY { return false }
         throw Failure(description: "The copy \(staging.path) could not be moved to \(directory.path): \(String(cString: strerror(code))).")
     }

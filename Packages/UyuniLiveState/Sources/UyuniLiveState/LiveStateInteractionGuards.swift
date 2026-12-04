@@ -10,6 +10,12 @@ enum LiveStateInteractionGuards {
     nonisolated static let blockedOpenError = NSError(domain: "UyuniLiveState", code: 1, userInfo: [
         NSLocalizedDescriptionKey: "A live state process does not open URLs, files, or applications.",
     ])
+    nonisolated static let activationRequestNotification = Notification.Name("com.cy.uyuni.live-state.activation-request")
+    nonisolated static let activationRequestGrantedNotification = Notification.Name("com.cy.uyuni.live-state.activation-request-granted")
+    static let activationExemptionSeconds: TimeInterval = 5
+    private static var activationExemptionDeadline = Date.distantPast
+    private(set) static var activationRequested = false
+    private static var activationRequestObserver: NSObjectProtocol?
 
     static func install() -> [String] {
         var missing: [String] = []
@@ -75,24 +81,77 @@ enum LiveStateInteractionGuards {
         }
         replace(NSRunningApplication.self, "activateWithOptions:", activate)
         replace(NSRunningApplication.self, "activateFromApplication:options:", activateFrom)
-        let activateIgnoringOtherApps: @convention(block) (NSApplication, Bool) -> Void = { _, ignoringOtherApps in
-            blocked("application_activation", ["method": "activateIgnoringOtherApps:", "ignoringOtherApps": ignoringOtherApps])
+        func replaceKeepingOriginal(_ owner: AnyClass, _ selectorName: String, _ makeBlock: (IMP) -> Any) {
+            let name = "-[\(NSStringFromClass(owner)) \(selectorName)]"
+            guard !installed.contains(name) else { return }
+            guard let method = class_getInstanceMethod(owner, NSSelectorFromString(selectorName)) else {
+                missing.append(name)
+                return
+            }
+            let implementation = imp_implementationWithBlock(makeBlock(method_getImplementation(method)))
+            if !class_addMethod(owner, NSSelectorFromString(selectorName), implementation, method_getTypeEncoding(method)) {
+                method_setImplementation(method, implementation)
+            }
+            installed.append(name)
         }
-        let activateApplication: @convention(block) (NSApplication) -> Void = { _ in
-            blocked("application_activation", ["method": "activate"])
+        typealias StatusItemFunction = @convention(c) (AnyObject, Selector, Double) -> NSStatusItem
+        replaceKeepingOriginal(NSStatusBar.self, "statusItemWithLength:") { original in
+            let call = unsafeBitCast(original, to: StatusItemFunction.self)
+            let block: @convention(block) (NSStatusBar, Double) -> NSStatusItem = { bar, length in
+                let item = call(bar, NSSelectorFromString("statusItemWithLength:"), length)
+                item.isVisible = false
+                bar.removeStatusItem(item)
+                blocked("status_item_suppressed", [:])
+                return item
+            }
+            return block
         }
-        let makeKeyWindow: @convention(block) (NSWindow) -> Void = { window in
-            blocked("window_made_key", ["class": String(describing: type(of: window)), "windowNumber": window.windowNumber])
+        replaceKeepingOriginal(NSStatusItem.self, "setVisible:") { original in
+            let call = unsafeBitCast(original, to: (@convention(c) (AnyObject, Selector, Bool) -> Void).self)
+            let block: @convention(block) (NSStatusItem, Bool) -> Void = { item, _ in
+                call(item, NSSelectorFromString("setVisible:"), false)
+            }
+            return block
         }
-        replace(NSApplication.self, "activateIgnoringOtherApps:", activateIgnoringOtherApps)
-        replace(NSApplication.self, "activate", activateApplication)
-        replace(NSWindow.self, "makeKeyWindow", makeKeyWindow)
-        let setActivationPolicy: @convention(block) (NSApplication, Int) -> Bool = { _, policy in
-            guard policy != NSApplication.ActivationPolicy.prohibited.rawValue else { return true }
-            blocked("activation_policy_change", ["requestedPolicy": policy, "callers": Array(Thread.callStackSymbols.dropFirst().prefix(8))])
-            return false
+        typealias ActivateIgnoringOtherAppsFunction = @convention(c) (AnyObject, Selector, Bool) -> Void
+        typealias ReceiverOnlyFunction = @convention(c) (AnyObject, Selector) -> Void
+        replaceKeepingOriginal(NSApplication.self, "activateIgnoringOtherApps:") { original in
+            let call = unsafeBitCast(original, to: ActivateIgnoringOtherAppsFunction.self)
+            let block: @convention(block) (AnyObject, Bool) -> Void = { this, ignoringOtherApps in
+                if activationExempt("activateIgnoringOtherApps:") { return call(this, NSSelectorFromString("activateIgnoringOtherApps:"), ignoringOtherApps) }
+                blocked("application_activation", ["method": "activateIgnoringOtherApps:", "ignoringOtherApps": ignoringOtherApps])
+            }
+            return block
         }
-        replace(NSApplication.self, "setActivationPolicy:", setActivationPolicy)
+        replaceKeepingOriginal(NSApplication.self, "activate") { original in
+            let call = unsafeBitCast(original, to: ReceiverOnlyFunction.self)
+            let block: @convention(block) (AnyObject) -> Void = { this in
+                if activationExempt("activate") { return call(this, NSSelectorFromString("activate")) }
+                blocked("application_activation", ["method": "activate"])
+            }
+            return block
+        }
+        replaceKeepingOriginal(NSWindow.self, "makeKeyWindow") { original in
+            let call = unsafeBitCast(original, to: ReceiverOnlyFunction.self)
+            let block: @convention(block) (NSWindow) -> Void = { window in
+                let fields: [String: Any] = ["class": String(describing: type(of: window)), "windowNumber": window.windowNumber]
+                if activationExempt("makeKeyWindow", fields) { return call(window, NSSelectorFromString("makeKeyWindow")) }
+                blocked("window_made_key", fields)
+            }
+            return block
+        }
+        typealias SetActivationPolicyFunction = @convention(c) (AnyObject, Selector, Int) -> Bool
+        replaceKeepingOriginal(NSApplication.self, "setActivationPolicy:") { original in
+            let call = unsafeBitCast(original, to: SetActivationPolicyFunction.self)
+            let block: @convention(block) (AnyObject, Int) -> Bool = { this, policy in
+                if policy == NSApplication.ActivationPolicy.prohibited.rawValue || activationExempt("setActivationPolicy:", ["requestedPolicy": policy]) {
+                    return call(this, NSSelectorFromString("setActivationPolicy:"), policy)
+                }
+                blocked("activation_policy_change", ["requestedPolicy": policy, "callers": Array(Thread.callStackSymbols.dropFirst().prefix(8))])
+                return false
+            }
+            return block
+        }
 
         let popUpMenu: @convention(block) (NSMenu, NSMenuItem?, NSPoint, NSView?) -> Bool = { menu, item, location, view in
             let (window, point) = windowPoint(location, in: view)
@@ -263,7 +322,7 @@ enum LiveStateInteractionGuards {
         }
 
         var unavailablePrivateGuards: [[String: Any]] = []
-        func replacePrivate(_ className: String, _ selectorName: String, encoding: String, _ block: Any) {
+        func replacePrivateKeepingOriginal(_ className: String, _ selectorName: String, encoding: String, _ makeBlock: (IMP) -> Any) {
             let name = "-[\(className) \(selectorName)]"
             guard !installed.contains(name) else { return }
             guard let owner = NSClassFromString(className),
@@ -276,8 +335,11 @@ enum LiveStateInteractionGuards {
                 unavailablePrivateGuards.append(["method": name, "reason": "type encoding \(found) differs from \(encoding)"])
                 return
             }
-            method_setImplementation(method, imp_implementationWithBlock(block))
+            method_setImplementation(method, imp_implementationWithBlock(makeBlock(method_getImplementation(method))))
             installed.append(name)
+        }
+        func replacePrivate(_ className: String, _ selectorName: String, encoding: String, _ block: Any) {
+            replacePrivateKeepingOriginal(className, selectorName, encoding: encoding) { _ in block }
         }
         let popUpMenuImplementation: @convention(block) (AnyObject, NSMenu, NSPoint, CGFloat, NSView?, AnyObject?, NSFont?, NSRect, UInt, AnyObject?) -> Void = { _, menu, location, width, view, _, _, positioningRect, _, _ in
             if let view, !positioningRect.isEmpty {
@@ -303,10 +365,16 @@ enum LiveStateInteractionGuards {
             return presentMenu(menu, window: window, anchor: .item(nil, topLeft: point), source: "context_menu_right_click")
         }
         replacePrivate("NSView", "_showMenuForEvent:", encoding: "B24@0:8@16", showMenuForEvent)
-        let activateWithInfo: @convention(block) (NSApplication, AnyObject?) -> Void = { _, information in
-            blocked("application_activation", ["method": "_activateWithInfo:", "information": information.map { String(describing: type(of: $0)) } ?? NSNull()])
+        typealias ActivateWithInfoFunction = @convention(c) (AnyObject, Selector, AnyObject?) -> Void
+        replacePrivateKeepingOriginal("NSApplication", "_activateWithInfo:", encoding: "v24@0:8@16") { original in
+            let call = unsafeBitCast(original, to: ActivateWithInfoFunction.self)
+            let block: @convention(block) (AnyObject, AnyObject?) -> Void = { this, information in
+                if activationExempt("_activateWithInfo:") { return call(this, NSSelectorFromString("_activateWithInfo:"), information) }
+                blocked("application_activation", ["method": "_activateWithInfo:", "information": information.map { String(describing: type(of: $0)) } ?? NSNull()])
+            }
+            return block
         }
-        replacePrivate("NSApplication", "_activateWithInfo:", encoding: "v24@0:8@16", activateWithInfo)
+        installActivationRequestObserver()
         if !unavailablePrivateGuards.isEmpty {
             LiveStateLog.event("private_guards_unavailable", ["methods": unavailablePrivateGuards])
         }
@@ -337,6 +405,12 @@ enum LiveStateInteractionGuards {
         LiveStateLog.event("interaction_guards_installed", ["methods": installed, "missing": missing])
         return missing
     }
+
+    static func installActivationRequestObserver() {
+        LiveStateLog.event("external_activation_disabled")
+    }
+
+    static func activationExempt(_ method: String, _ fields: [String: Any] = [:]) -> Bool { false }
 
     static func orderOutWindowsOutsideStage(reason: String) {
         let stage = stageWindows()

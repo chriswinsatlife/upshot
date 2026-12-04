@@ -10,6 +10,7 @@ public enum LiveStateRuntime {
 
     @MainActor
     public static func run(_ request: LiveStateLaunchRequest, application makeApplication: @MainActor () -> any LiveStateApplication) -> Never {
+        ProcessInfo.processInfo.processName = LiveStatePrivateBundle.applicationName
         switch request {
         case .invalid: break
         case .listLiveStates, .presentLiveState: LiveStatePrivateBundle.enter()
@@ -22,15 +23,17 @@ public enum LiveStateRuntime {
         }
         let application = NSApplication.shared
         let initialPolicy = application.activationPolicy()
-        if initialPolicy != .prohibited { _ = application.setActivationPolicy(.prohibited) }
-        LiveStateLog.event("activation_policy_set", ["initialPolicy": initialPolicy.rawValue, "policy": application.activationPolicy().rawValue])
-        guard application.activationPolicy() == .prohibited else {
-            let reason = "The activation policy could not be set to prohibited."
+        let dedicatedDisplay = LiveStateWindowPlacement.dedicatedDisplay
+        let requiredPolicy: NSApplication.ActivationPolicy = dedicatedDisplay ? .regular : .prohibited
+        if initialPolicy != requiredPolicy { _ = application.setActivationPolicy(requiredPolicy) }
+        LiveStateLog.event("activation_policy_set", ["initialPolicy": initialPolicy.rawValue, "policy": application.activationPolicy().rawValue, "dedicatedDisplay": dedicatedDisplay])
+        guard application.activationPolicy() == requiredPolicy else {
+            let reason = "The activation policy could not be set to \(dedicatedDisplay ? "regular" : "prohibited")."
             LiveStateOutput.write(["event": "live_state_failed", "reason": reason])
             LiveStateLog.event("live_state_run_finished", ["exitStatus": 1, "reason": reason])
             exit(1)
         }
-        let missingGuards = LiveStateWindowPlacement.installWindowLevelGuards() + LiveStateInteractionGuards.install()
+        let missingGuards = (dedicatedDisplay ? [] : LiveStateWindowPlacement.installWindowLevelGuards()) + LiveStateInteractionGuards.install()
         guard missingGuards.isEmpty else {
             let reason = "The window level and interaction guards could not be installed for \(missingGuards.joined(separator: ", "))."
             LiveStateOutput.write(["event": "live_state_failed", "reason": reason])
