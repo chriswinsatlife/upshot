@@ -340,7 +340,17 @@ private struct SettingsDetailView: View {
             }
         }
         .navigationTitle(tab.title)
-        .environment(\.sectionTextLeadingOutdent, InterfaceMetrics.settingsSectionTextLeadingOutdent)
+        .toolbar(removing: .title)
+        .toolbar {
+            ToolbarItem(id: tab.rawValue, placement: .navigation) {
+                Text(tab.title)
+                    .font(.dsTitle)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.leading, InterfaceMetrics.settingsToolbarTitleLeadingPadding)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            .sharedBackgroundVisibility(.hidden)
+        }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 

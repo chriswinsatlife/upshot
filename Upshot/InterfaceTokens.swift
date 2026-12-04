@@ -187,7 +187,7 @@ enum InterfaceMetrics {
     static let sidebarIconToLabelSpacing: CGFloat = 6
     static let sidebarGroupSpacing: CGFloat = 14
     static let searchFieldHeight: CGFloat = 28
-    static let settingsSectionTextLeadingOutdent: CGFloat = 14.5
+    static let settingsToolbarTitleLeadingPadding: CGFloat = 26
 
     static let controlHeight: CGFloat = 22
     static let actionButtonHorizontalPadding: CGFloat = 10
