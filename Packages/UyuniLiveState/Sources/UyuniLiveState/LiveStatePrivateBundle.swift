@@ -37,6 +37,7 @@ enum LiveStatePrivateBundle {
             guard bundle.resolvingSymlinksInPath().path.hasPrefix(rootPath) else {
                 fail("The environment names \(source) as the bundle this process was copied from, but the process runs from \(bundle.path), which is outside \(root.path).")
             }
+            unregister(bundle)
             LiveStateLog.event("private_bundle_entered", ["sourceBundle": source, "bundle": bundle.path])
             return
         }
@@ -193,7 +194,10 @@ enum LiveStatePrivateBundle {
               fileManager.createFile(atPath: staging.appendingPathComponent(completeMarkerName).path, contents: Data(source.path.utf8)) else {
             throw Failure(description: "The lock and completion files could not be written in \(staging.path).")
         }
-        if rename(staging.path, directory.path) == 0 { return true }
+        if rename(staging.path, directory.path) == 0 {
+            unregister(directory.appendingPathComponent(applicationName + ".app", isDirectory: true))
+            return true
+        }
         let code = errno
         if code == EEXIST || code == ENOTEMPTY { return false }
         throw Failure(description: "The copy \(staging.path) could not be moved to \(directory.path): \(String(cString: strerror(code))).")
@@ -221,6 +225,22 @@ enum LiveStatePrivateBundle {
         guard descriptor >= 0 else { return false }
         defer { close(descriptor) }
         guard flock(descriptor, LOCK_EX | LOCK_NB) == 0 else { return false }
+        let bundles = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        bundles.filter { $0.pathExtension == "app" }.forEach(unregister)
         return (try? FileManager.default.removeItem(at: directory)) != nil
+    }
+
+    static func unregister(_ bundle: URL) {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister")
+        process.arguments = ["-u", bundle.path]
+        process.standardOutput = FileHandle.nullDevice
+        do {
+            try process.run()
+            process.waitUntilExit()
+            LiveStateLog.event("private_bundle_unregistered", ["bundle": bundle.path, "exitStatus": process.terminationStatus])
+        } catch {
+            LiveStateLog.event("private_bundle_unregister_failed", ["bundle": bundle.path, "reason": String(describing: error)])
+        }
     }
 }
