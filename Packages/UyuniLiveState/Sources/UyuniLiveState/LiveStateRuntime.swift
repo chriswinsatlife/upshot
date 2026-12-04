@@ -23,7 +23,7 @@ public enum LiveStateRuntime {
         }
         let application = NSApplication.shared
         let initialPolicy = application.activationPolicy()
-        let dedicatedDisplay = LiveStateWindowPlacement.dedicatedDisplay
+        let dedicatedDisplay = false
         let requiredPolicy: NSApplication.ActivationPolicy = dedicatedDisplay ? .regular : .prohibited
         if initialPolicy != requiredPolicy { _ = application.setActivationPolicy(requiredPolicy) }
         LiveStateLog.event("activation_policy_set", ["initialPolicy": initialPolicy.rawValue, "policy": application.activationPolicy().rawValue, "dedicatedDisplay": dedicatedDisplay])
