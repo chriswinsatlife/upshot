@@ -2,6 +2,9 @@ import SwiftUI
 import UniformTypeIdentifiers
 import UserNotifications
 import Carbon
+#if HOT_RELOAD
+import Combine
+#endif
 
 @main
 enum UpshotMain {
@@ -27,13 +30,13 @@ struct UpshotApp: App {
         let _ = configurePreviewPresentation()
 
         MenuBarExtra(isInserted: $showMenuBarIcon) {
-            MenuBarView()
+            macOSHotReloadContent { MenuBarView() }
         } label: {
-            RecordingMenuBarLabel()
+            macOSHotReloadContent { RecordingMenuBarLabel() }
         }
 
         Window("Upshot Library", id: "CAPTURE_LIBRARY") {
-            CaptureLibraryWindow()
+            macOSHotReloadContent { CaptureLibraryWindow() }
         }
         .defaultSize(width: 1180, height: 760)
         .defaultLaunchBehavior(.suppressed)
@@ -50,13 +53,13 @@ struct UpshotApp: App {
         }
 
         WindowGroup("Upshot Annotate", id: "ANNOTATION_EDITOR", for: URL.self) { value in
-            AnnotationEditorWindow(url: value)
+            macOSHotReloadContent { AnnotationEditorWindow(url: value) }
         }
         .windowResizability(.contentSize)
         .defaultSize(width: 1100, height: 760)
 
         WindowGroup("Upshot Recording Editor", id: "VIDEO_EDITOR", for: URL.self) { value in
-            RecordingStudioWindow(url: value)
+            macOSHotReloadContent { RecordingStudioWindow(url: value) }
         }
         .windowResizability(.contentSize)
         .defaultSize(width: 1360, height: 860)
@@ -128,6 +131,33 @@ struct UpshotApp: App {
         }
     }
 }
+
+@MainActor
+@ViewBuilder
+func macOSHotReloadContent<Content: View>(@ViewBuilder _ content: @escaping () -> Content) -> some View {
+    #if HOT_RELOAD
+    MacOSHotReloadRoot(content: content)
+    #else
+    content()
+    #endif
+}
+
+#if HOT_RELOAD
+@MainActor
+private struct MacOSHotReloadRoot<Content: View>: View {
+    let content: () -> Content
+    @State private var generation = 0
+
+    var body: some View {
+        AnyView(content())
+            .id(generation)
+            .onReceive(NotificationCenter.default.publisher(for: Notification.Name("INJECTION_BUNDLE_NOTIFICATION"))
+                .receive(on: RunLoop.main)) { _ in
+                generation += 1
+            }
+    }
+}
+#endif
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let updaterManager = UpdaterManager.shared

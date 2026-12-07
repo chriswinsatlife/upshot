@@ -1,8 +1,3 @@
-//
-//  SettingsWindowController.swift
-//  Upshot
-//
-
 import AppKit
 import SwiftUI
 
@@ -53,21 +48,14 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         window.titleVisibility = .visible
         window.titlebarAppearsTransparent = false
         window.toolbarStyle = .automatic
-        // AppKit's inferred order-front transition animates the custom
-        // full-size-content window's shadow independently from its frame on
-        // Tahoe. Keep the WindowServer geometry static and provide a simple
-        // opacity entrance in `showWindow` instead.
         window.animationBehavior = .none
-        // Keep the window movable only via its title bar. Background dragging
-        // makes the whole content area move the window, which both feels off and
-        // swallows in-content drag gestures (e.g. the overlay card editor).
         window.isMovableByWindowBackground = false
         window.setFrameAutosaveName("SettingsWindow")
         window.minSize = NSSize(width: 620, height: 460)
         window.center()
         window.delegate = self
 
-        let hostingController = NSHostingController(rootView: SettingsView())
+        let hostingController = NSHostingController(rootView: macOSHotReloadContent { SettingsView() })
         window.contentViewController = hostingController
     }
 

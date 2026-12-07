@@ -38,3 +38,40 @@ All source is in `Upshot/`, with the drawing engine in `Upshot/Engine/`.
 - State uses the Observation framework's `@Observable`.
 - The App Sandbox is off and the hardened runtime is on; do not add sandbox entitlements.
 - `MallocLargeCache=0` is set in `Info.plist` to limit retained heap memory.
+
+## Hot Reload
+
+The macOS hot-reload mode has source integration. Native build, launch, and reload verification remain pending.
+
+Run the following commands on the assigned macOS build host, from the repository root:
+
+```bash
+scripts/macos_hot_reload.sh build
+scripts/macos_hot_reload.sh launch
+```
+
+The build command selects `Upshot Dev` with the `Debug Dev` configuration and keeps `co.chrisyork.upshot.dev`. The regular installed Upshot remains separate. Build output, result bundles, compiler activity logs, process identity, and reload events remain in `.local/macos_hot_reload/`. A separate package builds the injected InjectionLite dynamic library; the application target does not link InjectionLite.
+
+The hot-reload build alone enables interposable symbols, frontend command logging, single-file compilation, and the `HOT_RELOAD` compilation condition. The hot-reload build disables the compilation cache, debug dylib, and hardened runtime, then signs the development bundle ad hoc. Regular build and release settings remain unchanged.
+
+The launcher supplies `DYLD_INSERT_LIBRARIES`, watches the compiled `Upshot/` source tree, supplies the exact build activity log, and primes the initial event stream before returning. Package source changes require a rebuild. The launcher refuses to replace an Upshot Dev process outside the current hot-reload session.
+
+Capture the timestamp before saving a Swift edit:
+
+```bash
+written_after="$(bun -e 'console.log(Date.now() / 1000)')"
+```
+
+After saving the edit, wait for the edited source's reload:
+
+```bash
+scripts/macos_hot_reload.sh wait --written-after "$written_after" --file Upshot/SettingsView.swift
+```
+
+The wait command emits JSON and exits with zero for a reload, one for compilation failure, and two for timeout or invalid arguments. Pass a separate `--file` argument for each edited source. Files with duplicate basenames must be reloaded separately. Compilation success alone does not satisfy the waiter.
+
+Injection notifications recreate the menu bar, Library, annotation editor, recording editor, Settings, and Quick Access SwiftUI root views in the running process. View-local state resets during a reload; shared model instances remain alive. AppKit views receive layout and drawing invalidation. Other SwiftUI panels reflect changed method bodies when reopened. Reload does not establish that a changed interface rendered; inspect the visible result separately.
+
+Use method-body edits for hot reload. Rebuild after changing stored properties, signatures, enum cases, generic structure, package manifests, assets, or target settings. Stop the development process with `scripts/macos_hot_reload.sh stop`. Build again with `scripts/macos_hot_reload.sh build` before starting another hot-reload session after structural edits.
+
+Use the normal Build command for delivery verification and the existing release procedure when a release is authorized.

@@ -78,7 +78,7 @@ final class CaptureShelfPresenter {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         PreviewWindowCaptureExclusion.shared.register(window: panel)
 
-        let hostingView = CaptureShelfHostingView(rootView: CaptureShelfView())
+        let hostingView = CaptureShelfHostingView(rootView: macOSHotReloadContent { CaptureShelfView() })
         panel.contentView = hostingView
 
         self.panel = panel
