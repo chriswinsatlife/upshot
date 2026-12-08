@@ -213,14 +213,20 @@ final class AgentSession {
                 ["route": .string(action.route), "title": .string(action.title)]
             }
             reply(id, result: ["actions": .array(actions)])
+        case "upshot/status":
+            reply(id, result: AgentResources.statusPayload())
+        case "upshot/library":
+            handleLibraryRequest(id: id, params: params)
         case "upshot/perform":
             performAutomation(id: id, params: params)
         case "tools/list":
             reply(id, result: ["tools": .array(AgentTools.definitions)])
         case "resources/list":
-            reply(id, result: ["resources": []])
+            reply(id, result: ["resources": .array(AgentResources.list())])
         case "resources/templates/list":
-            reply(id, result: ["resourceTemplates": []])
+            reply(id, result: ["resourceTemplates": .array(AgentResources.templates)])
+        case "resources/read":
+            readResource(id: id, params: params)
         case "prompts/list":
             reply(id, result: ["prompts": []])
         case "tools/call":
@@ -251,6 +257,87 @@ final class AgentSession {
         }
     }
 
+    private func handleLibraryRequest(id: JSONValue, params: JSONValue) {
+        tasks[id] = Task { [weak self] in
+            do {
+                let mode = params["mode"]?.stringValue ?? "list"
+                switch mode {
+                case "similar":
+                    let target = params["capture"]?.stringValue ?? "latest_screenshot"
+                    let kind = params["kind"]?.stringValue
+                    let limit = params["limit"]?.intValue ?? 10
+                    let payload = try await AgentResources.similarCaptures(identifier: target, kind: kind, limit: limit)
+                    guard !Task.isCancelled else { return }
+                    self?.reply(id, result: payload)
+                case "metadata":
+                    let target = params["capture"]?.stringValue ?? "latest_screenshot"
+                    await CaptureLibraryIndex.shared.ensureLoaded()
+                    let item = try AgentResources.findCapture(identifier: target)
+                    var summary = AgentResources.captureSummary(for: item).objectValue ?? [:]
+                    if !item.isVideo {
+                        summary["fileMetadata"] = ScreenshotMetadataWriter.read(at: item.url)
+                    }
+                    guard !Task.isCancelled else { return }
+                    self?.reply(id, result: .object(summary))
+                case "sync-markdown":
+                    await CaptureSearchCoordinator.syncNow()
+                    let records = CaptureSearchCoordinator.snapshotRecords()
+                    let directory: URL
+                    if let custom = params["output"]?.stringValue, !custom.isEmpty {
+                        directory = URL(fileURLWithPath: (custom as NSString).expandingTildeInPath, isDirectory: true)
+                    } else {
+                        directory = CaptureMarkdownMirror.defaultDirectory
+                    }
+                    let summary = try CaptureMarkdownMirror.sync(records: records, to: directory)
+                    guard !Task.isCancelled else { return }
+                    self?.reply(id, result: summary.jsonValue)
+                default:
+                    let payload = await AgentResources.libraryPayload(
+                        mode: mode,
+                        kind: params["kind"]?.stringValue,
+                        query: params["query"]?.stringValue,
+                        app: params["app"]?.stringValue,
+                        domain: params["domain"]?.stringValue,
+                        repo: params["repo"]?.stringValue,
+                        branch: params["branch"]?.stringValue,
+                        category: params["category"]?.stringValue,
+                        since: params["since"]?.stringValue,
+                        until: params["until"]?.stringValue,
+                        hasURL: params["has_url"]?.boolValue,
+                        limit: params["limit"]?.intValue ?? 20
+                    )
+                    guard !Task.isCancelled else { return }
+                    self?.reply(id, result: payload)
+                }
+            } catch is CancellationError {
+                return
+            } catch {
+                self?.connection.send(Self.errorResponse(id: id, code: -32001, message: error.localizedDescription))
+            }
+            self?.tasks.removeValue(forKey: id)
+        }
+    }
+
+    private func readResource(id: JSONValue, params: JSONValue) {
+        tasks[id] = Task { [weak self] in
+            do {
+                guard let uri = params["uri"]?.stringValue, !uri.isEmpty else {
+                    self?.connection.send(Self.errorResponse(id: id, code: -32602, message: "Missing required resource uri."))
+                    self?.tasks.removeValue(forKey: id)
+                    return
+                }
+                let contents = try await AgentResources.read(uri: uri)
+                guard !Task.isCancelled else { return }
+                self?.reply(id, result: ["contents": .array(contents)])
+            } catch is CancellationError {
+                return
+            } catch {
+                self?.connection.send(Self.errorResponse(id: id, code: -32002, message: error.localizedDescription))
+            }
+            self?.tasks.removeValue(forKey: id)
+        }
+    }
+
     private func handleNotification(_ method: String, params: JSONValue) {
         if method == "notifications/cancelled", let requestID = params["requestId"] {
             tasks.removeValue(forKey: requestID)?.cancel()
@@ -265,7 +352,10 @@ final class AgentSession {
         let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
         return [
             "protocolVersion": .string(version),
-            "capabilities": ["tools": ["listChanged": false]],
+            "capabilities": [
+                "tools": ["listChanged": false],
+                "resources": ["listChanged": false],
+            ],
             "serverInfo": ["name": "upshot", "title": "Upshot", "version": .string(appVersion)],
             "instructions": .string(AgentTools.instructions),
         ]
@@ -291,7 +381,11 @@ final class AgentSession {
             let result: JSONValue
             do {
                 let content = try await AgentTools.call(name, arguments: arguments, progress: progress)
-                result = ["content": .array(content)]
+                var payload: [String: JSONValue] = ["content": .array(content)]
+                if let structured = Self.extractStructuredContent(from: content) {
+                    payload["structuredContent"] = structured
+                }
+                result = .object(payload)
             } catch is CancellationError {
                 result = Self.toolError("Cancelled.")
             } catch {
@@ -301,6 +395,20 @@ final class AgentSession {
             self?.reply(id, result: result)
             self?.tasks.removeValue(forKey: id)
         }
+    }
+
+    private static func extractStructuredContent(from content: [JSONValue]) -> JSONValue? {
+        for item in content.reversed() {
+            guard item["type"]?.stringValue == "text",
+                  let raw = item["text"]?.stringValue,
+                  raw.hasPrefix("{"),
+                  let decoded = try? JSONValue.decoder.decode(JSONValue.self, from: Data(raw.utf8)),
+                  case .object = decoded else {
+                continue
+            }
+            return decoded
+        }
+        return nil
     }
 
     private func reply(_ id: JSONValue, result: JSONValue) {

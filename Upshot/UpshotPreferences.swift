@@ -345,6 +345,28 @@ enum ScreenshotFileActions {
         } else {
             try exportImage(from: sourceURL, to: destinationURL, contentType: UpshotPreferences.exportFormat.contentType)
         }
+        applyMetadataIfKnown(sourceURL: sourceURL, destinationURL: destinationURL)
+    }
+
+    private static func applyMetadataIfKnown(sourceURL: URL, destinationURL: URL) {
+        let normalizedSource = sourceURL.standardizedFileURL.path
+        let historyItem = ScreenshotHistoryStore.shared.items.first {
+            $0.url.standardizedFileURL.path == normalizedSource || $0.fileName == sourceURL.lastPathComponent
+        }
+        guard let historyItem else { return }
+        let analysis = CaptureLibraryIndex.shared.analyses[historyItem.url.path]
+            ?? CaptureLibraryIndex.shared.analyses[historyItem.id.uuidString]
+        let payload = CaptureFileMetadataPayload(
+            captureID: historyItem.id.uuidString,
+            title: analysis?.title ?? historyItem.displayName ?? historyItem.source?.windowTitle,
+            ocrText: analysis?.text,
+            category: analysis?.category?.rawValue,
+            keywords: analysis?.keywords ?? [],
+            source: historyItem.source
+        )
+        Task.detached(priority: .utility) {
+            ScreenshotMetadataWriter.write(payload, to: destinationURL)
+        }
     }
 
     static func replaceExistingExport(from sourceURL: URL, at destinationURL: URL) throws {

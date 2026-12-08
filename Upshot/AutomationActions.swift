@@ -72,21 +72,45 @@ enum AutomationActions {
             RecordingPickerPresenter.shared.show()
         case .recordingStart where !manager.isActive, .recordingToggle where !manager.isActive:
             guard !manager.isActive else { throw AutomationError.message("A recording is already active.") }
-            let displayID = ActiveDisplayResolver.activeDisplayID(preferPointer: false)
-            let content = try await ScreenRecordingCapture.availableContent()
-            guard let display = content.displays.first(where: { $0.displayID == displayID }) ?? content.displays.first else {
-                throw AutomationError.message("No display is available to record.")
+            let countdown: Int
+            if let rawCountdown = parameters["countdown"] {
+                guard let parsed = Int(rawCountdown), (0...3600).contains(parsed) else {
+                    throw AutomationError.message("Countdown must be an integer between 0 and 3600 seconds.")
+                }
+                countdown = parsed
+            } else {
+                countdown = UpshotPreferences.recordingStartDelaySeconds
             }
-            guard !manager.isActive else { throw AutomationError.message("A recording is already active.") }
-            manager.startRecording(
-                source: ScreenRecordingSource(kind: .fullscreen(display)),
-                countdownSeconds: UpshotPreferences.recordingStartDelaySeconds
+            let source = try await AutomationTargetResolver.recordingSource(
+                displaySelector: parameters["display"],
+                windowSelector: parameters["window"],
+                appSelector: parameters["app"],
+                rectString: parameters["rect"]
             )
+            guard !manager.isActive else { throw AutomationError.message("A recording is already active.") }
+            manager.startRecording(source: source, countdownSeconds: countdown)
             guard await manager.waitForRecordingStart() else { throw CancellationError() }
+            if let activeURL = manager.activeSessionDirectoryURL {
+                return ["action": .string(action.route), "status": "recording", "sessionPath": .string(activeURL.path)]
+            }
         case .recordingStart:
             throw AutomationError.message("A recording is already active.")
         case .recordingStop, .recordingToggle:
             try requireRecordingState([.recording, .paused])
+            if parameters["wait"] == "true" {
+                let session = try await manager.stopRecordingAndWait()
+                var payload: [String: JSONValue] = [
+                    "action": .string(action.route),
+                    "status": "finished",
+                    "recording": .string(AgentProjects.id(for: session)),
+                    "name": .string(session.displayName),
+                    "path": .string(session.directoryURL.path),
+                ]
+                if let manifest = session.loadCaptureManifest() {
+                    payload["durationSeconds"] = .number((manifest.duration * 100).rounded() / 100)
+                }
+                return .object(payload)
+            }
             manager.stopRecording()
         case .recordingPause:
             try requireRecordingState([.recording])
@@ -215,27 +239,95 @@ enum AutomationActions {
     }
 
     private static func capture(_ action: CaptureHotkeyAction, parameters: [String: String]) async throws -> JSONValue {
+        let overwrite = parameters["overwrite"] == "true"
+        let copyToClipboard = parameters["clipboard"] == "true"
+        let parsedDelay: Int?
+        if let rawDelay = parameters["delay"] {
+            guard let delay = Int(rawDelay), (0...3600).contains(delay) else {
+                throw AutomationError.message("Delay must be an integer between 0 and 3600 seconds.")
+            }
+            parsedDelay = delay
+        } else {
+            parsedDelay = nil
+        }
+
         if action == .textCapture {
             let text: String
-            switch await CaptureCoordinator.shared.captureTextAwaiting() {
-            case .copied(let recognized): text = recognized
-            case .cancelled: throw AutomationError.cancelled
-            case .noTextFound: throw AutomationError.message("No text was recognized.")
-            case .captureFailed: throw AutomationError.message("Text capture failed.")
-            case .recognitionFailed: throw AutomationError.message("Text recognition failed.")
+            let hasHeadlessTarget = parameters["display"] != nil || parameters["window"] != nil
+                || parameters["app"] != nil || parameters["rect"] != nil
+            if hasHeadlessTarget {
+                let captured = try await captureHeadlessTarget(parameters: parameters, delay: parsedDelay ?? 0)
+                text = try await ImageTextRecognizer.recognizeCaptureText(at: captured)
+                guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                    throw AutomationError.message("No text was recognized.")
+                }
+                if copyToClipboard {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(text, forType: .string)
+                }
+            } else {
+                switch await CaptureCoordinator.shared.captureTextAwaiting() {
+                case .copied(let recognized): text = recognized
+                case .cancelled: throw AutomationError.cancelled
+                case .noTextFound: throw AutomationError.message("No text was recognized.")
+                case .captureFailed: throw AutomationError.message("Text capture failed.")
+                case .recognitionFailed: throw AutomationError.message("Text recognition failed.")
+                }
             }
             if let output = parameters["output"] {
                 let destination = URL(fileURLWithPath: output)
-                try Data(text.utf8).write(to: destination, options: .withoutOverwriting)
+                try Data(text.utf8).write(to: destination, options: overwrite ? .atomic : .withoutOverwriting)
                 return ["path": .string(destination.path), "text": .string(text)]
             }
             return ["text": .string(text)]
         }
         let captured: URL?
         switch action {
-        case .fullscreen: captured = await CaptureCoordinator.shared.captureFullscreenAwaiting()
-        case .window: captured = await CaptureCoordinator.shared.captureWindowAwaiting()
-        case .area: captured = await CaptureCoordinator.shared.captureAreaAwaiting()
+        case .fullscreen:
+            if let displaySelector = parameters["display"] {
+                let content = try await AutomationTargetResolver.availableContent()
+                let display = try AutomationTargetResolver.resolveDisplay(displaySelector, from: content.displays)
+                captured = await CaptureCoordinator.shared.captureFullscreenAwaiting(
+                    displayID: display.displayID,
+                    delaySeconds: parsedDelay
+                )
+            } else {
+                captured = await CaptureCoordinator.shared.captureFullscreenAwaiting(delaySeconds: parsedDelay)
+            }
+        case .window:
+            if parameters["window"] != nil || parameters["app"] != nil {
+                let content = try await AutomationTargetResolver.availableContent()
+                let window = try AutomationTargetResolver.resolveWindow(
+                    windowSelector: parameters["window"],
+                    appSelector: parameters["app"],
+                    from: content.windows
+                )
+                captured = try await CaptureCoordinator.shared.captureWindowAwaiting(
+                    window,
+                    includeShadow: UpshotPreferences.captureWindowShadow,
+                    delaySeconds: parsedDelay ?? 0
+                )
+            } else {
+                captured = await CaptureCoordinator.shared.captureWindowAwaiting()
+            }
+        case .area:
+            if let rectString = parameters["rect"] {
+                let quartzRect = try AutomationTargetResolver.parseQuartzRect(rectString)
+                let explicitDisplay: SCDisplay?
+                if let displaySelector = parameters["display"] {
+                    let content = try await AutomationTargetResolver.availableContent()
+                    explicitDisplay = try AutomationTargetResolver.resolveDisplay(displaySelector, from: content.displays)
+                } else {
+                    explicitDisplay = nil
+                }
+                let appKitRect = AutomationTargetResolver.appKitRect(quartzRect: quartzRect, display: explicitDisplay)
+                captured = try await CaptureCoordinator.shared.captureRectAwaiting(
+                    appKitRect: appKitRect,
+                    delaySeconds: parsedDelay ?? 0
+                )
+            } else {
+                captured = await CaptureCoordinator.shared.captureAreaAwaiting()
+            }
         case .allInOne:
             captured = await CaptureCoordinator.shared.captureAllInOneAwaiting()
             if captured == nil, CaptureCoordinator.shared.lastAllInOneDispatchedWithoutScreenshot {
@@ -269,11 +361,17 @@ enum AutomationActions {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(upload.url, forType: .string)
             result["url"] = .string(upload.url)
-        default: break
+        default:
+            if copyToClipboard {
+                try ScreenshotFileActions.copyImageToClipboard(from: captured)
+            }
         }
         if let output = parameters["output"] {
             let destination = URL(fileURLWithPath: output)
             guard destination.pathExtension.lowercased() == "png" else { throw AutomationError.message("Screenshot output requires a .png extension.") }
+            if overwrite, FileManager.default.fileExists(atPath: destination.path) {
+                try FileManager.default.removeItem(at: destination)
+            }
             try FileManager.default.copyItem(at: captured, to: destination)
             result["path"] = .string(destination.path)
         }
@@ -290,5 +388,41 @@ enum AutomationActions {
         }
         AppLog.event("automation", "automation_capture_completed", fields: ["action": String(describing: action.route)])
         return .object(result)
+    }
+
+    private static func captureHeadlessTarget(parameters: [String: String], delay: Int) async throws -> URL {
+        let content = try await AutomationTargetResolver.availableContent()
+        let captured: URL?
+        if parameters["window"] != nil || parameters["app"] != nil {
+            let window = try AutomationTargetResolver.resolveWindow(
+                windowSelector: parameters["window"],
+                appSelector: parameters["app"],
+                from: content.windows
+            )
+            captured = try await CaptureCoordinator.shared.captureWindowAwaiting(
+                window,
+                includeShadow: false,
+                delaySeconds: delay,
+                presentsPreview: false
+            )
+        } else if let rectString = parameters["rect"] {
+            let quartzRect = try AutomationTargetResolver.parseQuartzRect(rectString)
+            let explicitDisplay = try parameters["display"].map { try AutomationTargetResolver.resolveDisplay($0, from: content.displays) }
+            let appKitRect = AutomationTargetResolver.appKitRect(quartzRect: quartzRect, display: explicitDisplay)
+            captured = try await CaptureCoordinator.shared.captureRectAwaiting(
+                appKitRect: appKitRect,
+                delaySeconds: delay,
+                presentsPreview: false
+            )
+        } else {
+            let display = try AutomationTargetResolver.resolveDisplay(parameters["display"], from: content.displays)
+            captured = await CaptureCoordinator.shared.captureFullscreenAwaiting(
+                displayID: display.displayID,
+                delaySeconds: delay,
+                presentsPreview: false
+            )
+        }
+        guard let captured else { throw AutomationError.cancelled }
+        return captured
     }
 }

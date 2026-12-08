@@ -26,8 +26,19 @@ nonisolated final class StudioWallpaperVideoFrameSource: @unchecked Sendable {
 
     static func make(background: AnnotationBackgroundStyle) async throws -> StudioWallpaperVideoFrameSource? {
         guard case .customWallpaper(let wallpaper) = background, wallpaper.isVideo else { return nil }
+        let resolvedURL: URL
+        if FileManager.default.fileExists(atPath: wallpaper.url.path) {
+            resolvedURL = wallpaper.url
+        } else if let bundled = Bundle.main.url(
+            forResource: wallpaper.url.deletingPathExtension().lastPathComponent,
+            withExtension: wallpaper.url.pathExtension
+        ) {
+            resolvedURL = bundled
+        } else {
+            resolvedURL = wallpaper.url
+        }
         do {
-            let asset = AVURLAsset(url: wallpaper.url)
+            let asset = AVURLAsset(url: resolvedURL)
             let duration = try await asset.load(.duration).seconds
             guard duration.isFinite, duration > 0,
                   let track = try await asset.loadTracks(withMediaType: .video).first else {

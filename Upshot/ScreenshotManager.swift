@@ -26,6 +26,56 @@ final class ScreenshotManager {
         return url
     }
 
+    func captureWindow(_ window: SCWindow, includeShadow: Bool = false) async throws -> URL {
+        let snapshot = try await AreaCaptureWindowSnapshot.capture(
+            window: window,
+            includeShadow: includeShadow,
+            showsCursor: UpshotPreferences.screenshotShowCursor
+        )
+        let appKitFrame = ActiveDisplayResolver.appKitRect(fromQuartz: window.frame)
+        let displayID = NSScreen.screens
+            .first(where: { $0.frame.intersects(appKitFrame) })
+            .flatMap { ActiveDisplayResolver.displayID(for: $0) }
+        lastAreaCaptureDisplayID = displayID
+        lastAreaCaptureSource = AutomationTargetResolver.captureSource(for: window)
+        lastCaptureMetadata = ScreenshotCaptureMetadata(
+            captureType: .window,
+            bounds: window.frame,
+            sourceScale: snapshot.scale,
+            cursor: nil,
+            skipBackgroundPreset: false,
+            capturedAt: Date()
+        )
+        return try writeAreaImage(snapshot.image, scale: snapshot.scale)
+    }
+
+    func captureRect(appKitRect rect: CGRect) async throws -> URL {
+        let snapshots = try await AreaCaptureSnapshot.captureAll()
+        let intersecting = snapshots.filter { $0.frame.intersects(rect) }
+        guard !intersecting.isEmpty else {
+            throw AutomationError.message("The requested rect does not overlap any active display.")
+        }
+        let image = try AreaCaptureSnapshot.composite(snapshots, in: rect)
+        let scale = intersecting.map(\.scale).max() ?? 1
+        let displayID = intersecting.max {
+            let left = $0.frame.intersection(rect)
+            let right = $1.frame.intersection(rect)
+            return (left.isNull ? 0 : left.width * left.height) < (right.isNull ? 0 : right.width * right.height)
+        }?.displayID
+        let topLeft = ActiveDisplayResolver.quartzPoint(fromAppKit: CGPoint(x: rect.minX, y: rect.maxY))
+        lastAreaCaptureDisplayID = displayID
+        lastAreaCaptureSource = AreaCaptureSelection.captureSource(in: rect)
+        lastCaptureMetadata = ScreenshotCaptureMetadata(
+            captureType: .area,
+            bounds: CGRect(origin: topLeft, size: rect.size),
+            sourceScale: scale,
+            cursor: ScreenshotCursorService.snapshot(),
+            skipBackgroundPreset: false,
+            capturedAt: Date()
+        )
+        return try writeAreaImage(image, scale: scale)
+    }
+
     private static func screencaptureDisplayIndex(for displayID: CGDirectDisplayID?) -> Int {
         guard let displayID else { return 1 }
 

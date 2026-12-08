@@ -60,11 +60,21 @@ struct AgentArguments {
 @MainActor
 enum AgentTools {
     static let instructions = """
-    Upshot is a local macOS screen recorder with a non-destructive video editor (Studio). \
-    These tools read and edit Upshot recordings and export the result.
+    Upshot is a local macOS screenshot utility, screen recorder, and non-destructive video editor (Studio). \
+    These tools capture screenshots and recordings, inspect the Upshot library, edit Studio recordings, and export the result.
 
-    Workflow: list_recordings → get_recording (timeline, clips, every overlay) → get_transcript and \
-    get_input_events to find moments → edit → get_frame to look at the picture → export_video.
+    Studio workflow: list_recordings → get_recording (timeline, clips, every overlay) → get_transcript and \
+    get_input_events to find moments → edit → get_frame (mode "source" for raw coordinates, mode "rendered" \
+    to visually verify composited edits; pass `times` to sample multiple frames at once) → export_video.
+
+    Library & capture workflow: get_status, list_captures, search_captures (BM25 full-text search across OCR, \
+    AI titles, keywords, URLs, domains, git repos, branches, apps, and transcripts), find_similar_captures \
+    (visual similarity via Vision feature prints), get_capture (with optional include_ocr and include_metadata \
+    for XMP/Spotlight tags), capture_screen (fullscreen, window/app, area/rect, or text), start_recording / \
+    stop_recording, and sync_markdown_index (QMD-ready Markdown sidecars).
+
+    Resources: read upshot://guide for the editing reference, upshot://status for app state, \
+    upshot://recordings/{id} for a recording document, or upshot://captures/{id} for capture metadata.
 
     Two clocks. "source" time is seconds into the raw recording and never changes. "edited" time is \
     seconds into the cut movie, after cuts and speed changes. Every tool that takes a time asks which \
@@ -192,6 +202,124 @@ enum AgentTools {
     static var definitions: [JSONValue] {
         [
             tool(
+                "get_status",
+                title: "Get status",
+                description: "Returns Upshot version, server state, export directory, CLI install state, active recording state, and library counts.",
+                properties: [:],
+                readOnly: true
+            ),
+            tool(
+                "list_captures",
+                title: "List captures",
+                description: "Lists recent screenshots and recordings from Upshot history, newest first, with optional metadata filters and BM25 search.",
+                properties: [
+                    "kind": ["type": "string", "enum": ["all", "screenshot", "recording"], "description": "Filter by capture type. Defaults to all."],
+                    "query": ["type": "string", "description": "Full-text BM25 query across OCR text, titles, keywords, URLs, repos, apps, and transcripts."],
+                    "app": ["type": "string", "description": "Filter by application name or bundle ID substring."],
+                    "domain": ["type": "string", "description": "Filter by website domain or URL substring (e.g. linear.app, localhost:3000)."],
+                    "repo": ["type": "string", "description": "Filter by git repository name or path substring."],
+                    "branch": ["type": "string", "description": "Filter by git branch substring."],
+                    "category": ["type": "string", "enum": ["code", "design", "website", "document", "chat", "email", "data", "error", "receipt", "social", "media", "settings", "other"], "description": "Filter by capture category."],
+                    "since": ["type": "string", "description": "Include captures created on or after this ISO-8601 date or relative duration (e.g. 24h, 7d)."],
+                    "until": ["type": "string", "description": "Include captures created on or before this ISO-8601 date or relative duration."],
+                    "has_url": ["type": "boolean", "description": "Filter to captures with or without a captured browser URL."],
+                    "limit": ["type": "integer", "minimum": 1, "maximum": 200, "description": "Maximum items to return. Defaults to 20."],
+                ],
+                readOnly: true
+            ),
+            tool(
+                "search_captures",
+                title: "Search captures",
+                description: "Full-text SQLite FTS5 (BM25) and structured metadata search across all Upshot screenshots and recordings: OCR text, AI titles, keywords, categories, app names, window titles, browser URLs/domains, git repos/branches, document paths, and recording transcripts.",
+                properties: [
+                    "query": ["type": "string", "description": "Full-text BM25 search query. Omit to filter purely by structured metadata."],
+                    "kind": ["type": "string", "enum": ["all", "screenshot", "recording"], "description": "Filter by capture type. Defaults to all."],
+                    "app": ["type": "string", "description": "Filter by application name or bundle ID substring."],
+                    "domain": ["type": "string", "description": "Filter by website domain or URL substring."],
+                    "repo": ["type": "string", "description": "Filter by git repository name or path substring."],
+                    "branch": ["type": "string", "description": "Filter by git branch substring."],
+                    "category": ["type": "string", "enum": ["code", "design", "website", "document", "chat", "email", "data", "error", "receipt", "social", "media", "settings", "other"], "description": "Filter by capture category."],
+                    "since": ["type": "string", "description": "Include captures created on or after this ISO-8601 date or relative duration (e.g. 24h, 7d, 30m)."],
+                    "until": ["type": "string", "description": "Include captures created on or before this ISO-8601 date or relative duration."],
+                    "has_url": ["type": "boolean", "description": "Filter to captures with or without a captured browser URL."],
+                    "include_ocr": ["type": "boolean", "description": "Include full OCR text and transcript in each result instead of snippet only. Defaults to false."],
+                    "limit": ["type": "integer", "minimum": 1, "maximum": 200, "description": "Maximum results to return. Defaults to 20."],
+                ],
+                readOnly: true
+            ),
+            tool(
+                "find_similar_captures",
+                title: "Find similar captures",
+                description: "Finds visually similar screenshots or recordings using Upshot's Vision feature-print index.",
+                properties: [
+                    "capture": ["type": "string", "description": "Target capture id, filename, path, or \"latest\" / \"latest_screenshot\" / \"latest_recording\". Defaults to \"latest_screenshot\"."],
+                    "kind": ["type": "string", "enum": ["all", "screenshot", "recording"], "description": "Restrict candidate matches by kind. Defaults to all."],
+                    "limit": ["type": "integer", "minimum": 1, "maximum": 50, "description": "Maximum similar captures to return. Defaults to 10."],
+                ],
+                readOnly: true
+            ),
+            tool(
+                "sync_markdown_index",
+                title: "Sync Markdown index",
+                description: "Exports or updates QMD-compatible Markdown sidecar files (YAML frontmatter + OCR text + transcript) for all Upshot captures.",
+                properties: [
+                    "output_directory": ["type": "string", "description": "Optional absolute directory path. Defaults to ~/Library/Application Support/Upshot/Markdown Index."],
+                ]
+            ),
+            tool(
+                "get_capture",
+                title: "Get capture",
+                description: "Reads a screenshot or recording from Upshot history by id, filename, path, or alias (\"latest\", \"latest_screenshot\", \"latest_recording\"). Returns a JPEG preview for screenshots, indexed category/AI title/keywords, optional OCR text, and optional embedded XMP/Spotlight file metadata.",
+                properties: [
+                    "capture": ["type": "string", "description": "Capture id from list_captures, file path, filename, or \"latest\" / \"latest_screenshot\" / \"latest_recording\"."],
+                    "include_image": ["type": "boolean", "description": "Include a JPEG preview for screenshots. Defaults to true."],
+                    "include_ocr": ["type": "boolean", "description": "Include recognized text (uses cached Library Index OCR when available, otherwise runs Vision OCR). Defaults to false."],
+                    "include_metadata": ["type": "boolean", "description": "Include embedded on-file XMP and Spotlight extended attributes. Defaults to false."],
+                    "max_size": ["type": "integer", "minimum": 160, "maximum": 3840, "description": "Longest side in pixels for image previews. Defaults to 1280."],
+                ],
+                required: ["capture"],
+                readOnly: true
+            ),
+            tool(
+                "capture_screen",
+                title: "Capture screen",
+                description: "Captures a screenshot or recognizes on-screen text. Fullscreen, targeted window/app, and rect captures run headlessly without interactive UI; omitting window/app on window mode or rect on area mode opens Upshot's interactive picker.",
+                properties: [
+                    "mode": ["type": "string", "enum": ["fullscreen", "window", "area", "text"], "description": "Capture mode. Defaults to fullscreen."],
+                    "display": ["type": "string", "description": "Display selector: 1-based index (\"1\", \"2\"), \"main\", or display ID."],
+                    "window": ["type": "string", "description": "Window title substring or numeric window ID (for headless window capture)."],
+                    "app": ["type": "string", "description": "Application name or bundle ID substring (for headless window capture)."],
+                    "rect": ["type": "string", "description": "Screen rectangle \"x,y,width,height\" in top-left screen points (relative to display if display is set)."],
+                    "delay": ["type": "integer", "minimum": 0, "maximum": 3600, "description": "Countdown delay in seconds before capture. Defaults to 0."],
+                    "output_path": ["type": "string", "description": "Optional absolute file path to write the capture (.png for images, UTF-8 text for text mode)."],
+                    "overwrite": ["type": "boolean", "description": "Replace an existing file at output_path. Defaults to false."],
+                    "include_image": ["type": "boolean", "description": "Include a JPEG preview in the response. Defaults to true."],
+                    "include_ocr": ["type": "boolean", "description": "Run on-device OCR on the captured screenshot. Defaults to true for text mode, false otherwise."],
+                    "max_size": ["type": "integer", "minimum": 160, "maximum": 3840, "description": "Longest side in pixels for the returned preview image. Defaults to 1280."],
+                    "show_overlay": ["type": "boolean", "description": "Show the Quick Access overlay after capture. Defaults to false."],
+                ]
+            ),
+            tool(
+                "start_recording",
+                title: "Start recording",
+                description: "Starts a screen recording headlessly for a display, specific window/app, or screen rectangle. Defaults to the active display with zero countdown.",
+                properties: [
+                    "display": ["type": "string", "description": "Display selector: 1-based index (\"1\", \"2\"), \"main\", or display ID."],
+                    "window": ["type": "string", "description": "Window title substring or numeric window ID to record."],
+                    "app": ["type": "string", "description": "Application name or bundle ID substring to record."],
+                    "rect": ["type": "string", "description": "Screen rectangle \"x,y,width,height\" in top-left screen points to record."],
+                    "countdown": ["type": "integer", "minimum": 0, "maximum": 3600, "description": "Countdown seconds before recording starts. Defaults to 0."],
+                ]
+            ),
+            tool(
+                "stop_recording",
+                title: "Stop recording",
+                description: "Stops the active screen recording. By default waits for finalization and returns the finished recording id and package path so it can be edited or exported immediately.",
+                properties: [
+                    "wait": ["type": "boolean", "description": "Wait for the recording package to finish finalizing. Defaults to true."],
+                ]
+            ),
+            tool(
                 "list_recordings",
                 title: "List recordings",
                 description: "Lists Upshot recordings, most recently used first, with their ids, names, durations and sizes. Use the id with every other tool.",
@@ -240,14 +368,22 @@ enum AgentTools {
             tool(
                 "get_frame",
                 title: "Get frame",
-                description: "A JPEG of the raw recorded screen at a moment, so you can see what is on screen. This is the unstyled source picture (no background, zoom or overlays), which is the same space redaction rects and zoom points use.",
+                description: "Returns one or more JPEG frames from a recording. Use mode \"source\" (default) for the fast raw recorded screen in the coordinate space used by redaction rects and zoom points, or mode \"rendered\" to inspect the Studio-composited picture with background, zoom, camera, cursor, captions, redactions, and overlays applied. Pass either `time` or `times` (up to 12 timestamps).",
                 properties: [
                     "recording": recordingProperty,
-                    "time": ["type": "number", "description": "Seconds on `clock`."],
+                    "time": ["type": "number", "description": "Single timestamp in seconds on `clock` (use either `time` or `times`)."],
+                    "times": [
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 12,
+                        "items": ["type": "number"],
+                        "description": "Batch of up to 12 timestamps in seconds on `clock`.",
+                    ],
                     "clock": clockProperty,
-                    "max_size": ["type": "integer", "description": "Longest side in pixels. Defaults to 1280."],
+                    "mode": ["type": "string", "enum": ["source", "rendered"], "description": "\"source\" = raw recorded screen (default); \"rendered\" = Studio composited preview."],
+                    "max_size": ["type": "integer", "minimum": 160, "maximum": 3840, "description": "Longest side in pixels. Defaults to 1280 for a single frame, 800 for a batch."],
                 ],
-                required: ["recording", "time", "clock"],
+                required: ["recording", "clock"],
                 readOnly: true
             ),
             tool(
@@ -309,7 +445,7 @@ enum AgentTools {
                     "recording": recordingProperty,
                     "kind": ["type": "string", "enum": ["zoom", "text", "redaction", "arrow", "camera_layout", "caption"]],
                     "clock": clockProperty,
-                    "items": ["type": "array", "items": ["type": "object"], "description": itemFieldsDescription],
+                    "items": ["type": "array", "items": itemObjectSchema(requiresID: false), "description": itemFieldsDescription],
                 ],
                 required: ["recording", "kind", "clock", "items"]
             ),
@@ -321,7 +457,7 @@ enum AgentTools {
                     "recording": recordingProperty,
                     "kind": itemKindProperty,
                     "clock": clockProperty,
-                    "items": ["type": "array", "items": ["type": "object"], "description": itemFieldsDescription],
+                    "items": ["type": "array", "items": itemObjectSchema(requiresID: true), "description": itemFieldsDescription],
                 ],
                 required: ["recording", "kind", "clock", "items"]
             ),
@@ -470,6 +606,15 @@ enum AgentTools {
     static func call(_ name: String, arguments raw: JSONValue, progress: @escaping AgentProgress) async throws -> [JSONValue] {
         let arguments = AgentArguments(raw: raw)
         switch name {
+        case "get_status": return getStatus(arguments)
+        case "list_captures": return await listCaptures(arguments)
+        case "search_captures": return await searchCaptures(arguments)
+        case "find_similar_captures": return try await findSimilarCaptures(arguments)
+        case "sync_markdown_index": return try await syncMarkdownIndex(arguments)
+        case "get_capture": return try await getCapture(arguments)
+        case "capture_screen": return try await captureScreen(arguments)
+        case "start_recording": return try await startRecording(arguments)
+        case "stop_recording": return try await stopRecording(arguments)
         case "list_recordings": return try listRecordings(arguments)
         case "get_recording": return try await getRecording(arguments)
         case "get_transcript": return try await getTranscript(arguments, progress: progress)
@@ -519,6 +664,87 @@ enum AgentTools {
         "properties": ["start": ["type": "number"], "end": ["type": "number"]],
         "required": ["start", "end"],
     ]
+
+    static let colorSchema: JSONValue = [
+        "type": "object",
+        "properties": [
+            "red": ["type": "number", "minimum": 0, "maximum": 1],
+            "green": ["type": "number", "minimum": 0, "maximum": 1],
+            "blue": ["type": "number", "minimum": 0, "maximum": 1],
+            "alpha": ["type": "number", "minimum": 0, "maximum": 1],
+        ],
+    ]
+
+    static let pointSchema: JSONValue = [
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": ["type": "number"],
+    ]
+
+    static let rectSchema: JSONValue = [
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": pointSchema,
+    ]
+
+    static func itemObjectSchema(requiresID: Bool) -> JSONValue {
+        let properties: [String: JSONValue] = [
+            "id": ["type": "string", "description": "Existing item UUID (required for update_items)."],
+            "start": ["type": "number", "description": "Start time in seconds on `clock`."],
+            "end": ["type": "number", "description": "End time in seconds on `clock`."],
+            "zoom": ["type": "number", "minimum": 1, "maximum": 5, "description": "Zoom magnification (1-5)."],
+            "anchorMode": ["type": "string", "description": "Zoom anchor mode (see get_editing_guide)."],
+            "pinnedPoint": pointSchema,
+            "isEnabled": ["type": "boolean"],
+            "text": ["type": "string"],
+            "coordinateSpace": ["type": "string", "enum": ["canvas", "recording"]],
+            "center": pointSchema,
+            "fontSize": ["type": "number", "minimum": 0.02, "maximum": 0.3],
+            "font": ["type": "string"],
+            "color": colorSchema,
+            "isBold": ["type": "boolean"],
+            "hasBackground": ["type": "boolean"],
+            "backgroundColor": colorSchema,
+            "animationIn": ["type": "string"],
+            "animationOut": ["type": "string"],
+            "rect": rectSchema,
+            "style": ["type": "string", "enum": ["pixelate", "blur"]],
+            "fillColor": [
+                "type": ["object", "null"],
+                "properties": [
+                    "red": ["type": "number", "minimum": 0, "maximum": 1],
+                    "green": ["type": "number", "minimum": 0, "maximum": 1],
+                    "blue": ["type": "number", "minimum": 0, "maximum": 1],
+                    "alpha": ["type": "number", "minimum": 0, "maximum": 1],
+                ],
+            ],
+            "amount": ["type": "number", "minimum": 0, "maximum": 1],
+            "cornerRadius": ["type": "number"],
+            "fadeIn": ["type": "number"],
+            "fadeOut": ["type": "number"],
+            "direction": ["type": "string", "enum": ["up", "down", "left", "right", "up-right", "up-left", "down-right", "down-left"]],
+            "strokeWidth": ["type": "integer", "minimum": 1, "maximum": 6],
+            "layout": ["type": "string"],
+            "width": ["type": "number"],
+            "rotation": ["type": "number"],
+            "opacity": ["type": "number", "minimum": 0, "maximum": 1],
+            "shadow": ["type": "number"],
+            "shadowScale": ["type": "number"],
+            "trimStart": ["type": "number"],
+            "trimEnd": ["type": "number"],
+            "volume": ["type": "number", "minimum": 0, "maximum": 1],
+        ]
+        var schema: [String: JSONValue] = [
+            "type": "object",
+            "properties": .object(properties),
+        ]
+        if requiresID {
+            schema["required"] = ["id"]
+        }
+        return .object(schema)
+    }
 
     static let itemFieldsDescription: JSONValue = """
     zoom: start, end, zoom (continuous magnification 1-5; presets 1.25, 1.5, 1.8, 2.2, 3.5, 5; new items default to 1.8), anchorMode, pinnedPoint [x,y] (framed when anchorMode is \"pinnedAnchor\"), isEnabled. \

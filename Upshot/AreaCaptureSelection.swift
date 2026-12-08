@@ -631,7 +631,8 @@ final class AreaCaptureSelection {
         let captureCursor = cursor.map {
             ScreenshotCursorSnapshot(image: $0.image, pointSize: $0.pointSize, hotSpot: $0.hotSpot, location: location)
         }
-        var result = AreaCaptureSelectionResult(kind: kind, rect: rect, snapshots: snapshots, frozen: frozen, source: target?.source, cursor: captureCursor)
+        let enrichedSource = target.map { CaptureContextProbe.enrich($0.source, pid: $0.processID) }
+        var result = AreaCaptureSelectionResult(kind: kind, rect: rect, snapshots: snapshots, frozen: frozen, source: enrichedSource, cursor: captureCursor)
         result.skipBackgroundPreset = NSEvent.modifierFlags.contains(.shift)
         result.selectionTime = eventTime
         result.capturedAt = Date(timeIntervalSinceNow: eventTime - ProcessInfo.processInfo.systemUptime)
@@ -732,7 +733,8 @@ final class AreaCaptureSelection {
     }
 
     static func captureSource(in rect: CGRect) -> CaptureSource? {
-        target(in: rect, windows: windowTargets())?.source
+        guard let found = target(in: rect, windows: windowTargets()) else { return nil }
+        return CaptureContextProbe.enrich(found.source, pid: found.processID)
     }
 
     private static func target(in rect: CGRect, windows: [WindowTarget]) -> WindowTarget? {

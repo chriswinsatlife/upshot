@@ -68,6 +68,60 @@ nonisolated enum AgentSocket {
             return true
         }
     }
+    struct ConnectionResult: Sendable {
+        let descriptor: Int32?
+        let errorMessage: String
+    }
+
+    static func connectOrLaunch(to targetURL: URL? = nil, allowLaunch: Bool = true) -> ConnectionResult {
+        let resolvedURL = targetURL ?? url
+        if let fd = connect(to: resolvedURL) {
+            return ConnectionResult(descriptor: fd, errorMessage: "")
+        }
+        guard allowLaunch else {
+            return ConnectionResult(
+                descriptor: nil,
+                errorMessage: "Cannot connect to Upshot. Open the app and enable Allow CLI & AI agents in Settings → CLI & MCP. Use --dev for Upshot Dev."
+            )
+        }
+        let matchesCurrentBundle = resolvedURL.standardizedFileURL == url.standardizedFileURL
+        guard matchesCurrentBundle else {
+            return ConnectionResult(
+                descriptor: nil,
+                errorMessage: "Cannot connect to socket at \(resolvedURL.path). Open the target Upshot app and enable Allow CLI & AI agents in Settings → CLI & MCP."
+            )
+        }
+
+        let bundleID = Bundle.main.bundleIdentifier ?? "co.chrisyork.upshot"
+        let alreadyRunning = !NSRunningApplication
+            .runningApplications(withBundleIdentifier: bundleID).isEmpty
+        if !alreadyRunning {
+            launchApp()
+        }
+        let deadline = Date().addingTimeInterval(alreadyRunning ? 2 : 30)
+        while Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.2)
+            if let fd = connect(to: resolvedURL) {
+                return ConnectionResult(descriptor: fd, errorMessage: "")
+            }
+        }
+        let reason = alreadyRunning
+            ? "Upshot is running but its agent server is off. Turn on \"Allow CLI & AI agents\" in Upshot Settings → CLI & MCP."
+            : "Upshot could not be opened."
+        return ConnectionResult(descriptor: nil, errorMessage: reason)
+    }
+
+    static func launchApp() {
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = false
+        configuration.addsToRecentItems = false
+        configuration.arguments = [launchedByAgentArgument]
+        let done = DispatchSemaphore(value: 0)
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration) { _, _ in
+            done.signal()
+        }
+        _ = done.wait(timeout: .now() + 30)
+    }
 }
 
 nonisolated enum AgentRelay {
@@ -81,17 +135,21 @@ nonisolated enum AgentRelay {
         while let line = readLine(strippingNewline: true) {
             guard !line.trimmingCharacters(in: .whitespaces).isEmpty else { continue }
             if !relay.forward(line) {
-                replyUnavailable(to: line, reason: relay.unavailableReason)
+                replyError(to: line, reason: relay.unavailableReason)
             }
         }
         exit(0)
     }
 
-    private static func replyUnavailable(to line: String, reason: String) {
+    private static func replyError(to line: String, reason: String) {
         guard let message = try? JSONValue.decoder.decode(JSONValue.self, from: Data(line.utf8)),
               let id = message["id"], message["method"] != nil else {
             return
         }
+        replyError(id: id, reason: reason)
+    }
+
+    private static func replyError(id: JSONValue, reason: String) {
         let response: JSONValue = [
             "jsonrpc": "2.0",
             "id": id,
@@ -113,17 +171,47 @@ nonisolated enum AgentRelay {
     private final class Connection: @unchecked Sendable {
         private let lock = NSLock()
         private var fd: Int32 = -1
+        private var pendingRequestIDs: [JSONValue] = []
         private(set) var unavailableReason = "Upshot is not running."
 
         func forward(_ line: String) -> Bool {
             var data = Data(line.utf8)
             data.append(0x0A)
+            let requestID = Self.extractRequestID(from: data)
             for _ in 0..<2 {
                 guard let fd = currentOrNewSocket() else { return false }
+                if let requestID {
+                    lock.withLock { pendingRequestIDs.append(requestID) }
+                }
                 if AgentSocket.writeAll(data, to: fd) { return true }
-                drop(fd)
+                if let requestID {
+                    lock.withLock {
+                        if let index = pendingRequestIDs.lastIndex(of: requestID) {
+                            pendingRequestIDs.remove(at: index)
+                        }
+                    }
+                }
+                drop(fd, failPending: true)
             }
             return false
+        }
+
+        private static func extractRequestID(from data: Data) -> JSONValue? {
+            guard let message = try? JSONValue.decoder.decode(JSONValue.self, from: data),
+                  message["method"] != nil,
+                  let id = message["id"], id != .null else {
+                return nil
+            }
+            return id
+        }
+
+        private static func extractResponseID(from line: Data) -> JSONValue? {
+            guard let message = try? JSONValue.decoder.decode(JSONValue.self, from: line),
+                  message["method"] == nil,
+                  let id = message["id"], id != .null else {
+                return nil
+            }
+            return id
         }
 
         private func currentOrNewSocket() -> Int32? {
@@ -136,11 +224,18 @@ nonisolated enum AgentRelay {
             return fd
         }
 
-        private func drop(_ dead: Int32) {
-            lock.withLock {
-                guard fd == dead else { return }
+        private func drop(_ dead: Int32, failPending: Bool) {
+            let orphaned: [JSONValue] = lock.withLock {
+                guard fd == dead else { return [] }
                 close(fd)
                 fd = -1
+                guard failPending else { return [] }
+                let ids = pendingRequestIDs
+                pendingRequestIDs.removeAll()
+                return ids
+            }
+            for id in orphaned {
+                AgentRelay.replyError(id: id, reason: "Upshot disconnected before completing the request.")
             }
         }
 
@@ -152,45 +247,30 @@ nonisolated enum AgentRelay {
                 if count < 0, errno == EINTR { continue }
                 guard count > 0 else { break }
                 pending.append(contentsOf: chunk[0..<count])
-                if let lastNewline = pending.lastIndex(of: 0x0A) {
-                    let complete = pending[...lastNewline]
-                    Stdout.write(Data(complete))
-                    pending = Data(pending[pending.index(after: lastNewline)...])
+                while let newline = pending.firstIndex(of: 0x0A) {
+                    let lineData = Data(pending[..<newline])
+                    let lineWithNewline = Data(pending[...newline])
+                    pending.removeSubrange(...newline)
+                    if let responseID = Self.extractResponseID(from: lineData) {
+                        lock.withLock {
+                            if let index = pendingRequestIDs.firstIndex(of: responseID) {
+                                pendingRequestIDs.remove(at: index)
+                            }
+                        }
+                    }
+                    Stdout.write(lineWithNewline)
                 }
             }
-            drop(fd)
+            drop(fd, failPending: true)
         }
 
         private func openSocket() -> Int32? {
-            if let fd = AgentSocket.connect() { return fd }
-
-            let bundleID = Bundle.main.bundleIdentifier ?? "co.chrisyork.upshot"
-            let alreadyRunning = !NSRunningApplication
-                .runningApplications(withBundleIdentifier: bundleID).isEmpty
-            if !alreadyRunning {
-                launchApp()
+            let result = AgentSocket.connectOrLaunch(allowLaunch: true)
+            if let fd = result.descriptor {
+                return fd
             }
-            let deadline = Date().addingTimeInterval(alreadyRunning ? 2 : 30)
-            while Date() < deadline {
-                Thread.sleep(forTimeInterval: 0.2)
-                if let fd = AgentSocket.connect() { return fd }
-            }
-            unavailableReason = alreadyRunning
-                ? "Upshot is running but its agent server is off. Turn on \"Allow AI agents\" in Upshot Settings → MCP."
-                : "Upshot could not be opened."
+            unavailableReason = result.errorMessage
             return nil
-        }
-
-        private func launchApp() {
-            let configuration = NSWorkspace.OpenConfiguration()
-            configuration.activates = false
-            configuration.addsToRecentItems = false
-            configuration.arguments = [AgentSocket.launchedByAgentArgument]
-            let done = DispatchSemaphore(value: 0)
-            NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration) { _, _ in
-                done.signal()
-            }
-            _ = done.wait(timeout: .now() + 30)
         }
     }
 }

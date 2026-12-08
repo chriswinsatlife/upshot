@@ -60,20 +60,44 @@ enum AutomationURLRouter {
         }
         let allowed: Set<String>
         switch action {
-        case .selfTimer: allowed = ["delay", "output"]
-        case .editorCombineSideBySide, .editorCombineStacked: allowed = ["path"]
-        case .editorWatermark: allowed = ["path", "value"]
+        case .selfTimer:
+            allowed = ["delay", "output", "overwrite", "clipboard"]
+        case .fullscreen:
+            allowed = ["display", "delay", "output", "overwrite", "clipboard"]
+        case .window:
+            allowed = ["window", "app", "delay", "output", "overwrite", "clipboard"]
+        case .area:
+            allowed = ["rect", "display", "delay", "output", "overwrite", "clipboard"]
+        case .textCapture:
+            allowed = ["display", "window", "app", "rect", "delay", "output", "overwrite", "clipboard"]
+        case .recordingStart:
+            allowed = ["display", "window", "app", "rect", "countdown"]
+        case .recordingStop:
+            allowed = ["wait"]
+        case .recordingToggle:
+            allowed = ["display", "window", "app", "rect", "countdown", "wait"]
+        case .editorCombineSideBySide, .editorCombineStacked:
+            allowed = ["path"]
+        case .editorWatermark:
+            allowed = ["path", "value"]
         case .editorRedactionStyle, .editorColorAdjustments, .editorDrawingSmoothing,
-             .editorObjectShadows, .editorExpandCanvas, .editorAlwaysOnTop: allowed = ["value"]
+             .editorObjectShadows, .editorExpandCanvas, .editorAlwaysOnTop:
+            allowed = ["value"]
         default:
-            allowed = action.route.hasPrefix("capture/") ? ["output"]
+            allowed = action.route.hasPrefix("capture/") ? ["output", "overwrite", "clipboard"]
                 : action == .editorOpen || action == .recordingEditorOpen || action.route.hasPrefix("editor/recording-") ? ["path"] : []
         }
         guard Set(parameters.keys).isSubset(of: allowed) else { throw AutomationError.message("This action does not accept the supplied parameters.") }
         if let output = parameters["output"] {
-            guard output.hasPrefix("/"), !FileManager.default.fileExists(atPath: output),
+            let overwrite = parameters["overwrite"] == "true"
+            let exists = FileManager.default.fileExists(atPath: output)
+            guard output.hasPrefix("/"), (overwrite || !exists),
                   FileManager.default.fileExists(atPath: URL(fileURLWithPath: output).deletingLastPathComponent().path) else {
-                throw AutomationError.message("Output must be an absolute path to a new file in an existing directory.")
+                throw AutomationError.message(
+                    exists && !overwrite
+                        ? "Output file already exists. Pass --overwrite (-f) to replace it."
+                        : "Output must be an absolute path in an existing directory."
+                )
             }
             if action != .textCapture, URL(fileURLWithPath: output).pathExtension.lowercased() != "png" {
                 throw AutomationError.message("Screenshot output requires a .png extension.")

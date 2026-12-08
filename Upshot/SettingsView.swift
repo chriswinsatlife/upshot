@@ -36,7 +36,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .annotate: "Annotate"
         case .textRecognition: "Text Recognition"
         case .cloud: "Cloud"
-        case .mcp: "MCP"
+        case .mcp: "CLI & MCP"
         case .advanced: "Advanced"
         case .about: "About"
         }
@@ -317,7 +317,8 @@ struct SettingsSearchEntry: Identifiable, Equatable {
         SettingsSearchEntry(title: "Detect links", tab: .textRecognition, keywords: "ocr url"),
         SettingsSearchEntry(title: "Detect QR codes and barcodes after capture", tab: .textRecognition, keywords: "ocr scan"),
         SettingsSearchEntry(title: "Cloudflare upload", tab: .cloud, keywords: "share link worker deploy"),
-        SettingsSearchEntry(title: "Allow AI agents", tab: .mcp, keywords: "mcp server agent client"),
+        SettingsSearchEntry(title: "Allow CLI & AI agents", tab: .mcp, keywords: "cli mcp server agent client terminal"),
+        SettingsSearchEntry(title: "Command-line tool", tab: .mcp, keywords: "cli install symlink upshot terminal path"),
         SettingsSearchEntry(title: "Keep capture history", tab: .advanced, keywords: "retention days delete trash"),
         SettingsSearchEntry(title: "Open Capture History", tab: .advanced, keywords: "history"),
         SettingsSearchEntry(title: "Configuration file", tab: .advanced, keywords: "config yaml reveal reload"),

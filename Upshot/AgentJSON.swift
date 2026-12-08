@@ -126,11 +126,23 @@ nonisolated enum JSONValue: Codable, Sendable, Hashable {
         try Self.decoder.decode(type, from: Self.encoder.encode(self))
     }
 
+    static let prettyEncoder: JSONEncoder = {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        encoder.dateEncodingStrategy = .iso8601
+        return encoder
+    }()
+
     /// One line, no embedded newlines: the framing MCP's stdio transport uses.
     func encodedLine() throws -> Data {
         var data = try Self.encoder.encode(self)
         data.append(0x0A)
         return data
+    }
+
+    var prettyString: String {
+        guard let data = try? Self.prettyEncoder.encode(self) else { return "{}" }
+        return String(decoding: data, as: UTF8.self)
     }
 }
 

@@ -1,0 +1,611 @@
+import Foundation
+import SQLite3
+
+private nonisolated let sqliteTransient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+
+nonisolated struct CaptureSearchRecord: Sendable {
+    var id: String
+    var libraryID: String
+    var kind: String
+    var name: String
+    var fileName: String
+    var path: String
+    var createdAt: Date
+    var updatedAt: Date
+    var width: Int
+    var height: Int
+    var duration: Double?
+    var appName: String?
+    var bundleIdentifier: String?
+    var windowTitle: String?
+    var url: String?
+    var domain: String?
+    var documentPath: String?
+    var repoName: String?
+    var repoRoot: String?
+    var gitBranch: String?
+    var category: String?
+    var aiTitle: String?
+    var keywords: [String]
+    var ocrText: String?
+    var transcript: String?
+    var cloudURL: String?
+    var hasEdits: Bool
+    var recordingID: String?
+    var packagePath: String?
+}
+
+nonisolated struct CaptureSearchQuery: Sendable {
+    var query: String?
+    var kind: String?
+    var app: String?
+    var domain: String?
+    var repo: String?
+    var branch: String?
+    var category: String?
+    var since: Date?
+    var until: Date?
+    var hasURL: Bool?
+    var limit: Int = 20
+}
+
+nonisolated struct CaptureSearchHit: Sendable {
+    var record: CaptureSearchRecord
+    var score: Double?
+    var snippet: String?
+
+    func jsonValue(includeOCR: Bool = false) -> JSONValue {
+        let iso = ISO8601DateFormatter()
+        var obj: [String: JSONValue] = [
+            "id": .string(record.id),
+            "libraryId": .string(record.libraryID),
+            "kind": .string(record.kind),
+            "name": .string(record.name),
+            "fileName": .string(record.fileName),
+            "path": .string(record.path),
+            "width": .number(Double(record.width)),
+            "height": .number(Double(record.height)),
+            "createdAt": .string(iso.string(from: record.createdAt)),
+            "updatedAt": .string(iso.string(from: record.updatedAt)),
+            "hasEdits": .bool(record.hasEdits),
+        ]
+        if let duration = record.duration {
+            obj["durationSeconds"] = .number((duration * 100).rounded() / 100)
+        }
+        if let cloudURL = record.cloudURL { obj["cloudURL"] = .string(cloudURL) }
+        if let recordingID = record.recordingID { obj["recordingId"] = .string(recordingID) }
+        if let packagePath = record.packagePath { obj["packagePath"] = .string(packagePath) }
+        if let category = record.category { obj["category"] = .string(category) }
+        if let aiTitle = record.aiTitle { obj["aiTitle"] = .string(aiTitle) }
+        if !record.keywords.isEmpty { obj["keywords"] = .array(record.keywords.map { .string($0) }) }
+
+        var source: [String: JSONValue] = [:]
+        if let v = record.appName, !v.isEmpty { source["appName"] = .string(v) }
+        if let v = record.bundleIdentifier, !v.isEmpty { source["bundleIdentifier"] = .string(v) }
+        if let v = record.windowTitle, !v.isEmpty { source["windowTitle"] = .string(v) }
+        if let v = record.url, !v.isEmpty { source["url"] = .string(v) }
+        if let v = record.domain, !v.isEmpty { source["domain"] = .string(v) }
+        if let v = record.documentPath, !v.isEmpty { source["documentPath"] = .string(v) }
+        if let v = record.repoName, !v.isEmpty { source["repoName"] = .string(v) }
+        if let v = record.repoRoot, !v.isEmpty { source["repoRoot"] = .string(v) }
+        if let v = record.gitBranch, !v.isEmpty { source["gitBranch"] = .string(v) }
+        if !source.isEmpty { obj["source"] = .object(source) }
+
+        if let snippet, !snippet.isEmpty { obj["snippet"] = .string(snippet) }
+        if let score { obj["bm25Score"] = .number((score * 1000).rounded() / 1000) }
+        if includeOCR, let ocr = record.ocrText, !ocr.isEmpty { obj["ocrText"] = .string(ocr) }
+        if includeOCR, let transcript = record.transcript, !transcript.isEmpty { obj["transcript"] = .string(transcript) }
+        return .object(obj)
+    }
+}
+
+actor CaptureSearchDatabase {
+    static let shared = CaptureSearchDatabase(
+        url: UpshotStorage.applicationSupportDirectory
+            .appendingPathComponent("Library Index", isDirectory: true)
+            .appendingPathComponent("search.sqlite")
+    )
+
+    private let url: URL
+    private var db: OpaquePointer?
+
+    init(url: URL) {
+        self.url = url
+    }
+
+    deinit {
+        if let db { sqlite3_close(db) }
+    }
+
+    func sync(records: [CaptureSearchRecord]) {
+        guard ensureOpen() else { return }
+        exec("BEGIN IMMEDIATE;")
+        exec("DELETE FROM captures;")
+        exec("DELETE FROM captures_fts;")
+
+        let insertSQL = """
+        INSERT OR REPLACE INTO captures (
+            id, library_id, kind, name, file_name, path, created_at, updated_at,
+            width, height, duration, app_name, bundle_id, window_title,
+            url, domain, document_path, repo_name, repo_root, git_branch,
+            category, ai_title, keywords, ocr_text, transcript,
+            cloud_url, has_edits, recording_id, package_path
+        ) VALUES (
+            ?, ?, ?, ?, ?, ?, ?, ?,
+            ?, ?, ?, ?, ?, ?,
+            ?, ?, ?, ?, ?, ?,
+            ?, ?, ?, ?, ?,
+            ?, ?, ?, ?
+        );
+        """
+        let ftsSQL = """
+        INSERT INTO captures_fts (
+            capture_id, name, app_name, window_title, url, domain,
+            repo_name, git_branch, document_path, category, ai_title,
+            keywords, ocr_text, transcript
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+        """
+
+        var insertStmt: OpaquePointer?
+        var ftsStmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, insertSQL, -1, &insertStmt, nil) == SQLITE_OK,
+              sqlite3_prepare_v2(db, ftsSQL, -1, &ftsStmt, nil) == SQLITE_OK else {
+            if let insertStmt { sqlite3_finalize(insertStmt) }
+            if let ftsStmt { sqlite3_finalize(ftsStmt) }
+            exec("ROLLBACK;")
+            return
+        }
+        defer {
+            sqlite3_finalize(insertStmt)
+            sqlite3_finalize(ftsStmt)
+        }
+
+        for record in records {
+            sqlite3_reset(insertStmt)
+            sqlite3_clear_bindings(insertStmt)
+            let keywordsJoined = record.keywords.joined(separator: ", ")
+
+            bindText(insertStmt, 1, record.id)
+            bindText(insertStmt, 2, record.libraryID)
+            bindText(insertStmt, 3, record.kind)
+            bindText(insertStmt, 4, record.name)
+            bindText(insertStmt, 5, record.fileName)
+            bindText(insertStmt, 6, record.path)
+            sqlite3_bind_double(insertStmt, 7, record.createdAt.timeIntervalSince1970)
+            sqlite3_bind_double(insertStmt, 8, record.updatedAt.timeIntervalSince1970)
+            sqlite3_bind_int(insertStmt, 9, Int32(record.width))
+            sqlite3_bind_int(insertStmt, 10, Int32(record.height))
+            if let d = record.duration { sqlite3_bind_double(insertStmt, 11, d) } else { sqlite3_bind_null(insertStmt, 11) }
+            bindOptionalText(insertStmt, 12, record.appName)
+            bindOptionalText(insertStmt, 13, record.bundleIdentifier)
+            bindOptionalText(insertStmt, 14, record.windowTitle)
+            bindOptionalText(insertStmt, 15, record.url)
+            bindOptionalText(insertStmt, 16, record.domain)
+            bindOptionalText(insertStmt, 17, record.documentPath)
+            bindOptionalText(insertStmt, 18, record.repoName)
+            bindOptionalText(insertStmt, 19, record.repoRoot)
+            bindOptionalText(insertStmt, 20, record.gitBranch)
+            bindOptionalText(insertStmt, 21, record.category)
+            bindOptionalText(insertStmt, 22, record.aiTitle)
+            bindOptionalText(insertStmt, 23, keywordsJoined.isEmpty ? nil : keywordsJoined)
+            bindOptionalText(insertStmt, 24, record.ocrText)
+            bindOptionalText(insertStmt, 25, record.transcript)
+            bindOptionalText(insertStmt, 26, record.cloudURL)
+            sqlite3_bind_int(insertStmt, 27, record.hasEdits ? 1 : 0)
+            bindOptionalText(insertStmt, 28, record.recordingID)
+            bindOptionalText(insertStmt, 29, record.packagePath)
+            _ = sqlite3_step(insertStmt)
+
+            sqlite3_reset(ftsStmt)
+            sqlite3_clear_bindings(ftsStmt)
+            bindText(ftsStmt, 1, record.id)
+            bindText(ftsStmt, 2, record.name)
+            bindText(ftsStmt, 3, record.appName ?? "")
+            bindText(ftsStmt, 4, record.windowTitle ?? "")
+            bindText(ftsStmt, 5, record.url ?? "")
+            bindText(ftsStmt, 6, record.domain ?? "")
+            bindText(ftsStmt, 7, record.repoName ?? "")
+            bindText(ftsStmt, 8, record.gitBranch ?? "")
+            bindText(ftsStmt, 9, record.documentPath ?? "")
+            bindText(ftsStmt, 10, record.category ?? "")
+            bindText(ftsStmt, 11, record.aiTitle ?? "")
+            bindText(ftsStmt, 12, keywordsJoined)
+            bindText(ftsStmt, 13, record.ocrText ?? "")
+            bindText(ftsStmt, 14, record.transcript ?? "")
+            _ = sqlite3_step(ftsStmt)
+        }
+
+        exec("COMMIT;")
+    }
+
+    func search(_ query: CaptureSearchQuery) -> [CaptureSearchHit] {
+        guard ensureOpen() else { return [] }
+        let clampedLimit = max(1, min(query.limit, 200))
+        let ftsMatch = Self.ftsExpression(from: query.query)
+
+        var clauses: [String] = []
+        var bindings: [BindingValue] = []
+
+        if let ftsMatch {
+            clauses.append("captures_fts MATCH ?")
+            bindings.append(.text(ftsMatch))
+        }
+        if let rawKind = query.kind?.lowercased(), !rawKind.isEmpty, rawKind != "all" {
+            let normalized: String
+            switch rawKind {
+            case "screenshot", "screenshots", "image", "images": normalized = "screenshot"
+            case "recording", "recordings", "video", "videos": normalized = "recording"
+            default: normalized = rawKind
+            }
+            clauses.append("c.kind = ?")
+            bindings.append(.text(normalized))
+        }
+        if let app = trimmedNonEmpty(query.app) {
+            let pattern = "%\(app.lowercased())%"
+            clauses.append("(LOWER(COALESCE(c.app_name, '')) LIKE ? OR LOWER(COALESCE(c.bundle_id, '')) LIKE ?)")
+            bindings.append(.text(pattern))
+            bindings.append(.text(pattern))
+        }
+        if let domain = trimmedNonEmpty(query.domain) {
+            let pattern = "%\(domain.lowercased())%"
+            clauses.append("(LOWER(COALESCE(c.domain, '')) LIKE ? OR LOWER(COALESCE(c.url, '')) LIKE ?)")
+            bindings.append(.text(pattern))
+            bindings.append(.text(pattern))
+        }
+        if let repo = trimmedNonEmpty(query.repo) {
+            let pattern = "%\(repo.lowercased())%"
+            clauses.append("(LOWER(COALESCE(c.repo_name, '')) LIKE ? OR LOWER(COALESCE(c.repo_root, '')) LIKE ?)")
+            bindings.append(.text(pattern))
+            bindings.append(.text(pattern))
+        }
+        if let branch = trimmedNonEmpty(query.branch) {
+            let pattern = "%\(branch.lowercased())%"
+            clauses.append("LOWER(COALESCE(c.git_branch, '')) LIKE ?")
+            bindings.append(.text(pattern))
+        }
+        if let category = trimmedNonEmpty(query.category) {
+            clauses.append("LOWER(COALESCE(c.category, '')) = ?")
+            bindings.append(.text(category.lowercased()))
+        }
+        if let since = query.since {
+            clauses.append("c.created_at >= ?")
+            bindings.append(.double(since.timeIntervalSince1970))
+        }
+        if let until = query.until {
+            clauses.append("c.created_at <= ?")
+            bindings.append(.double(until.timeIntervalSince1970))
+        }
+        if let hasURL = query.hasURL {
+            clauses.append(hasURL ? "COALESCE(c.url, '') != ''" : "COALESCE(c.url, '') = ''")
+        }
+
+        let whereSQL = clauses.isEmpty ? "" : "WHERE " + clauses.joined(separator: " AND ")
+        let sql: String
+        if ftsMatch != nil {
+            sql = """
+            SELECT
+                c.id, c.library_id, c.kind, c.name, c.file_name, c.path, c.created_at, c.updated_at,
+                c.width, c.height, c.duration, c.app_name, c.bundle_id, c.window_title,
+                c.url, c.domain, c.document_path, c.repo_name, c.repo_root, c.git_branch,
+                c.category, c.ai_title, c.keywords, c.ocr_text, c.transcript,
+                c.cloud_url, c.has_edits, c.recording_id, c.package_path,
+                bm25(captures_fts, 0.0, 4.0, 3.0, 3.0, 3.0, 3.0, 3.0, 2.0, 2.0, 2.0, 4.0, 3.0, 1.0, 1.0) AS rank_score,
+                snippet(captures_fts, -1, '', '', '…', 20) AS hit_snippet
+            FROM captures_fts
+            JOIN captures c ON c.id = captures_fts.capture_id
+            \(whereSQL)
+            ORDER BY rank_score ASC, c.created_at DESC
+            LIMIT ?;
+            """
+        } else {
+            sql = """
+            SELECT
+                c.id, c.library_id, c.kind, c.name, c.file_name, c.path, c.created_at, c.updated_at,
+                c.width, c.height, c.duration, c.app_name, c.bundle_id, c.window_title,
+                c.url, c.domain, c.document_path, c.repo_name, c.repo_root, c.git_branch,
+                c.category, c.ai_title, c.keywords, c.ocr_text, c.transcript,
+                c.cloud_url, c.has_edits, c.recording_id, c.package_path,
+                NULL AS rank_score,
+                NULL AS hit_snippet
+            FROM captures c
+            \(whereSQL)
+            ORDER BY c.created_at DESC
+            LIMIT ?;
+            """
+        }
+
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
+        defer { sqlite3_finalize(stmt) }
+
+        for (index, binding) in bindings.enumerated() {
+            let col = Int32(index + 1)
+            switch binding {
+            case .text(let s): bindText(stmt, col, s)
+            case .double(let d): sqlite3_bind_double(stmt, col, d)
+            }
+        }
+        sqlite3_bind_int(stmt, Int32(bindings.count + 1), Int32(clampedLimit))
+
+        var hits: [CaptureSearchHit] = []
+        while sqlite3_step(stmt) == SQLITE_ROW {
+            let keywordsRaw = colOptionalString(stmt, 22) ?? ""
+            let keywords = keywordsRaw.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            let record = CaptureSearchRecord(
+                id: colString(stmt, 0),
+                libraryID: colString(stmt, 1),
+                kind: colString(stmt, 2),
+                name: colString(stmt, 3),
+                fileName: colString(stmt, 4),
+                path: colString(stmt, 5),
+                createdAt: Date(timeIntervalSince1970: sqlite3_column_double(stmt, 6)),
+                updatedAt: Date(timeIntervalSince1970: sqlite3_column_double(stmt, 7)),
+                width: Int(sqlite3_column_int(stmt, 8)),
+                height: Int(sqlite3_column_int(stmt, 9)),
+                duration: sqlite3_column_type(stmt, 10) == SQLITE_NULL ? nil : sqlite3_column_double(stmt, 10),
+                appName: colOptionalString(stmt, 11),
+                bundleIdentifier: colOptionalString(stmt, 12),
+                windowTitle: colOptionalString(stmt, 13),
+                url: colOptionalString(stmt, 14),
+                domain: colOptionalString(stmt, 15),
+                documentPath: colOptionalString(stmt, 16),
+                repoName: colOptionalString(stmt, 17),
+                repoRoot: colOptionalString(stmt, 18),
+                gitBranch: colOptionalString(stmt, 19),
+                category: colOptionalString(stmt, 20),
+                aiTitle: colOptionalString(stmt, 21),
+                keywords: keywords,
+                ocrText: colOptionalString(stmt, 23),
+                transcript: colOptionalString(stmt, 24),
+                cloudURL: colOptionalString(stmt, 25),
+                hasEdits: sqlite3_column_int(stmt, 26) != 0,
+                recordingID: colOptionalString(stmt, 27),
+                packagePath: colOptionalString(stmt, 28)
+            )
+            let score = sqlite3_column_type(stmt, 29) == SQLITE_NULL ? nil : sqlite3_column_double(stmt, 29)
+            let snippet = colOptionalString(stmt, 30)
+            hits.append(CaptureSearchHit(record: record, score: score, snippet: snippet))
+        }
+        return hits
+    }
+
+    static func ftsExpression(from raw: String?) -> String? {
+        guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
+            return nil
+        }
+        let tokens = trimmed
+            .split(whereSeparator: { $0.isWhitespace })
+            .map { token -> String in
+                let escaped = String(token).replacingOccurrences(of: "\"", with: "\"\"")
+                return "\"\(escaped)\"*"
+            }
+        guard !tokens.isEmpty else { return nil }
+        return tokens.joined(separator: " AND ")
+    }
+
+    private enum BindingValue {
+        case text(String)
+        case double(Double)
+    }
+
+    private func ensureOpen() -> Bool {
+        if db != nil { return true }
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        var handle: OpaquePointer?
+        guard sqlite3_open_v2(url.path, &handle, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX, nil) == SQLITE_OK,
+              let handle else {
+            if let handle { sqlite3_close(handle) }
+            return false
+        }
+        db = handle
+        exec("PRAGMA journal_mode=WAL;")
+        exec("PRAGMA synchronous=NORMAL;")
+        exec("""
+        CREATE TABLE IF NOT EXISTS captures (
+            id TEXT PRIMARY KEY,
+            library_id TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            name TEXT NOT NULL,
+            file_name TEXT NOT NULL,
+            path TEXT NOT NULL,
+            created_at REAL NOT NULL,
+            updated_at REAL NOT NULL,
+            width INTEGER NOT NULL,
+            height INTEGER NOT NULL,
+            duration REAL,
+            app_name TEXT,
+            bundle_id TEXT,
+            window_title TEXT,
+            url TEXT,
+            domain TEXT,
+            document_path TEXT,
+            repo_name TEXT,
+            repo_root TEXT,
+            git_branch TEXT,
+            category TEXT,
+            ai_title TEXT,
+            keywords TEXT,
+            ocr_text TEXT,
+            transcript TEXT,
+            cloud_url TEXT,
+            has_edits INTEGER NOT NULL DEFAULT 0,
+            recording_id TEXT,
+            package_path TEXT
+        );
+        """)
+        exec("""
+        CREATE VIRTUAL TABLE IF NOT EXISTS captures_fts USING fts5(
+            capture_id UNINDEXED,
+            name,
+            app_name,
+            window_title,
+            url,
+            domain,
+            repo_name,
+            git_branch,
+            document_path,
+            category,
+            ai_title,
+            keywords,
+            ocr_text,
+            transcript,
+            tokenize='unicode61 remove_diacritics 2'
+        );
+        """)
+        return true
+    }
+
+    private func exec(_ sql: String) {
+        guard let db else { return }
+        sqlite3_exec(db, sql, nil, nil, nil)
+    }
+
+    private func bindText(_ stmt: OpaquePointer?, _ index: Int32, _ value: String) {
+        sqlite3_bind_text(stmt, index, value, -1, sqliteTransient)
+    }
+
+    private func bindOptionalText(_ stmt: OpaquePointer?, _ index: Int32, _ value: String?) {
+        if let value, !value.isEmpty {
+            sqlite3_bind_text(stmt, index, value, -1, sqliteTransient)
+        } else {
+            sqlite3_bind_null(stmt, index)
+        }
+    }
+
+    private func colString(_ stmt: OpaquePointer?, _ index: Int32) -> String {
+        guard let cStr = sqlite3_column_text(stmt, index) else { return "" }
+        return String(cString: cStr)
+    }
+
+    private func colOptionalString(_ stmt: OpaquePointer?, _ index: Int32) -> String? {
+        guard sqlite3_column_type(stmt, index) != SQLITE_NULL,
+              let cStr = sqlite3_column_text(stmt, index) else {
+            return nil
+        }
+        let s = String(cString: cStr)
+        return s.isEmpty ? nil : s
+    }
+
+    private func trimmedNonEmpty(_ value: String?) -> String? {
+        guard let t = value?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty else { return nil }
+        return t
+    }
+}
+
+@MainActor
+enum CaptureSearchCoordinator {
+    static func snapshotRecords() -> [CaptureSearchRecord] {
+        ScreenshotHistoryStore.shared.reload()
+        let analyses = CaptureLibraryIndex.shared.analyses
+        var records: [CaptureSearchRecord] = []
+        var seenRecordingPaths = Set<String>()
+
+        for item in ScreenshotHistoryStore.shared.recentItems {
+            let libraryID: String
+            let recordingID: String?
+            let packagePath: String?
+            if let session = item.recordingSession {
+                let sessionPath = session.directoryURL.standardizedFileURL.path
+                libraryID = "recording:\(sessionPath)"
+                recordingID = AgentProjects.id(for: session)
+                packagePath = session.directoryURL.path
+                seenRecordingPaths.insert(sessionPath)
+            } else {
+                libraryID = item.id.uuidString
+                recordingID = nil
+                packagePath = nil
+            }
+            let analysis = analyses[libraryID]
+            let source = item.source
+            records.append(CaptureSearchRecord(
+                id: item.id.uuidString,
+                libraryID: libraryID,
+                kind: item.isVideo ? "recording" : "screenshot",
+                name: item.displayName ?? item.fileName,
+                fileName: item.fileName,
+                path: item.url.path,
+                createdAt: item.createdAt,
+                updatedAt: item.updatedAt,
+                width: item.pixelWidth,
+                height: item.pixelHeight,
+                duration: item.duration,
+                appName: source?.appName,
+                bundleIdentifier: source?.bundleIdentifier,
+                windowTitle: source?.windowTitle,
+                url: source?.url,
+                domain: source?.domain,
+                documentPath: source?.documentPath,
+                repoName: source?.repoName,
+                repoRoot: source?.repoRoot,
+                gitBranch: source?.gitBranch,
+                category: analysis?.category?.rawValue,
+                aiTitle: analysis?.title,
+                keywords: analysis?.keywords ?? [],
+                ocrText: analysis?.text.isEmpty == false ? analysis?.text : nil,
+                transcript: analysis?.transcript,
+                cloudURL: item.cloudURL,
+                hasEdits: item.hasEdits,
+                recordingID: recordingID,
+                packagePath: packagePath
+            ))
+        }
+
+        for session in RecordingSessionStore.allSessions() {
+            let key = session.directoryURL.standardizedFileURL.path
+            guard !seenRecordingPaths.contains(key) else { continue }
+            let libraryID = "recording:\(key)"
+            let manifest = session.loadCaptureManifest()
+            let metadata = session.loadProjectMetadata()
+            let analysis = analyses[libraryID]
+            let source = manifest?.source
+            let created = manifest?.createdAt ?? Date.distantPast
+            let updated = metadata?.savedAt ?? metadata?.lastOpenedAt ?? created
+            let recID = AgentProjects.id(for: session)
+            records.append(CaptureSearchRecord(
+                id: recID,
+                libraryID: libraryID,
+                kind: "recording",
+                name: session.displayName,
+                fileName: session.directoryURL.lastPathComponent,
+                path: session.directoryURL.path,
+                createdAt: created,
+                updatedAt: updated,
+                width: manifest?.pixelWidth ?? 0,
+                height: manifest?.pixelHeight ?? 0,
+                duration: manifest?.duration,
+                appName: source?.appName,
+                bundleIdentifier: source?.bundleIdentifier,
+                windowTitle: source?.windowTitle,
+                url: source?.url,
+                domain: source?.domain,
+                documentPath: source?.documentPath,
+                repoName: source?.repoName,
+                repoRoot: source?.repoRoot,
+                gitBranch: source?.gitBranch,
+                category: analysis?.category?.rawValue,
+                aiTitle: analysis?.title,
+                keywords: analysis?.keywords ?? [],
+                ocrText: analysis?.text.isEmpty == false ? analysis?.text : nil,
+                transcript: analysis?.transcript,
+                cloudURL: nil,
+                hasEdits: session.hasSavedProject || session.hasUnsavedDraft,
+                recordingID: recID,
+                packagePath: session.directoryURL.path
+            ))
+        }
+
+        return records
+    }
+
+    static func syncNow() async {
+        await CaptureLibraryIndex.shared.ensureLoaded()
+        let records = snapshotRecords()
+        await CaptureSearchDatabase.shared.sync(records: records)
+    }
+
+    static func scheduleSync() {
+        Task {
+            await syncNow()
+        }
+    }
+}

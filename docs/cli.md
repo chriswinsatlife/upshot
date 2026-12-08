@@ -5,18 +5,17 @@ approval_status: not_approved
 
 # Command-Line Tool
 
-The app executable provides `--cli`. A symlink named `upshot` selects CLI mode automatically. CLI mode exits before SwiftUI starts and never launches the app. Upshot must already be running with Allow AI agents enabled in Settings → MCP.
+The app executable provides `--cli`. A symlink named `upshot` selects CLI mode automatically. CLI mode exits before SwiftUI starts and launches Upshot silently in the background when needed (pass `--no-launch` to opt out). Enable **Allow CLI & AI agents** in **Settings → CLI & MCP**.
 
 ## Installation
 
-For the release app installed in Applications:
+Install the symlink directly from **Settings → CLI & MCP → Install CLI**, or run:
 
 ```sh
-mkdir -p "$HOME/.local/bin"
-ln -s /Applications/Upshot.app/Contents/MacOS/Upshot "$HOME/.local/bin/upshot"
+/Applications/Upshot.app/Contents/MacOS/Upshot --cli install-cli
 ```
 
-Ensure the local bin directory is on `PATH`. The symlink follows app updates at the same installation path. If an existing `upshot` file occupies the destination, inspect that file before replacing it.
+This links `/Applications/Upshot.app/Contents/MacOS/Upshot` to `~/.local/bin/upshot` (pass `--path FILE` to choose another destination, or `uninstall-cli` to remove it). Ensure `~/.local/bin` is on `PATH`. The symlink follows app updates at the same installation path.
 
 Without a symlink, invoke the app executable with `--cli` followed by the same arguments. For a development build, use the executable inside the Upshot Dev app and pass `--cli --dev`.
 
@@ -24,36 +23,65 @@ Without a symlink, invoke the app executable with `--cli` followed by the same a
 
 ```sh
 upshot --help
-upshot actions
-upshot capture fullscreen --output "$HOME/Desktop/capture.png"
-upshot capture window --output "$HOME/Desktop/window.png"
-upshot capture area --output "$HOME/Desktop/area.png"
-upshot capture text --output "$HOME/Desktop/captured-text.txt"
+upshot --version
+upshot status [--json]
+upshot actions [--json]
+upshot library search [QUERY] [--app ...] [--domain ...] [--repo ...] [--branch ...] [--category ...] [--since 7d] [--json]
+upshot library list [--kind all|screenshots|recordings] [--app ...] [--domain ...] [--repo ...] [--query TEXT] [--limit N] [--json]
+upshot library latest [--kind all|screenshot|recording] [--app ...] [--domain ...] [--repo ...] [--json]
+upshot library similar [CAPTURE] [--kind all|screenshots|recordings] [--limit N] [--json]
+upshot library metadata [FILE|CAPTURE] [--json]
+upshot library sync-markdown [--output DIR] [--json]
+upshot completions zsh   # also supports bash and fish
+upshot capture fullscreen [--display 1|main] [--output "$HOME/Desktop/capture.png"] [-f]
+upshot capture window [--app Safari] [--window Title] [--output "$HOME/Desktop/window.png"]
+upshot capture area [--rect 100,100,800,600] [--output "$HOME/Desktop/area.png"]
+upshot capture fullscreen --output - > "$HOME/Desktop/capture.png"
+upshot capture text [--app Safari] [--output "$HOME/Desktop/captured-text.txt"]
 upshot capture area-copy
 upshot capture area-save
 upshot capture area-upload --json
 upshot capture self-timer --delay 5
-upshot recording start
+upshot recording start [--display 1|main] [--app Safari] [--rect 100,100,800,600] [--countdown 0]
 upshot recording pause
 upshot recording resume
-upshot recording stop
+upshot recording stop [--wait] [--json]
 upshot editor open --path "$HOME/Desktop/capture.png"
 upshot library open
 upshot settings screenshots
 ```
 
-The commands and actions correspond directly to the routes in [URL Scheme](url-scheme.md). The command is the first route component; the action is the second component. `upshot actions` reads the running app's registry, so newly integrated cases appear automatically.
+The action commands correspond directly to the routes in [URL Scheme](url-scheme.md). The command is the first route component; the action is the second component. `upshot actions` reads the running app's registry, so newly integrated cases appear automatically.
 
 ## Options
 
-- `--output FILE`: write the completed capture to a new destination. Screenshot paths require `.png`; text captures write UTF-8. Relative paths resolve against the CLI's current directory. The parent directory must exist. Existing files are preserved.
-- `--path FILE`: choose an image, video, recording project, image to combine, or watermark image for the corresponding command. Relative paths resolve against the CLI's current directory.
+- `--output FILE|-`: write the completed capture to a file (`.png` for screenshots, UTF-8 for text), or pass `-` to write raw PNG/text bytes to stdout. Relative paths resolve against the CLI's current directory. The parent directory must exist. Existing files are preserved unless `-f` / `--overwrite` is passed.
+- `-f`, `--overwrite`: replace an existing file at `--output`.
+- `--clipboard`: also copy the captured screenshot or recognized text to the clipboard.
+- `--display TARGET`: target display for headless capture or recording (`1`-based index, `main`, or display ID).
+- `--window TARGET`: target window title substring or numeric window ID for headless capture or recording.
+- `--app TARGET`: target application name or bundle ID substring for headless capture or recording.
+- `--rect X,Y,W,H`: target rectangle in top-left screen points (relative to `--display` if set) for headless capture or recording.
+- `--delay SECONDS`: countdown delay for captures (0–3600 seconds; self-timer defaults to 5).
+- `--countdown SECONDS`: countdown delay for `recording start` (0–3600 seconds).
+- `--wait`: wait for `recording stop` to finish finalizing and return the finished recording ID and package path.
+- `--path FILE`: choose an image, video, recording project, image to combine, or watermark image for the corresponding command (or destination for `install-cli` / `uninstall-cli`).
 - `--value VALUE`: supply an editor style, numeric value, Boolean, or JSON settings object. Shell-quote JSON objects to preserve their punctuation.
-- `--delay SECONDS`: set the self-timer delay for one self-timer capture. The accepted range is 1–3600 seconds; the default is five seconds.
+- `--kind KIND`: filter library results by `all`, `screenshots`, or `recordings`.
+- `--query TEXT`: full-text BM25 query across OCR text, AI titles, keywords, URLs, domains, git repos, apps, and transcripts.
+- `--domain TEXT`: filter library results by captured website domain or URL substring.
+- `--repo TEXT`: filter library results by git repository name or path substring.
+- `--branch TEXT`: filter library results by git branch substring.
+- `--category CAT`: filter library results by category (`code`, `design`, `website`, `document`, `chat`, `email`, `data`, `error`, `receipt`, `social`, `media`, `settings`, `other`).
+- `--since DATE` / `--until DATE`: filter library results by ISO-8601 date or relative duration (`30m`, `24h`, `7d`, `2w`).
+- `--has-url`: only include captures with a captured browser URL.
+- `--limit N`: maximum entries returned (default 20).
 - `--dev`: use the existing `agent-dev.sock` socket.
 - `--socket FILE`: use a specified Unix socket. This overrides earlier socket options.
+- `--no-launch`: do not auto-launch Upshot when the socket is unavailable.
 - `--timeout SECONDS`: wait for a response for this duration. The default is 300 seconds. A timed-out request may still finish in the app. Check the app before repeating a capture or recording command.
 - `--json`: print the structured result instead of its primary value.
+- `-v`, `--version`: print the Upshot version.
 
 ## Results
 

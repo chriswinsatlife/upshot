@@ -6,6 +6,12 @@ nonisolated struct CaptureSource: Codable, Sendable, Hashable {
     var bundleIdentifier: String?
     var appName: String
     var windowTitle: String?
+    var url: String?
+    var domain: String?
+    var documentPath: String?
+    var repoName: String?
+    var repoRoot: String?
+    var gitBranch: String?
 
     var appKey: String { bundleIdentifier ?? appName }
 }
@@ -76,11 +82,12 @@ final class CaptureSourceProbe {
         guard let window else { return nil }
         selectedWindowBounds = window.bounds
         let app = NSRunningApplication(processIdentifier: window.pid)
-        return CaptureSource(
+        let base = CaptureSource(
             bundleIdentifier: app?.bundleIdentifier,
             appName: app?.localizedName ?? window.ownerName,
             windowTitle: window.title
         )
+        return CaptureContextProbe.enrich(base, pid: window.pid)
     }
 
     private func stop() {

@@ -45,14 +45,14 @@ actor RecordingProjectPreviewRenderer {
     private var cancelled = false
     private var wallpaperPrepared = false
 
-    init(configuration: RecordingStudioExporter.Configuration, cameraDuration: TimeInterval = 0) throws {
+    init(configuration: RecordingStudioExporter.Configuration, cameraDuration: TimeInterval = 0, maxDimension: CGFloat = 640) throws {
         guard configuration.canvasSize.width.isFinite, configuration.canvasSize.height.isFinite,
               configuration.canvasSize.width > 0, configuration.canvasSize.height > 0 else {
             throw RecordingStudioExporter.ExportError.noVideoTrack
         }
         self.configuration = configuration
         self.cameraDuration = cameraDuration
-        let scale = min(1, 640 / max(configuration.canvasSize.width, configuration.canvasSize.height))
+        let scale = min(1, maxDimension / max(configuration.canvasSize.width, configuration.canvasSize.height))
         let size = CGSize(
             width: max(2, (configuration.canvasSize.width * scale).rounded()),
             height: max(2, (configuration.canvasSize.height * scale).rounded())
@@ -103,25 +103,34 @@ actor RecordingProjectPreviewRenderer {
             imageOverlays: configuration.imageOverlays,
             mediaDirectory: configuration.mediaDirectory
         )
-        screenGenerator = Self.generator(url: configuration.screenURL)
-        cameraGenerator = configuration.cameraURL.map(Self.generator(url:))
+        let sourceMax = max(1280, maxDimension)
+        screenGenerator = Self.generator(url: configuration.screenURL, maxDimension: sourceMax)
+        cameraGenerator = configuration.cameraURL.map { Self.generator(url: $0, maxDimension: sourceMax) }
         redactions = RecordingRedactionFrameFilter(redactions: configuration.redactions)
         beauty = StudioCameraBeautyFrameFilter(beauty: configuration.style.camera.beauty)
     }
 
     func firstFrame() async throws -> CGImage {
-        guard let location = configuration.clipTimeline.location(at: 0) else {
+        try await renderFrame(atEditorTime: 0)
+    }
+
+    func renderFrame(atEditorTime editorTime: TimeInterval) async throws -> CGImage {
+        guard let location = configuration.clipTimeline.location(at: editorTime) else {
             throw RecordingStudioExporter.ExportError.noVideoTrack
         }
-        let image = try await screenGenerator.image(at: CMTime(seconds: location.sourceTime, preferredTimescale: 600)).image
+        let image = try await Self.extractImage(
+            from: screenGenerator,
+            url: configuration.screenURL,
+            at: CMTime(seconds: location.sourceTime, preferredTimescale: 600)
+        )
         try checkCancellation()
-        return try await render(screenFrame: CVReadOnlyPixelBuffer(unsafeBuffer: pixelBuffer(image)), editorTime: 0)
+        return try await render(screenFrame: CVReadOnlyPixelBuffer(unsafeBuffer: pixelBuffer(image)), editorTime: editorTime)
     }
 
     func render(screenFrame: CVReadOnlyPixelBuffer, editorTime: TimeInterval) async throws -> CGImage {
         try checkCancellation()
         if !wallpaperPrepared {
-            compositor.wallpaperVideo = try await StudioWallpaperVideoFrameSource.make(background: configuration.style.background)
+            compositor.wallpaperVideo = try? await StudioWallpaperVideoFrameSource.make(background: configuration.style.background)
             try checkCancellation()
             wallpaperPrepared = true
         }
@@ -135,8 +144,12 @@ actor RecordingProjectPreviewRenderer {
                 ? cameraTime.truncatingRemainder(dividingBy: cameraDuration)
                 : min(cameraTime, max(0, cameraDuration - 1 / 600))
         }
-        if let cameraGenerator {
-            let image = try await cameraGenerator.image(at: CMTime(seconds: cameraTime, preferredTimescale: 600)).image
+        if let cameraGenerator, let cameraURL = configuration.cameraURL {
+            let image = try await Self.extractImage(
+                from: cameraGenerator,
+                url: cameraURL,
+                at: CMTime(seconds: cameraTime, preferredTimescale: 600)
+            )
             try checkCancellation()
             let buffer = try pixelBuffer(image)
             camera = beauty?.apply(to: buffer, time: cameraTime) ?? buffer
@@ -189,12 +202,26 @@ actor RecordingProjectPreviewRenderer {
         return buffer
     }
 
-    private nonisolated static func generator(url: URL) -> AVAssetImageGenerator {
+    private nonisolated static func generator(url: URL, maxDimension: CGFloat = 1280) -> AVAssetImageGenerator {
         let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
         generator.appliesPreferredTrackTransform = true
-        generator.maximumSize = CGSize(width: 1280, height: 1280)
-        generator.requestedTimeToleranceBefore = .zero
-        generator.requestedTimeToleranceAfter = .zero
+        generator.maximumSize = CGSize(width: maxDimension, height: maxDimension)
+        let tolerance = CMTime(value: 1, timescale: 60)
+        generator.requestedTimeToleranceBefore = tolerance
+        generator.requestedTimeToleranceAfter = tolerance
         return generator
+    }
+
+    private nonisolated static func extractImage(from primary: AVAssetImageGenerator, url: URL, at time: CMTime) async throws -> CGImage {
+        do {
+            return try await primary.image(at: time).image
+        } catch {
+            let fallback = AVAssetImageGenerator(asset: AVURLAsset(url: url))
+            fallback.appliesPreferredTrackTransform = true
+            fallback.maximumSize = primary.maximumSize
+            fallback.requestedTimeToleranceBefore = .positiveInfinity
+            fallback.requestedTimeToleranceAfter = .positiveInfinity
+            return try await fallback.image(at: time).image
+        }
     }
 }

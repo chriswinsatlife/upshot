@@ -306,26 +306,121 @@ extension AgentTools {
     static func getFrame(_ arguments: AgentArguments) async throws -> [JSONValue] {
         let model = try await AgentProjects.shared.model(for: arguments.recording())
         let clock = try arguments.clock()
-        let time = try arguments.double("time")
-        let sourceTime = min(max(try toSource(time, clock: clock, model: model), 0), max(0, model.sourceDuration - 0.01))
-        let maxSize = min(max(arguments.raw["max_size"]?.intValue ?? 1280, 160), 3840)
+        let mode = (arguments.optionalString("mode") ?? "source").lowercased()
+        guard mode == "source" || mode == "rendered" else {
+            throw AgentToolError.message("\"mode\" must be \"source\" or \"rendered\", not \"\(mode)\".")
+        }
 
-        let (data, size) = try await frameJPEG(url: model.screenURL, seconds: sourceTime, maxSize: maxSize)
-        let edited = model.clipTimeline.editorTime(forSourceTime: sourceTime)
-        let caption = "Raw screen at source \(format(sourceTime))s (edited \(edited.map { format($0) + "s" } ?? "cut")), \(Int(size.width))×\(Int(size.height)) px."
-        return [image(data, mimeType: "image/jpeg"), text(caption)]
+        let requestedTimes: [Double]
+        if let batch = arguments.raw["times"]?.arrayValue {
+            guard !batch.isEmpty else {
+                throw AgentToolError.message("\"times\" must contain at least one timestamp.")
+            }
+            guard batch.count <= 12 else {
+                throw AgentToolError.message("\"times\" supports at most 12 timestamps per call.")
+            }
+            requestedTimes = try batch.map { value in
+                guard let seconds = value.doubleValue, seconds.isFinite else {
+                    throw AgentToolError.message("Each entry in \"times\" must be a finite number.")
+                }
+                return seconds
+            }
+        } else {
+            requestedTimes = [try arguments.double("time")]
+        }
+
+        let defaultMaxSize = requestedTimes.count > 1 ? 800 : 1280
+        let maxSize = min(max(arguments.raw["max_size"]?.intValue ?? defaultMaxSize, 160), 3840)
+
+        var content: [JSONValue] = []
+        var frameSummaries: [JSONValue] = []
+
+        if mode == "rendered" {
+            let configuration = model.makeAgentPreviewConfiguration()
+            var cameraDuration: TimeInterval = 0
+            if let cameraURL = configuration.cameraURL {
+                if let loaded = try? await AVURLAsset(url: cameraURL).load(.duration), loaded.isNumeric {
+                    cameraDuration = max(0, loaded.seconds)
+                }
+            }
+            let renderer = try RecordingProjectPreviewRenderer(
+                configuration: configuration,
+                cameraDuration: cameraDuration,
+                maxDimension: CGFloat(maxSize)
+            )
+            let maxEditedTime = max(0, model.duration - 0.01)
+            for time in requestedTimes {
+                let editedTime: TimeInterval
+                let sourceTime: TimeInterval
+                switch clock {
+                case .edited:
+                    editedTime = min(max(time, 0), maxEditedTime)
+                    sourceTime = model.clipTimeline.location(at: editedTime)?.sourceTime ?? 0
+                case .source:
+                    sourceTime = min(max(time, 0), max(0, model.sourceDuration - 0.01))
+                    guard let mapped = model.clipTimeline.editorTime(forSourceTime: sourceTime) else {
+                        throw AgentToolError.message("Source time \(format(sourceTime))s is cut from the edited timeline; pass an uncut time or use mode \"source\".")
+                    }
+                    editedTime = min(max(mapped, 0), maxEditedTime)
+                }
+                let cgImage = try await renderer.renderFrame(atEditorTime: editedTime)
+                let (data, size) = try encodeJPEG(cgImage: cgImage, quality: 0.82)
+                content.append(image(data, mimeType: "image/jpeg"))
+                frameSummaries.append([
+                    "mode": "rendered",
+                    "sourceTime": seconds(sourceTime),
+                    "editedTime": seconds(editedTime),
+                    "width": .number(Double(Int(size.width))),
+                    "height": .number(Double(Int(size.height))),
+                ])
+            }
+        } else {
+            let generator = AVAssetImageGenerator(asset: AVURLAsset(url: model.screenURL))
+            generator.appliesPreferredTrackTransform = true
+            generator.maximumSize = CGSize(width: maxSize, height: maxSize)
+            let tolerance = CMTime(value: 1, timescale: 60)
+            generator.requestedTimeToleranceBefore = tolerance
+            generator.requestedTimeToleranceAfter = tolerance
+
+            for time in requestedTimes {
+                let sourceTime = min(max(try toSource(time, clock: clock, model: model), 0), max(0, model.sourceDuration - 0.01))
+                let cmTime = CMTime(seconds: sourceTime, preferredTimescale: 600)
+                let cgImage: CGImage
+                do {
+                    cgImage = try await generator.image(at: cmTime).image
+                } catch {
+                    let fallback = AVAssetImageGenerator(asset: AVURLAsset(url: model.screenURL))
+                    fallback.appliesPreferredTrackTransform = true
+                    fallback.maximumSize = CGSize(width: maxSize, height: maxSize)
+                    fallback.requestedTimeToleranceBefore = .positiveInfinity
+                    fallback.requestedTimeToleranceAfter = .positiveInfinity
+                    cgImage = try await fallback.image(at: cmTime).image
+                }
+                let (data, size) = try encodeJPEG(cgImage: cgImage, quality: 0.8)
+                let edited = model.clipTimeline.editorTime(forSourceTime: sourceTime)
+                content.append(image(data, mimeType: "image/jpeg"))
+                var summary: [String: JSONValue] = [
+                    "mode": "source",
+                    "sourceTime": seconds(sourceTime),
+                    "width": .number(Double(Int(size.width))),
+                    "height": .number(Double(Int(size.height))),
+                ]
+                summary["editedTime"] = edited.map { seconds($0) } ?? .null
+                frameSummaries.append(.object(summary))
+            }
+        }
+
+        if frameSummaries.count == 1, let only = frameSummaries.first {
+            content.append(json(only))
+        } else {
+            content.append(json(["mode": .string(mode), "frames": .array(frameSummaries)]))
+        }
+        return content
     }
 
-    private static func frameJPEG(url: URL, seconds: TimeInterval, maxSize: Int) async throws -> (Data, CGSize) {
-        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
-        generator.appliesPreferredTrackTransform = true
-        generator.maximumSize = CGSize(width: maxSize, height: maxSize)
-        let tolerance = CMTime(value: 1, timescale: 60)
-        generator.requestedTimeToleranceBefore = tolerance
-        generator.requestedTimeToleranceAfter = tolerance
-        let (cgImage, _) = try await generator.image(at: CMTime(seconds: seconds, preferredTimescale: 600))
+    private static func encodeJPEG(cgImage: CGImage, quality: CGFloat) throws -> (Data, CGSize) {
         let bitmap = NSBitmapImageRep(cgImage: cgImage)
-        guard let data = bitmap.representation(using: .jpeg, properties: [.compressionFactor: 0.8]) else {
+        guard let data = bitmap.representation(using: .jpeg, properties: [.compressionFactor: quality]) else {
             throw AgentToolError.message("The frame could not be encoded.")
         }
         return (data, CGSize(width: cgImage.width, height: cgImage.height))

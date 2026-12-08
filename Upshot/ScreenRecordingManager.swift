@@ -56,11 +56,12 @@ struct ScreenRecordingSource {
         case .window(let window):
             guard let app = window.owningApplication else { return nil }
             let title = window.title?.trimmingCharacters(in: .whitespacesAndNewlines)
-            return CaptureSource(
+            let base = CaptureSource(
                 bundleIdentifier: app.bundleIdentifier.isEmpty ? nil : app.bundleIdentifier,
                 appName: app.applicationName,
                 windowTitle: title?.isEmpty == false ? title : nil
             )
+            return CaptureContextProbe.enrich(base, pid: app.processID)
         case .fullscreen(let display), .area(let display, _):
             return CaptureSourceProbe(tracksPointer: false).finish(.display(display.displayID))
         }
@@ -131,6 +132,7 @@ final class ScreenRecordingManager {
     private var currentSource: ScreenRecordingSource?
     private var activityToken: NSObjectProtocol?
     private var terminationCompletion: ((RecordingSession?) -> Void)?
+    private var stopWaiters: [UUID: CheckedContinuation<RecordingSession, Error>] = [:]
     private var startupTask: Task<Void, Never>?
     private var windowTrackingTask: Task<Void, Never>?
 
@@ -336,6 +338,40 @@ final class ScreenRecordingManager {
         stopCaptureAndFinish()
     }
 
+    func stopRecordingAndWait() async throws -> RecordingSession {
+        guard state == .recording || state == .paused || state == .finishing else {
+            throw AutomationError.message("No active recording to stop.")
+        }
+        if state == .recording || state == .paused {
+            stopRecording()
+        }
+        let waiterID = UUID()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                if state == .idle {
+                    continuation.resume(throwing: AutomationError.message("The recording finished before waiting began."))
+                    return
+                }
+                stopWaiters[waiterID] = continuation
+            }
+        } onCancel: {
+            Task { @MainActor in
+                if let continuation = ScreenRecordingManager.shared.stopWaiters.removeValue(forKey: waiterID) {
+                    continuation.resume(throwing: CancellationError())
+                }
+            }
+        }
+    }
+
+    private func resolveStopWaiters(_ result: Result<RecordingSession, Error>) {
+        guard !stopWaiters.isEmpty else { return }
+        let waiters = stopWaiters
+        stopWaiters.removeAll()
+        for continuation in waiters.values {
+            continuation.resume(with: result)
+        }
+    }
+
     func pauseRecording() {
         guard state == .recording else { return }
 
@@ -442,6 +478,7 @@ final class ScreenRecordingManager {
                 if let session { RecordingSessionStore.deleteSession(session) }
                 cleanupAfterRecording()
                 RecordingControlPresenter.shared.hide()
+                resolveStopWaiters(.failure(AutomationError.message(finishAction == .discard ? "The recording was discarded." : "The recording was stopped before capture began.")))
                 completion?(nil)
                 return
             }
@@ -517,6 +554,7 @@ final class ScreenRecordingManager {
             } else if let errorMessage {
                 Self.presentRecordingResultAlert(message: errorMessage, footageWasSaved: false)
             }
+            resolveStopWaiters(.failure(AutomationError.message(errorMessage ?? "The recording file couldn’t be finished.")))
             return
         }
 
@@ -541,20 +579,24 @@ final class ScreenRecordingManager {
             if let errorMessage {
                 Self.presentRecordingResultAlert(message: errorMessage, footageWasSaved: true)
             }
+            resolveStopWaiters(.success(session))
             onFinishRecording?(session, restartDisplayID)
         case .discard:
             onFailFinishingRecording?(session, "The recording was discarded.")
             RecordingSessionStore.deleteSession(session)
             RecordingControlPresenter.shared.hide()
             RecordingAreaHighlightPresenter.shared.hide()
+            resolveStopWaiters(.failure(AutomationError.message("The recording was discarded.")))
         case .restart:
             RecordingSessionStore.deleteSession(session)
+            resolveStopWaiters(.failure(AutomationError.message("The recording was restarted.")))
             if let restartSource {
                 startRecording(source: restartSource)
             }
         case .terminate:
             RecordingControlPresenter.shared.hide()
             RecordingAreaHighlightPresenter.shared.hide()
+            resolveStopWaiters(.success(session))
             terminationCompletion?(session)
         }
     }
@@ -603,6 +645,7 @@ final class ScreenRecordingManager {
         RecordingControlPresenter.shared.hide()
         RecordingAreaHighlightPresenter.shared.hide()
         if let focusWarning { Self.presentInputWarnings([focusWarning]) }
+        resolveStopWaiters(.failure(AutomationError.message(errorMessage ?? "Failed to start screen recording.")))
         Self.presentStartFailureAlert(error: error)
     }
 

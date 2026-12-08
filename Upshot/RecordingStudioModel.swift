@@ -3311,6 +3311,10 @@ final class RecordingStudioModel {
         hasCameraVideo && style.camera.isVisible
     }
 
+    func makeAgentPreviewConfiguration() -> RecordingStudioExporter.Configuration {
+        makeExportConfiguration()
+    }
+
     private func makeExportConfiguration(includesGIF: Bool = false) -> RecordingStudioExporter.Configuration {
         let reframe = makeReframeTrack()
         let fitContentAspect: CGFloat? =

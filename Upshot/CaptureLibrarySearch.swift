@@ -27,6 +27,11 @@ nonisolated enum CaptureLibrarySearch {
         if let source = item.source {
             fields.append(source.appName)
             if let window = source.windowTitle { fields.append(window) }
+            if let url = source.url { fields.append(url) }
+            if let domain = source.domain { fields.append(domain) }
+            if let repo = source.repoName { fields.append(repo) }
+            if let branch = source.gitBranch { fields.append(branch) }
+            if let docPath = source.documentPath { fields.append(docPath) }
         }
         // "october", "friday" or "2026" narrow by when.
         fields.append(item.createdAt.formatted(.dateTime.month(.wide).year().weekday(.wide)))

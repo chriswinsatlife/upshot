@@ -167,6 +167,14 @@ final class ScreenshotHistoryStore {
             )
             items.insert(item, at: 0)
             saveMetadata()
+            let metadataPayload = CaptureFileMetadataPayload(
+                captureID: item.id.uuidString,
+                title: item.displayName ?? source?.windowTitle,
+                source: source
+            )
+            Task.detached(priority: .utility) {
+                ScreenshotMetadataWriter.write(metadataPayload, to: destinationURL)
+            }
             return destinationURL
         } catch {
             AppLog.event("library", "screenshot_history_import_failed", fields: ["error": AppLog.error(error)])

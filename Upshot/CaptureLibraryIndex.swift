@@ -47,6 +47,19 @@ final class CaptureLibraryIndex {
         load()
     }
 
+    func ensureLoaded() async {
+        start()
+        if isLoaded { return }
+        if let loadTask {
+            await loadTask.value
+            return
+        }
+        load()
+        if let loadTask {
+            await loadTask.value
+        }
+    }
+
     func libraryDidOpen() {
         load()
     }
@@ -64,6 +77,7 @@ final class CaptureLibraryIndex {
             isLoaded = true
             revision &+= 1
             CaptureLibraryModel.shared.indexDidChange(changed: Set(loaded.keys))
+            CaptureSearchCoordinator.scheduleSync()
             if let latestItems { sync(latestItems) } else { CaptureLibraryModel.shared.refresh() }
         }
     }
@@ -155,6 +169,20 @@ final class CaptureLibraryIndex {
             }
             if let result = await work.value {
                 await store.save(result.analysis, featurePrint: result.featurePrint)
+                if !item.isVideo {
+                    let payload = CaptureFileMetadataPayload(
+                        captureID: item.id,
+                        title: result.analysis.title ?? item.source?.windowTitle ?? item.name,
+                        ocrText: result.analysis.text,
+                        category: result.analysis.category?.rawValue,
+                        keywords: result.analysis.keywords,
+                        source: item.source
+                    )
+                    let fileURL = item.fileURL
+                    Task.detached(priority: .utility) {
+                        ScreenshotMetadataWriter.write(payload, to: fileURL)
+                    }
+                }
                 unpublished[item.id] = result.analysis
                 schedulePublish()
 
@@ -201,6 +229,7 @@ final class CaptureLibraryIndex {
         unpublished = [:]
         revision &+= 1
         CaptureLibraryModel.shared.indexDidChange(changed: changed)
+        CaptureSearchCoordinator.scheduleSync()
     }
 
     private func observeHistory() {

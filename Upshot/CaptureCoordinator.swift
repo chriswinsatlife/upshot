@@ -99,8 +99,51 @@ final class CaptureCoordinator {
 
 
     @discardableResult
-    func captureFullscreenAwaiting() async -> URL? {
-        await performCaptureFullscreen()
+    func captureFullscreenAwaiting(displayID: CGDirectDisplayID? = nil, delaySeconds: Int? = nil, presentsPreview: Bool = true) async -> URL? {
+        let targetDisplayID = displayID ?? ActiveDisplayResolver.activeDisplayID(preferPointer: false)
+        if presentsPreview {
+            CaptureShelfPresenter.shared.setTargetDisplay(targetDisplayID)
+        }
+        let countdown = delaySeconds ?? UpshotPreferences.captureDelaySeconds
+        guard await CaptureCountdownPresenter.shared.runIfNeeded(
+            seconds: countdown,
+            displayID: targetDisplayID
+        ) else { return nil }
+        let probe = CaptureSourceProbe(tracksPointer: false)
+        let source = probe.finish(.display(targetDisplayID))
+        guard let url = await ScreenshotManager.shared.captureFullscreen(displayID: targetDisplayID) else { return nil }
+        return await processAndFinishCapture(url: url, displayID: targetDisplayID, source: source, presentsPreview: presentsPreview)
+    }
+
+    @discardableResult
+    func captureWindowAwaiting(_ window: SCWindow, includeShadow: Bool = UpshotPreferences.captureWindowShadow, delaySeconds: Int = 0, presentsPreview: Bool = true) async throws -> URL? {
+        if delaySeconds > 0 {
+            let appKitFrame = ActiveDisplayResolver.appKitRect(fromQuartz: window.frame)
+            let displayID = NSScreen.screens.first(where: { $0.frame.intersects(appKitFrame) }).flatMap { ActiveDisplayResolver.displayID(for: $0) }
+            guard await CaptureCountdownPresenter.shared.runIfNeeded(seconds: delaySeconds, displayID: displayID) else { return nil }
+        }
+        let url = try await ScreenshotManager.shared.captureWindow(window, includeShadow: includeShadow)
+        return await processAndFinishCapture(
+            url: url,
+            displayID: ScreenshotManager.shared.lastAreaCaptureDisplayID,
+            source: ScreenshotManager.shared.lastAreaCaptureSource,
+            presentsPreview: presentsPreview
+        )
+    }
+
+    @discardableResult
+    func captureRectAwaiting(appKitRect: CGRect, delaySeconds: Int = 0, presentsPreview: Bool = true) async throws -> URL? {
+        if delaySeconds > 0 {
+            let displayID = NSScreen.screens.first(where: { $0.frame.intersects(appKitRect) }).flatMap { ActiveDisplayResolver.displayID(for: $0) }
+            guard await CaptureCountdownPresenter.shared.runIfNeeded(seconds: delaySeconds, displayID: displayID) else { return nil }
+        }
+        let url = try await ScreenshotManager.shared.captureRect(appKitRect: appKitRect)
+        return await processAndFinishCapture(
+            url: url,
+            displayID: ScreenshotManager.shared.lastAreaCaptureDisplayID,
+            source: ScreenshotManager.shared.lastAreaCaptureSource,
+            presentsPreview: presentsPreview
+        )
     }
 
     @discardableResult
@@ -125,21 +168,6 @@ final class CaptureCoordinator {
     @discardableResult
     func captureTextAwaiting() async -> CaptureTextOutcome {
         await performCaptureText()
-    }
-
-    @discardableResult
-    private func performCaptureFullscreen() async -> URL? {
-        let displayID = ActiveDisplayResolver.activeDisplayID(preferPointer: false)
-        CaptureShelfPresenter.shared.setTargetDisplay(displayID)
-
-        guard await CaptureCountdownPresenter.shared.runIfNeeded(
-            seconds: UpshotPreferences.captureDelaySeconds,
-            displayID: displayID
-        ) else { return nil }
-        let probe = CaptureSourceProbe(tracksPointer: false)
-        let source = probe.finish(.display(displayID))
-        guard let url = await ScreenshotManager.shared.captureFullscreen(displayID: displayID) else { return nil }
-        return await processAndFinishCapture(url: url, displayID: displayID, source: source)
     }
 
     @discardableResult

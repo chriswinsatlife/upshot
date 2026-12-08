@@ -156,8 +156,12 @@ final class CloudUploader: NSObject {
                 let isVideo = mimeType.hasPrefix("video/")
                 let metadata = isVideo ? await videoDimensions(at: destination) : (dimensions: nil, duration: nil)
                 let dimensions = isVideo ? metadata.dimensions : imageDimensions(at: destination)
+                let strippedUploadURL = isVideo ? nil : ScreenshotMetadataWriter.stripPrivateMetadataCopy(of: destination)
+                defer {
+                    if let strippedUploadURL { try? FileManager.default.removeItem(at: strippedUploadURL) }
+                }
                 result = try await Self.streamUpload(
-                    fileURL: destination, filename: destination.lastPathComponent, contentType: mimeType,
+                    fileURL: strippedUploadURL ?? destination, filename: destination.lastPathComponent, contentType: mimeType,
                     mediaType: isVideo ? "video" : "image", width: dimensions?.width, height: dimensions?.height,
                     duration: metadata.duration, title: title, socialEnabled: socialEnabled,
                     creds: creds, progress: report
