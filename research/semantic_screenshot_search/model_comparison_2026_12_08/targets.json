@@ -1,0 +1,352 @@
+[
+  {
+    "id": "88B6FCCC-0286-44E9-A399-F7BB7D8BF6A3",
+    "category": "code",
+    "app": "TickTick",
+    "width": 3456,
+    "height": 2234
+  },
+  {
+    "id": "EFF618C9-02BB-47E7-8F95-B74A7AFF7AE7",
+    "category": "code",
+    "app": "Helium",
+    "width": 3456,
+    "height": 2234
+  },
+  {
+    "id": "B4C83B81-0441-4524-9EA7-040DE8D18C5D",
+    "category": "code",
+    "app": "Helium",
+    "width": 1210,
+    "height": 676
+  },
+  {
+    "id": "8E49B3FA-045B-4674-A757-B1CF95944482",
+    "category": "code",
+    "app": "Helium",
+    "width": 1864,
+    "height": 709
+  },
+  {
+    "id": "CCC78285-06DE-472F-A3F0-6004A710DF54",
+    "category": "code",
+    "app": "Rex",
+    "width": 1067,
+    "height": 261
+  },
+  {
+    "id": "F3F08440-082C-4774-AD5F-03C854B25B32",
+    "category": "code",
+    "app": "Rex Beta",
+    "width": 2932,
+    "height": 437
+  },
+  {
+    "id": "1CA7AC76-08BE-488F-90B0-C1072E4B7221",
+    "category": "code",
+    "app": "Pistle",
+    "width": 2182,
+    "height": 2138
+  },
+  {
+    "id": "CD1A180A-0A48-453B-A6EC-96FE0D9042B1",
+    "category": "code",
+    "app": "Upshot",
+    "width": 264,
+    "height": 1416
+  },
+  {
+    "id": "CA60146E-0BBB-4B00-835A-E2F2E1917663",
+    "category": "code",
+    "app": "Helium",
+    "width": 3048,
+    "height": 2151
+  },
+  {
+    "id": "852A82AC-0C09-4816-AC5B-8FDC842BD9B2",
+    "category": "code",
+    "app": "Helium",
+    "width": 1540,
+    "height": 1288
+  },
+  {
+    "id": "A6EF1EC8-0D5E-4AE8-9D6D-27FAEAEA102F",
+    "category": "code",
+    "app": "T3 Code (Nightly)",
+    "width": 1035,
+    "height": 1287
+  },
+  {
+    "id": "E0E36CAF-0F49-4C50-A830-D53A477191ED",
+    "category": "code",
+    "app": "T3 Code (Nightly)",
+    "width": 1529,
+    "height": 823
+  },
+  {
+    "id": "589693A5-0FD9-411A-BF7D-F03085568117",
+    "category": "code",
+    "app": "Upshot",
+    "width": 880,
+    "height": 680
+  },
+  {
+    "id": "961D4D6F-0243-4DFF-A54D-A8E910111392",
+    "category": "other",
+    "app": "T3 Code (Nightly)",
+    "width": 1424,
+    "height": 192
+  },
+  {
+    "id": "FE94F00A-0303-4276-8693-68D85E75507E",
+    "category": "other",
+    "app": "T3 Code (Nightly)",
+    "width": 403,
+    "height": 80
+  },
+  {
+    "id": "B5EEA4FF-03BA-4A80-8736-0DCCAB682DAA",
+    "category": "other",
+    "app": "Ninmu",
+    "width": 981,
+    "height": 590
+  },
+  {
+    "id": "A2379BD3-0490-4DEF-8BC4-D701B4B7DDBD",
+    "category": "other",
+    "app": "T3 Code (Nightly)",
+    "width": 419,
+    "height": 158
+  },
+  {
+    "id": "ECAC2EE2-0526-4B9D-BD3F-66BE4F20A045",
+    "category": "other",
+    "app": "Helium",
+    "width": 3026,
+    "height": 1225
+  },
+  {
+    "id": "27F16530-05DB-4334-9E17-FC0A907848ED",
+    "category": "other",
+    "app": "Reeder",
+    "width": 3456,
+    "height": 2234
+  },
+  {
+    "id": "C3A43BA2-06BA-480F-B600-CC10830027B2",
+    "category": "other",
+    "app": "T3 Code (Nightly)",
+    "width": 923,
+    "height": 195
+  },
+  {
+    "id": "94DEABCF-081F-4726-98DD-3CC2F1D896AD",
+    "category": "other",
+    "app": "Pistle",
+    "width": 739,
+    "height": 106
+  },
+  {
+    "id": "2222BE3F-092F-40AE-8943-0B360DE6CF8C",
+    "category": "other",
+    "app": "Ninmu",
+    "width": 450,
+    "height": 438
+  },
+  {
+    "id": "929D78A6-093B-4FDC-A7E8-522F17014A60",
+    "category": "other",
+    "app": "Upshot",
+    "width": 396,
+    "height": 836
+  },
+  {
+    "id": "156E6208-0198-4AE0-8C3D-F7629E382C79",
+    "category": "document",
+    "app": "Superhuman",
+    "width": 3456,
+    "height": 2234
+  },
+  {
+    "id": "9F7D5191-042A-4D02-B47F-90E54FFA43E4",
+    "category": "document",
+    "app": "Helium",
+    "width": 1860,
+    "height": 480
+  },
+  {
+    "id": "2363E380-084B-4388-82C8-C98F44586D87",
+    "category": "document",
+    "app": "T3 Code (Nightly)",
+    "width": 1027,
+    "height": 646
+  },
+  {
+    "id": "B3FC9D3A-08FC-4798-91D8-69E9E223892F",
+    "category": "document",
+    "app": "Task Manager",
+    "width": 1323,
+    "height": 1043
+  },
+  {
+    "id": "E4B454B0-0B14-412E-BF09-B16882E6AC55",
+    "category": "document",
+    "app": "Ninmu",
+    "width": 3456,
+    "height": 2234
+  },
+  {
+    "id": "C7CF1DFC-0C3F-4096-B1A8-A58AD0394A10",
+    "category": "document",
+    "app": "Helium",
+    "width": 3456,
+    "height": 2234
+  },
+  {
+    "id": "BB836E9E-0CD8-494D-832E-510026D86FB6",
+    "category": "document",
+    "app": "Helium",
+    "width": 1454,
+    "height": 746
+  },
+  {
+    "id": "F9E123D5-001E-4825-9713-BA92D51BE9D1",
+    "category": "chat",
+    "app": "Helium",
+    "width": 3456,
+    "height": 2234
+  },
+  {
+    "id": "016CCC86-0230-4F15-A064-715F7D43AF9E",
+    "category": "chat",
+    "app": "Ninmu",
+    "width": 1409,
+    "height": 130
+  },
+  {
+    "id": "0A808C23-0459-42F7-AF2F-C57E9D89C978",
+    "category": "chat",
+    "app": "T3 Code (Nightly)",
+    "width": 1247,
+    "height": 432
+  },
+  {
+    "id": "A4AEBA08-04C6-4E49-8F61-54E3A7FB1EAB",
+    "category": "chat",
+    "app": "Slack",
+    "width": 973,
+    "height": 717
+  },
+  {
+    "id": "F56E81A6-0568-4EA6-80A8-4A803600ED6A",
+    "category": "chat",
+    "app": "T3 Code (Nightly)",
+    "width": 3456,
+    "height": 2234
+  },
+  {
+    "id": "9B0493DD-0877-4376-BEFB-0B09AE676116",
+    "category": "chat",
+    "app": "Helium",
+    "width": 1205,
+    "height": 1625
+  },
+  {
+    "id": "59893833-0C60-427F-985D-CDDF8BA6A2D9",
+    "category": "chat",
+    "app": "T3 Code (Nightly)",
+    "width": 1097,
+    "height": 249
+  },
+  {
+    "id": "755F7F3E-07EE-4CB0-9724-9576AAE8F41A",
+    "category": "email",
+    "app": "T3 Code (Nightly)",
+    "width": 650,
+    "height": 1406
+  },
+  {
+    "id": "AB13CA7D-0A8F-42BD-BDDE-6069A97CDFA7",
+    "category": "email",
+    "app": "T3 Code (Nightly)",
+    "width": 575,
+    "height": 1048
+  },
+  {
+    "id": "9E36AD81-0F04-4DE2-9440-2AD92E8215EF",
+    "category": "email",
+    "app": "Helium",
+    "width": 882,
+    "height": 145
+  },
+  {
+    "id": "381F35BC-12C7-44EC-924B-979F8C28B900",
+    "category": "email",
+    "app": "Helium",
+    "width": 1286,
+    "height": 578
+  },
+  {
+    "id": "EE3BDB0B-0408-40F4-B00B-BF0DD375F300",
+    "category": "error",
+    "app": "Helium",
+    "width": 2790,
+    "height": 1278
+  },
+  {
+    "id": "48A36F28-0433-47B0-9D61-9EDA32403549",
+    "category": "error",
+    "app": "Helium",
+    "width": 3456,
+    "height": 2234
+  },
+  {
+    "id": "36CDBEEA-0E69-40A2-93FF-AC551F1F6770",
+    "category": "settings",
+    "app": "Missive",
+    "width": 3456,
+    "height": 2234
+  },
+  {
+    "id": "14FB90C3-1A09-4191-9865-9F7FF571BEB0",
+    "category": "settings",
+    "app": "System Settings",
+    "width": 1010,
+    "height": 1593
+  },
+  {
+    "id": "45770078-04E4-40BD-BE84-6AC88454BE48",
+    "category": "design",
+    "app": "Helium",
+    "width": 2170,
+    "height": 532
+  },
+  {
+    "id": "F8AB305F-232C-497F-B995-26E489B72651",
+    "category": "design",
+    "app": "Capsa",
+    "width": 3456,
+    "height": 2234
+  },
+  {
+    "id": "80EB4291-0B95-4FFE-9D51-7E116B582776",
+    "category": "data",
+    "app": "Helium",
+    "width": 739,
+    "height": 288
+  },
+  {
+    "id": "0057D32E-1243-41A8-AE8B-0A8156E68BF8",
+    "category": "data",
+    "app": "Extra",
+    "width": 3456,
+    "height": 2234
+  },
+  {
+    "id": "6F7A7435-03BB-4B82-93A8-61977A23FDFB",
+    "category": "website",
+    "app": "Helium",
+    "width": 2247,
+    "height": 478
+  }
+]
