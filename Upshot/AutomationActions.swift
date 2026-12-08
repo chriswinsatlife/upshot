@@ -373,6 +373,11 @@ enum AutomationActions {
                 try FileManager.default.removeItem(at: destination)
             }
             try FileManager.default.copyItem(at: captured, to: destination)
+            if let payload = ScreenshotFileActions.fileMetadataPayload(forHistoryFile: captured) {
+                await Task.detached(priority: .userInitiated) {
+                    ScreenshotMetadataWriter.write(payload, to: destination)
+                }.value
+            }
             result["path"] = .string(destination.path)
         }
         if action == .selfTimer {

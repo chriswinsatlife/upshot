@@ -237,6 +237,11 @@ extension AgentTools {
                 try FileManager.default.removeItem(at: destination)
             }
             try FileManager.default.copyItem(at: capturedURL, to: destination)
+            if let metadataPayload = ScreenshotFileActions.fileMetadataPayload(forHistoryFile: capturedURL) {
+                await Task.detached(priority: .userInitiated) {
+                    ScreenshotMetadataWriter.write(metadataPayload, to: destination)
+                }.value
+            }
             finalPath = destination.path
         }
 

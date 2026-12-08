@@ -349,14 +349,21 @@ enum ScreenshotFileActions {
     }
 
     private static func applyMetadataIfKnown(sourceURL: URL, destinationURL: URL) {
+        guard let payload = fileMetadataPayload(forHistoryFile: sourceURL) else { return }
+        Task.detached(priority: .utility) {
+            ScreenshotMetadataWriter.write(payload, to: destinationURL)
+        }
+    }
+
+    static func fileMetadataPayload(forHistoryFile sourceURL: URL) -> CaptureFileMetadataPayload? {
         let normalizedSource = sourceURL.standardizedFileURL.path
         let historyItem = ScreenshotHistoryStore.shared.items.first {
             $0.url.standardizedFileURL.path == normalizedSource || $0.fileName == sourceURL.lastPathComponent
         }
-        guard let historyItem else { return }
+        guard let historyItem else { return nil }
         let analysis = CaptureLibraryIndex.shared.analyses[historyItem.url.path]
             ?? CaptureLibraryIndex.shared.analyses[historyItem.id.uuidString]
-        let payload = CaptureFileMetadataPayload(
+        return CaptureFileMetadataPayload(
             captureID: historyItem.id.uuidString,
             title: analysis?.title ?? historyItem.displayName ?? historyItem.source?.windowTitle,
             ocrText: analysis?.text,
@@ -364,9 +371,6 @@ enum ScreenshotFileActions {
             keywords: analysis?.keywords ?? [],
             source: historyItem.source
         )
-        Task.detached(priority: .utility) {
-            ScreenshotMetadataWriter.write(payload, to: destinationURL)
-        }
     }
 
     static func replaceExistingExport(from sourceURL: URL, at destinationURL: URL) throws {
