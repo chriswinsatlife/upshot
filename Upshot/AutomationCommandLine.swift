@@ -309,8 +309,8 @@ nonisolated enum AutomationCommandLine {
             let command = try AutomationCommand(arguments: arguments)
             switch command.mode {
             case .version:
-                let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
-                let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
+                let version = UpshotApplicationBundle.resolved.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown"
+                let build = UpshotApplicationBundle.resolved.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "unknown"
                 print("Upshot \(version) (\(build))")
                 exit(0)
 

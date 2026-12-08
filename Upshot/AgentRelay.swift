@@ -2,6 +2,22 @@ import AppKit
 import Darwin
 import Foundation
 
+nonisolated enum UpshotApplicationBundle {
+    static let resolved: Bundle = {
+        guard let executableURL = Bundle.main.executableURL?.resolvingSymlinksInPath() else {
+            return Bundle.main
+        }
+        let bundleURL = executableURL
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        guard bundleURL.pathExtension == "app", let bundle = Bundle(url: bundleURL) else {
+            return Bundle.main
+        }
+        return bundle
+    }()
+}
+
 nonisolated enum AgentSocket {
     static let relayArgument = "--mcp"
     static let launchedByAgentArgument = "--launched-by-agent"
@@ -11,7 +27,7 @@ nonisolated enum AgentSocket {
     }
 
     private static var socketFileName: String {
-        let bundleID = Bundle.main.bundleIdentifier ?? ""
+        let bundleID = UpshotApplicationBundle.resolved.bundleIdentifier ?? ""
         guard bundleID != "co.chrisyork.upshot",
               let suffix = bundleID.split(separator: ".").last, !suffix.isEmpty else {
             return "agent.sock"
@@ -92,7 +108,7 @@ nonisolated enum AgentSocket {
             )
         }
 
-        let bundleID = Bundle.main.bundleIdentifier ?? "co.chrisyork.upshot"
+        let bundleID = UpshotApplicationBundle.resolved.bundleIdentifier ?? "co.chrisyork.upshot"
         let alreadyRunning = !NSRunningApplication
             .runningApplications(withBundleIdentifier: bundleID).isEmpty
         if !alreadyRunning {
@@ -117,7 +133,7 @@ nonisolated enum AgentSocket {
         configuration.addsToRecentItems = false
         configuration.arguments = [launchedByAgentArgument]
         let done = DispatchSemaphore(value: 0)
-        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration) { _, _ in
+        NSWorkspace.shared.openApplication(at: UpshotApplicationBundle.resolved.bundleURL, configuration: configuration) { _, _ in
             done.signal()
         }
         _ = done.wait(timeout: .now() + 30)

@@ -50,7 +50,7 @@ nonisolated enum CLISymlinkManager {
     }
 
     static var currentExecutableURL: URL? {
-        Bundle.main.executableURL
+        UpshotApplicationBundle.resolved.executableURL
     }
 
     static func status(at destination: URL? = nil) -> CLISymlinkStatus {
