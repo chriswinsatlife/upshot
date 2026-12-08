@@ -132,7 +132,7 @@ enum AgentResources {
         }
 
         ScreenshotHistoryStore.shared.reload()
-        let items = ScreenshotHistoryStore.shared.recentItems
+        let items = ScreenshotHistoryStore.shared.items
         let screenshotCount = items.filter { !$0.isVideo }.count
         let recordingCount = RecordingSessionStore.allSessions().count
 
