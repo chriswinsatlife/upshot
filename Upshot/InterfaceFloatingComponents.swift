@@ -70,6 +70,7 @@ struct InterfaceToolbarButton: View {
     let systemImage: String
     var isSelected = false
     var labelPlacement: InterfaceToolbarLabelPlacement = .belowIcon
+    var cornerRadius: CGFloat = Radius.toolbarButton
     var tint: Color? = nil
     let action: () -> Void
 
@@ -80,6 +81,7 @@ struct InterfaceToolbarButton: View {
         systemImage: String,
         isSelected: Bool = false,
         labelPlacement: InterfaceToolbarLabelPlacement = .belowIcon,
+        cornerRadius: CGFloat = Radius.toolbarButton,
         tint: Color? = nil,
         action: @escaping () -> Void
     ) {
@@ -87,6 +89,7 @@ struct InterfaceToolbarButton: View {
         self.systemImage = systemImage
         self.isSelected = isSelected
         self.labelPlacement = labelPlacement
+        self.cornerRadius = cornerRadius
         self.tint = tint
         self.action = action
     }
@@ -112,7 +115,7 @@ struct InterfaceToolbarButton: View {
                 minHeight: labelPlacement == .belowIcon ? InterfaceMetrics.toolbarButtonHeight : 40
             )
         }
-        .buttonStyle(InterfaceFloatingButtonStyle(isSelected: isSelected, cornerRadius: Radius.toolbarButton))
+        .buttonStyle(InterfaceFloatingButtonStyle(isSelected: isSelected, cornerRadius: cornerRadius))
         .help(title)
         .accessibilityLabel(title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])

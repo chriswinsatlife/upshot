@@ -6,6 +6,7 @@ struct AnnotationKeyCommandHandler: NSViewRepresentable {
     let isEnabled: () -> Bool
     let onDelete: () -> Void
     let onSave: () -> Void
+    let onCopyAndFinish: () -> Void
     let onUndo: () -> Void
     let onRedo: () -> Void
     let canUndo: () -> Bool
@@ -37,6 +38,7 @@ struct AnnotationKeyCommandHandler: NSViewRepresentable {
         view.isEnabled = isEnabled
         view.onDelete = onDelete
         view.onSave = onSave
+        view.onCopyAndFinish = onCopyAndFinish
         view.onUndo = onUndo
         view.onRedo = onRedo
         view.canUndo = canUndo
@@ -63,6 +65,7 @@ final class AnnotationKeyCommandHandlerView: NSView, NSMenuItemValidation {
     var isEnabled: (() -> Bool)?
     var onDelete: (() -> Void)?
     var onSave: (() -> Void)?
+    var onCopyAndFinish: (() -> Void)?
     var onUndo: (() -> Void)?
     var onRedo: (() -> Void)?
     var canUndo: (() -> Bool)?
@@ -164,6 +167,11 @@ final class AnnotationKeyCommandHandlerView: NSView, NSMenuItemValidation {
                 return nil
             }
 
+            if Self.isCopyAndFinish(event) {
+                self.onCopyAndFinish?()
+                return nil
+            }
+
             if Self.isCropToggle(event) {
                 self.onToggleCrop?()
                 return nil
@@ -250,6 +258,13 @@ final class AnnotationKeyCommandHandlerView: NSView, NSMenuItemValidation {
 
     private static func isEditingText(in window: NSWindow?) -> Bool {
         window?.firstResponder is NSTextView
+    }
+
+    private static func isCopyAndFinish(_ event: NSEvent) -> Bool {
+        event.modifierFlags.contains(.command)
+            && !event.modifierFlags.contains(.option)
+            && !event.modifierFlags.contains(.control)
+            && event.charactersIgnoringModifiers?.lowercased() == "c"
     }
 
     private static func isSave(_ event: NSEvent) -> Bool {

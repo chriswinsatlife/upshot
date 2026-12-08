@@ -163,6 +163,16 @@ final class CaptureShelf {
     }
 
     @discardableResult
+    func dismissMatching(urls: [URL]) {
+        let targets = Set(urls.map { $0.standardizedFileURL.path })
+        let matchingIDs = items
+            .filter { targets.contains($0.url.standardizedFileURL.path) }
+            .map(\.id)
+        for id in matchingIDs {
+            dismiss(id: id)
+        }
+    }
+
     func applyAnnotation(originalURL: URL, historyURL: URL, addsIfMissing: Bool = false) -> Bool {
         if let existing = items.first(where: { $0.url == originalURL }) {
             guard let thumbnail = ScreenshotImageLoader.downsampledImage(at: historyURL, maxPixelSize: Self.thumbnailPixelSize) else {

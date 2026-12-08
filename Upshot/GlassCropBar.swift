@@ -9,7 +9,7 @@ struct GlassCropBar: View {
     var resetHelp = "Reset the selection to the whole image"
 
     var body: some View {
-        InterfacePanel(.panel) {
+        InterfacePanel(.pill) {
             HStack(spacing: Space.xxs) {
                 aspectMenu
 
@@ -55,11 +55,11 @@ struct GlassCropBar: View {
             .foregroundStyle(Palette.label)
             .padding(.horizontal, Space.ml)
             .frame(height: AnnotationToolDock.iconButtonSize)
-            .contentShape(Rectangle())
+            .contentShape(Capsule())
         }
         .menuStyle(.button)
         .menuIndicator(.hidden)
-        .buttonStyle(InterfaceFloatingButtonStyle(cornerRadius: Radius.toolbarButton))
+        .buttonStyle(InterfaceFloatingButtonStyle(cornerRadius: Radius.pill))
         .fixedSize()
         .help("Crop aspect ratio")
         .accessibilityLabel("Crop aspect ratio")
@@ -78,9 +78,9 @@ struct GlassCropBar: View {
             .foregroundStyle(Palette.label)
             .padding(.horizontal, Space.ml)
             .frame(height: AnnotationToolDock.iconButtonSize)
-            .contentShape(Rectangle())
+            .contentShape(Capsule())
         }
-        .buttonStyle(InterfaceFloatingButtonStyle(cornerRadius: Radius.toolbarButton))
+        .buttonStyle(InterfaceFloatingButtonStyle(cornerRadius: Radius.pill))
         .accessibilityLabel(title)
     }
 }

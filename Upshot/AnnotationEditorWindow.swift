@@ -40,6 +40,7 @@ struct AnnotationEditorWindow: View {
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
                     AnnotationImageOperationsMenu(model: model)
+                    copyAndFinishToolbarButton
                     toolbarActions
                 }
             }
@@ -106,6 +107,7 @@ struct AnnotationEditorWindow: View {
                 isEnabled: { !model.isCommitting && !model.isProcessingImage },
                 onDelete: model.deleteSelectedAnnotation,
                 onSave: saveEdits,
+                onCopyAndFinish: copyAndFinishEditing,
                 onUndo: model.undo,
                 onRedo: model.redo,
                 canUndo: { model.canUndo },
@@ -144,6 +146,15 @@ struct AnnotationEditorWindow: View {
                     max: InspectorMetrics.columnMaxWidth
                 )
             }
+    }
+
+    private var copyAndFinishToolbarButton: some View {
+        Button(action: copyAndFinishEditing) {
+            Label("Copy & Close", systemImage: "doc.on.doc")
+                .labelStyle(.iconOnly)
+        }
+        .disabled(isBusy || model.isCropping || model.sourceURL == nil)
+        .help("Copy to clipboard and close (⌘C)")
     }
 
     @ViewBuilder
@@ -256,7 +267,7 @@ struct AnnotationEditorWindow: View {
                     .controlSize(.large)
             }
         }
-        .frame(minWidth: 760, minHeight: 580)
+        .frame(minWidth: 780, minHeight: 580)
         .clipped()
         .overlay(alignment: .bottom) {
             if hasImage {
@@ -271,34 +282,20 @@ struct AnnotationEditorWindow: View {
     }
 
     private var bottomChrome: some View {
-        ZStack(alignment: .bottom) {
-            HStack(spacing: Space.m) {
-                AnnotationZoomControl(model: model)
-                if model.isPreviewDownscaled {
-                    LowResolutionPreviewNotice()
-                }
-                Spacer(minLength: 0)
-                if model.isCropping {
-                    CropResolutionBadge(size: model.cropPixelSize)
-                        .transition(.opacity)
-                }
+        VStack(spacing: Space.ml) {
+            if let message = toastMessage {
+                InterfaceToast(
+                    message.text,
+                    systemImage: message.isError ? "exclamationmark.triangle.fill" : "sparkles",
+                    tone: message.isError ? .failure : .neutral
+                )
+                .id(message.text)
+                .onTapGesture(perform: clearToast)
+                .help("Click to dismiss")
+                .transition(.rise)
             }
-            .frame(height: AnnotationToolDock.height)
-            .padding(.horizontal, Space.xl)
 
-            VStack(spacing: Space.ml) {
-                if let message = toastMessage {
-                    InterfaceToast(
-                        message.text,
-                        systemImage: message.isError ? "exclamationmark.triangle.fill" : "sparkles",
-                        tone: message.isError ? .failure : .neutral
-                    )
-                    .id(message.text)
-                    .onTapGesture(perform: clearToast)
-                    .help("Click to dismiss")
-                    .transition(.rise)
-                }
-
+            HStack(spacing: Space.m) {
                 ZStack {
                     if model.isCropping {
                         GlassCropBar(
@@ -325,9 +322,21 @@ struct AnnotationEditorWindow: View {
                         .transition(.opacity)
                     }
                 }
-                .frame(height: AnnotationToolDock.height)
                 .motion(.morphQuick, value: model.isCropping)
+
+                Spacer(minLength: Space.m)
+
+                if model.isCropping {
+                    CropResolutionBadge(size: model.cropPixelSize)
+                        .transition(.opacity)
+                }
+                if model.isPreviewDownscaled {
+                    LowResolutionPreviewNotice()
+                }
+                AnnotationZoomControl(model: model)
             }
+            .frame(height: AnnotationToolDock.height)
+            .padding(.horizontal, Space.xl)
         }
         .padding(.bottom, AnnotationToolDock.bottomPadding)
         .motion(.morph, value: toastMessage?.text)
@@ -459,6 +468,36 @@ struct AnnotationEditorWindow: View {
                 saveFlash = false
             } catch {
                 model.errorMessage = "Failed to save annotation: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    private func copyAndFinishEditing() {
+        clearInspectorFocus()
+        guard let sourceURL = model.sourceURL else {
+            model.releaseEditorResources()
+            dismissWindow()
+            return
+        }
+
+        guard !isBusy, !model.isCropping else { return }
+
+        isFinishing = true
+        Task {
+            do {
+                let committedURL = try await model.commitEdits()
+                guard !model.hasUnsavedChanges else {
+                    isFinishing = false
+                    return
+                }
+                let finalURL = committedURL ?? sourceURL
+                try ScreenshotFileActions.copyImageToClipboard(from: finalURL)
+                CaptureShelf.shared.dismissMatching(urls: [sourceURL, finalURL])
+                model.releaseEditorResources()
+                dismissWindow()
+            } catch {
+                isFinishing = false
+                model.errorMessage = "Failed to copy annotation: \(error.localizedDescription)"
             }
         }
     }

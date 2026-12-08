@@ -20,7 +20,7 @@ struct AnnotationToolDock: View {
     ]
 
     var body: some View {
-        InterfacePanel(.panel) {
+        InterfacePanel(.pill) {
             HStack(spacing: Space.xxs) {
                 ForEach(Array(Self.groups.enumerated()), id: \.offset) { index, group in
                     if index > 0 { InterfaceToolbarDivider() }
@@ -29,7 +29,8 @@ struct AnnotationToolDock: View {
                             tool.title,
                             systemImage: tool.systemImage,
                             isSelected: model.selectedTool == tool,
-                            labelPlacement: .hidden
+                            labelPlacement: .hidden,
+                            cornerRadius: Radius.pill
                         ) {
                             onEditorAction()
                             model.selectTool(tool)
@@ -43,7 +44,7 @@ struct AnnotationToolDock: View {
 
                 InterfaceToolbarDivider()
 
-                InterfaceToolbarButton("Crop", systemImage: "crop", labelPlacement: .hidden) {
+                InterfaceToolbarButton("Crop", systemImage: "crop", labelPlacement: .hidden, cornerRadius: Radius.pill) {
                     onEditorAction()
                     onCrop()
                 }
@@ -89,11 +90,11 @@ struct AnnotationToolDock: View {
                 }
             }
             .frame(width: Self.iconButtonSize, height: Self.iconButtonSize)
-            .contentShape(Rectangle())
+            .contentShape(Capsule())
         }
         .menuStyle(.button)
         .menuIndicator(.hidden)
-        .buttonStyle(InterfaceFloatingButtonStyle(isSelected: additionalToolSelected, cornerRadius: Radius.toolbarButton))
+        .buttonStyle(InterfaceFloatingButtonStyle(isSelected: additionalToolSelected, cornerRadius: Radius.pill))
         .fixedSize()
         .disabled(model.isSmartRedacting)
         .help("Highlighter, measure, and automatic redaction")
