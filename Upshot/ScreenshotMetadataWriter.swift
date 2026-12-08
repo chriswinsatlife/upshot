@@ -18,10 +18,32 @@ nonisolated enum ScreenshotMetadataWriter {
     static let whereFromsAttr = "com.apple.metadata:kMDItemWhereFroms"
     static let keywordsAttr = "com.apple.metadata:kMDItemKeywords"
 
+    private static let writeLock = NSLock()
+
     static func write(_ payload: CaptureFileMetadataPayload, to url: URL) {
-        guard FileManager.default.fileExists(atPath: url.path) else { return }
-        writeXMP(payload, to: url)
-        writeSpotlightAttributes(payload, to: url)
+        writeLock.withLock {
+            guard FileManager.default.fileExists(atPath: url.path) else { return }
+            let method = writeXMP(payload, to: url)
+            writeSpotlightAttributes(payload, to: url)
+            let readBack = readCaptureIdentifier(at: url)
+            AppLog.event("library", "screenshot_file_metadata_written", fields: [
+                "file": url.lastPathComponent,
+                "method": method,
+                "capture_id": payload.captureID ?? "",
+                "xmp_capture_id_verified": String(readBack != nil && readBack == payload.captureID),
+                "has_url": String(payload.source?.url != nil),
+                "has_repo": String(payload.source?.repoName != nil),
+                "has_ocr": String(payload.ocrText?.isEmpty == false),
+            ])
+        }
+    }
+
+    private static func readCaptureIdentifier(at url: URL) -> String? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let metadata = CGImageSourceCopyMetadataAtIndex(source, 0, nil) else {
+            return nil
+        }
+        return CGImageMetadataCopyStringValueWithPath(metadata, nil, "\(upshotPrefix):captureId" as CFString) as String?
     }
 
     static func stripPrivateMetadataCopy(of sourceURL: URL) -> URL? {
@@ -36,21 +58,59 @@ nonisolated enum ScreenshotMetadataWriter {
         guard let destination = CGImageDestinationCreateWithURL(tempURL as CFURL, type, 1, nil) else {
             return nil
         }
-        let emptyMetadata = CGImageMetadataCreateMutable()
-        let options: [CFString: Any] = [
-            kCGImageDestinationMetadata: emptyMetadata,
-            kCGImageDestinationMergeMetadata: false,
-        ]
-        var copyError: Unmanaged<CFError>?
-        let ok = CGImageDestinationCopyImageSource(destination, source, options as CFDictionary, &copyError)
-        if !ok {
-            _ = copyError?.takeRetainedValue()
-            try? FileManager.default.removeItem(at: tempURL)
-            return nil
+        let contentType = UTType(type as String)
+        let method: String
+        let encoded: Bool
+        if contentType?.conforms(to: .jpeg) == true {
+            method = "jpeg_lossless_copy"
+            let options: [CFString: Any] = [
+                kCGImageDestinationMetadata: CGImageMetadataCreateMutable(),
+                kCGImageDestinationMergeMetadata: false,
+                kCGImageMetadataShouldExcludeXMP: true,
+            ]
+            encoded = CGImageDestinationCopyImageSource(destination, source, options as CFDictionary, nil)
+        } else if let image = CGImageSourceCreateImageAtIndex(source, 0, nil) {
+            let isPNG = contentType?.conforms(to: .png) == true
+            method = isPNG ? "png_lossless_reencode" : "reencode_maximum_quality"
+            let sourceProperties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] ?? [:]
+            var properties: [CFString: Any] = [:]
+            for key in [kCGImagePropertyDPIWidth, kCGImagePropertyDPIHeight, kCGImagePropertyOrientation] {
+                if let value = sourceProperties[key] { properties[key] = value }
+            }
+            if !isPNG {
+                properties[kCGImageDestinationLossyCompressionQuality] = 1.0
+            }
+            CGImageDestinationAddImage(destination, image, properties as CFDictionary)
+            encoded = CGImageDestinationFinalize(destination)
+        } else {
+            method = "image_decode_failed"
+            encoded = false
         }
         _ = removexattr(tempURL.path, whereFromsAttr, 0)
         _ = removexattr(tempURL.path, keywordsAttr, 0)
+        let verified = encoded && !containsUpshotMetadata(at: tempURL)
+        AppLog.event("library", "screenshot_upload_metadata_stripped", fields: [
+            "file": sourceURL.lastPathComponent,
+            "method": method,
+            "encoded": String(encoded),
+            "verified_clean": String(verified),
+        ])
+        guard verified else {
+            try? FileManager.default.removeItem(at: tempURL)
+            return nil
+        }
         return tempURL
+    }
+
+    private static func containsUpshotMetadata(at url: URL) -> Bool {
+        guard let data = try? Data(contentsOf: url) else { return true }
+        if data.range(of: Data(upshotNamespace.utf8)) != nil {
+            return true
+        }
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return true }
+        guard let metadata = CGImageSourceCopyMetadataAtIndex(source, 0, nil) else { return false }
+        let privatePaths = ["dc:title", "dc:description", "dc:subject", "\(upshotPrefix):captureId", "tiff:ImageDescription"]
+        return privatePaths.contains { CGImageMetadataCopyTagWithPath(metadata, nil, $0 as CFString) != nil }
     }
 
     static func read(at url: URL) -> JSONValue {
@@ -110,10 +170,10 @@ nonisolated enum ScreenshotMetadataWriter {
         ]
     }
 
-    private static func writeXMP(_ payload: CaptureFileMetadataPayload, to url: URL) {
+    private static func writeXMP(_ payload: CaptureFileMetadataPayload, to url: URL) -> String {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               let type = CGImageSourceGetType(source) else {
-            return
+            return "unreadable"
         }
         let metadata: CGMutableImageMetadata
         if let existing = CGImageSourceCopyMetadataAtIndex(source, 0, nil),
@@ -133,15 +193,18 @@ nonisolated enum ScreenshotMetadataWriter {
         CGImageMetadataSetValueWithPath(metadata, nil, "xmp:CreatorTool" as CFString, "Upshot" as CFString)
 
         if let title = trimmedNonEmpty(payload.title ?? payload.source?.windowTitle) {
+            CGImageMetadataRemoveTagWithPath(metadata, nil, "dc:title" as CFString)
             CGImageMetadataSetValueWithPath(metadata, nil, "dc:title" as CFString, title as CFString)
         }
         if let ocr = trimmedNonEmpty(payload.ocrText) {
             let summary = ocr.count > 2000 ? String(ocr.prefix(2000)) : ocr
+            CGImageMetadataRemoveTagWithPath(metadata, nil, "dc:description" as CFString)
             CGImageMetadataSetValueWithPath(metadata, nil, "dc:description" as CFString, summary as CFString)
         }
 
         let tags = combinedTags(for: payload)
         if !tags.isEmpty {
+            CGImageMetadataRemoveTagWithPath(metadata, nil, "dc:subject" as CFString)
             CGImageMetadataSetValueWithPath(metadata, nil, "dc:subject" as CFString, tags as CFArray)
         }
 
@@ -174,20 +237,47 @@ nonisolated enum ScreenshotMetadataWriter {
         defer { try? FileManager.default.removeItem(at: stagingURL) }
 
         guard let destination = CGImageDestinationCreateWithURL(stagingURL as CFURL, type, 1, nil) else {
-            return
+            return "destination_unavailable"
         }
-        let options: [CFString: Any] = [
-            kCGImageDestinationMetadata: metadata,
-            kCGImageDestinationMergeMetadata: true,
-        ]
-        var copyError: Unmanaged<CFError>?
-        guard CGImageDestinationCopyImageSource(destination, source, options as CFDictionary, &copyError) else {
-            let err = copyError?.takeRetainedValue()
-            AppLog.event("library", "screenshot_xmp_write_failed", fields: [
-                "file": url.lastPathComponent,
-                "error": err.map { String(describing: $0) } ?? "unknown",
-            ])
-            return
+        let method: String
+        if UTType(type as String)?.conforms(to: .png) == true {
+            method = "png_lossless_reencode"
+            guard let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+                AppLog.event("library", "screenshot_xmp_write_failed", fields: [
+                    "file": url.lastPathComponent,
+                    "method": method,
+                    "error": "image_decode_failed",
+                ])
+                return method
+            }
+            var properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] ?? [:]
+            properties.removeValue(forKey: kCGImagePropertyExifDictionary)
+            properties.removeValue(forKey: kCGImagePropertyTIFFDictionary)
+            CGImageDestinationAddImageAndMetadata(destination, image, metadata, properties as CFDictionary)
+            guard CGImageDestinationFinalize(destination) else {
+                AppLog.event("library", "screenshot_xmp_write_failed", fields: [
+                    "file": url.lastPathComponent,
+                    "method": method,
+                    "error": "finalize_failed",
+                ])
+                return method
+            }
+        } else {
+            method = "lossless_copy"
+            let options: [CFString: Any] = [
+                kCGImageDestinationMetadata: metadata,
+                kCGImageDestinationMergeMetadata: true,
+            ]
+            var copyError: Unmanaged<CFError>?
+            guard CGImageDestinationCopyImageSource(destination, source, options as CFDictionary, &copyError) else {
+                let err = copyError?.takeRetainedValue()
+                AppLog.event("library", "screenshot_xmp_write_failed", fields: [
+                    "file": url.lastPathComponent,
+                    "method": method,
+                    "error": err.map { String(describing: $0) } ?? "unknown",
+                ])
+                return method
+            }
         }
 
         do {
@@ -198,6 +288,7 @@ nonisolated enum ScreenshotMetadataWriter {
                 "error": AppLog.error(error),
             ])
         }
+        return method
     }
 
     private static func writeSpotlightAttributes(_ payload: CaptureFileMetadataPayload, to url: URL) {

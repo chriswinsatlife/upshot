@@ -157,6 +157,9 @@ final class CloudUploader: NSObject {
                 let metadata = isVideo ? await videoDimensions(at: destination) : (dimensions: nil, duration: nil)
                 let dimensions = isVideo ? metadata.dimensions : imageDimensions(at: destination)
                 let strippedUploadURL = isVideo ? nil : ScreenshotMetadataWriter.stripPrivateMetadataCopy(of: destination)
+                if !isVideo, strippedUploadURL == nil {
+                    throw CloudUploadError.metadataRemovalFailed
+                }
                 defer {
                     if let strippedUploadURL { try? FileManager.default.removeItem(at: strippedUploadURL) }
                 }
@@ -495,9 +498,12 @@ enum CloudUploadError: LocalizedError {
     case networkError(Error)
     case serverError(Int, String)
     case invalidResponse
+    case metadataRemovalFailed
 
     var errorDescription: String? {
         switch self {
+        case .metadataRemovalFailed:
+            "Upshot could not remove the capture's app, website, and repository metadata, so the image was not uploaded."
         case .notesUnsupported:
             "The Upshot Cloud Worker does not accept share notes."
         case .alreadyUploading:
