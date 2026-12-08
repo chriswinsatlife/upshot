@@ -221,8 +221,20 @@ actor CaptureSearchDatabase {
     func search(_ query: CaptureSearchQuery) -> [CaptureSearchHit] {
         guard ensureOpen() else { return [] }
         let clampedLimit = max(1, min(query.limit, 200))
-        let ftsMatch = Self.ftsExpression(from: query.query)
+        let allWordsMatch = Self.ftsExpression(from: query.query, wordMatch: .allWords)
+        let allWordsHits = searchRows(query, ftsMatch: allWordsMatch, limit: clampedLimit)
+        guard allWordsHits.count < clampedLimit,
+              let anyWordMatch = Self.ftsExpression(from: query.query, wordMatch: .anyWord),
+              anyWordMatch != allWordsMatch else {
+            return allWordsHits
+        }
+        let allWordsIDs = Set(allWordsHits.map(\.record.id))
+        let anyWordHits = searchRows(query, ftsMatch: anyWordMatch, limit: clampedLimit)
+            .filter { !allWordsIDs.contains($0.record.id) }
+        return allWordsHits + anyWordHits.prefix(clampedLimit - allWordsHits.count)
+    }
 
+    private func searchRows(_ query: CaptureSearchQuery, ftsMatch: String?, limit clampedLimit: Int) -> [CaptureSearchHit] {
         var clauses: [String] = []
         var bindings: [BindingValue] = []
 
@@ -369,7 +381,19 @@ actor CaptureSearchDatabase {
         return hits
     }
 
-    static func ftsExpression(from raw: String?) -> String? {
+    enum WordMatch {
+        case allWords
+        case anyWord
+
+        var ftsOperator: String {
+            switch self {
+            case .allWords: " AND "
+            case .anyWord: " OR "
+            }
+        }
+    }
+
+    static func ftsExpression(from raw: String?, wordMatch: WordMatch) -> String? {
         guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
             return nil
         }
@@ -380,7 +404,7 @@ actor CaptureSearchDatabase {
                 return "\"\(escaped)\"*"
             }
         guard !tokens.isEmpty else { return nil }
-        return tokens.joined(separator: " AND ")
+        return tokens.joined(separator: wordMatch.ftsOperator)
     }
 
     private enum BindingValue {

@@ -68,7 +68,7 @@ The action commands correspond directly to the routes in [URL Scheme](url-scheme
 - `--path FILE`: choose an image, video, recording project, image to combine, or watermark image for the corresponding command (or destination for `install-cli` / `uninstall-cli`).
 - `--value VALUE`: supply an editor style, numeric value, Boolean, or JSON settings object. Shell-quote JSON objects to preserve their punctuation.
 - `--kind KIND`: filter library results by `all`, `screenshots`, or `recordings`.
-- `--query TEXT`: full-text BM25 query across OCR text, AI titles, keywords, URLs, domains, git repos, apps, and transcripts.
+- `--query TEXT`: full-text BM25 query across OCR text, AI titles, keywords, URLs, domains, git repos, apps, and transcripts. Captures that match every word come first. When they number fewer than `--limit`, captures that match any word fill the remaining places.
 - `--domain TEXT`: filter library results by captured website domain or URL substring.
 - `--repo TEXT`: filter library results by git repository name or path substring.
 - `--branch TEXT`: filter library results by git branch substring.
