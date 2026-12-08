@@ -61,10 +61,10 @@ method: static code reading by three subagents; nothing built or run
 
 ## Automation
 
-- URL scheme: Snapzy has about 40 routes. Better Shot has 8 routes. Upshot has none.
-- CLI: Snapzy ships a `snapzy` CLI over a Unix socket. Upshot has only `--mcp`. Better Shot has none.
+- URL scheme: Snapzy has about 40 routes. Better Shot has 8 routes. Upshot has the `upshot://` routes listed in [URL Scheme](url-scheme.md).
+- CLI: Snapzy ships a `snapzy` CLI over a Unix socket. Upshot ships an `upshot` CLI over its agent socket, with capture, recording, editor, and capture search commands. Better Shot has none.
 - App Intents: only Upshot, with 7 intents.
-- MCP server: only Upshot, with 21 tools.
+- MCP server: only Upshot, with 32 tools, including headless capture and capture search by app, domain, repository, and branch.
 - Shortcut customization: Better Shot has 81 bindable actions. Snapzy has 23 global actions plus single-key tools. Upshot has 5 global hotkeys.
 - Configuration file: Snapzy has `~/.config/snapzy/config.toml`.
 

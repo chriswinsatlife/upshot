@@ -95,6 +95,28 @@ A successful command exits with status 0. Invalid arguments, app errors, cancell
 
 Capture Previous Area uses the coordinator's saved screenshot rectangle and normal output processing. Capture All-In-One opens the shared selector; its Recording and Scrolling modes return acceptance without a screenshot. An output destination requires a screenshot.
 
+## Capture Metadata
+
+When Upshot imports a screenshot into History, it records the app name, bundle ID, and window title of the captured window. A window capture uses the selected window, an area capture uses the window under the selection, and a fullscreen capture uses the frontmost app's window on that display. It reads the browser URL and domain from the window when the app exposes them. It also reads the document path from the window's Accessibility `AXDocument` attribute. When that document is inside a git repository, Upshot records the repository name, repository root, and current branch. `library metadata` and the MCP tool `get_capture` with `include_metadata` read these values back from the file.
+
+Upshot writes the values into the image file as XMP:
+
+- `xmp:CreatorTool`: `Upshot`.
+- `dc:title`: the Library Index AI title, or the window title when no AI title exists.
+- `dc:description`: the start of the recognized text.
+- `dc:subject`: the category, app name, domain, repository name, and Library Index keywords.
+- `upshot:` fields in the namespace `https://upshot.chrisyork.co/ns/1.0/`: `captureId`, `appName`, `bundleIdentifier`, `windowTitle`, `url`, `domain`, `documentPath`, `repoName`, `repoRoot`, `gitBranch`, and `category`.
+
+Upshot also sets the Spotlight extended attributes `kMDItemWhereFroms` (URL and app name) and `kMDItemKeywords` (the `dc:subject` values). PNG files are re-encoded losslessly to add the XMP, so pixels, color profile, and resolution stay unchanged. Each write is logged as `screenshot_file_metadata_written` with the method used and whether the capture ID read back correctly.
+
+The History file, the `--output` copy, the MCP `capture_screen` `output_path` copy, and saved exports all carry the same metadata. The Library Index rewrites it after analysis adds the AI title and keywords.
+
+Before a Cloud upload, Upshot makes a copy with the XMP and Spotlight attributes removed, confirms that the copy contains no `upshot:` namespace and none of the private fields, and uploads that copy. The removal is logged as `screenshot_upload_metadata_stripped`. If the copy still contains metadata, the upload stops with the error "Upshot could not remove the capture's app, website, and repository metadata, so the image was not uploaded." Recordings are uploaded without this step.
+
+## Search Index
+
+`library search`, `library list`, and the MCP tools `list_captures` and `search_captures` query the SQLite FTS5 database `Application Support/Upshot/Library Index/search.sqlite`. It covers every History capture and recording session. The database is rebuilt from History and the Library Index before each search. `library sync-markdown` and the MCP tool `sync_markdown_index` write one Markdown file per capture, with YAML frontmatter, recognized text, and transcript, to `Application Support/Upshot/Markdown Index` unless `--output` names another directory.
+
 ## Socket Protocol
 
 The CLI connects to the existing agent socket and sends one newline-delimited JSON-RPC request. The app retains its existing same-user socket check and agent-server preference.
