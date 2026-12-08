@@ -319,7 +319,7 @@ enum AgentResources {
         let trimmedQuery = query?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let clampedLimit = max(1, min(limit, 200))
 
-        let filtered = ScreenshotHistoryStore.shared.recentItems.filter { item in
+        let filtered = ScreenshotHistoryStore.shared.items.filter { item in
             switch normalizedKind {
             case "screenshot", "screenshots", "image", "images":
                 guard !item.isVideo else { return false }
@@ -345,7 +345,7 @@ enum AgentResources {
     static func findCapture(identifier: String) throws -> ScreenshotHistoryItem {
         let trimmed = identifier.trimmingCharacters(in: .whitespacesAndNewlines)
         ScreenshotHistoryStore.shared.reload()
-        let items = ScreenshotHistoryStore.shared.recentItems
+        let items = ScreenshotHistoryStore.shared.items
         if trimmed == "latest" {
             guard let first = items.first else { throw AgentToolError.message("No captures exist in history.") }
             return first

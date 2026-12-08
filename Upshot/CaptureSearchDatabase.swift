@@ -500,7 +500,7 @@ enum CaptureSearchCoordinator {
         var records: [CaptureSearchRecord] = []
         var seenRecordingPaths = Set<String>()
 
-        for item in ScreenshotHistoryStore.shared.recentItems {
+        for item in ScreenshotHistoryStore.shared.items {
             let libraryID: String
             let recordingID: String?
             let packagePath: String?
