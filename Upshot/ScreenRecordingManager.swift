@@ -79,7 +79,7 @@ struct ScreenRecordingSource {
     }
 }
 
-private enum ScreenRecordingFinishAction: Equatable {
+private enum ScreenRecordingFinishAction: String, Equatable {
     case preview
     case discard
     case restart
@@ -333,6 +333,7 @@ final class ScreenRecordingManager {
     }
 
     func stopRecording() {
+        AppLog.event("recording", "recording_stop_requested", fields: ["state": String(describing: state)])
         guard state == .recording || state == .paused else { return }
         finishAction = .preview
         stopCaptureAndFinish()
@@ -407,12 +408,18 @@ final class ScreenRecordingManager {
     }
 
     func restartRecording() {
+        AppLog.event("recording", "recording_restart_requested", fields: ["state": String(describing: state)])
         guard state == .recording || state == .paused else { return }
         finishAction = .restart
         stopCaptureAndFinish()
     }
 
     func deleteRecording() {
+        AppLog.event("recording", "recording_discard_requested", fields: ["state": String(describing: state)])
+        guard state != .finishing else {
+            AppLog.event("recording", "recording_discard_ignored", fields: ["reason": "recording_already_finishing"])
+            return
+        }
         guard state != .idle else {
             RecordingControlPresenter.shared.hide()
             RecordingAreaHighlightPresenter.shared.hide()
@@ -464,7 +471,7 @@ final class ScreenRecordingManager {
             }
             RecordingAreaHighlightPresenter.shared.hide()
 
-            if finishAction == .discard || startedAt == nil {
+            if startedAt == nil {
                 let completion = finishAction == .terminate ? terminationCompletion : nil
                 if let session, finishAction == .discard {
                     onFailFinishingRecording?(session, "The recording was discarded.")
@@ -475,7 +482,7 @@ final class ScreenRecordingManager {
                 if let warning = await RecordingFocusController.shared.restore() {
                     Self.presentInputWarnings([warning])
                 }
-                if let session { RecordingSessionStore.deleteSession(session) }
+                if let session { RecordingSessionStore.trashSession(session, reason: "stopped_before_capture") }
                 cleanupAfterRecording()
                 RecordingControlPresenter.shared.hide()
                 resolveStopWaiters(.failure(AutomationError.message(finishAction == .discard ? "The recording was discarded." : "The recording was stopped before capture began.")))
@@ -538,9 +545,17 @@ final class ScreenRecordingManager {
 
         cleanupAfterRecording()
 
+        AppLog.event("recording", "recording_finished", fields: [
+            "action": action.rawValue,
+            "file_usable": String(result.fileIsUsable),
+            "duration": String(format: "%.2f", result.duration),
+            "error": result.error.map(AppLog.error) ?? "none",
+            "session": session?.directoryURL.lastPathComponent ?? "none"
+        ])
+
         guard let session, result.fileIsUsable else {
             if let session {
-                RecordingSessionStore.deleteSession(session)
+                RecordingSessionStore.trashSession(session, reason: "unusable_file")
             }
             errorMessage = result.error?.localizedDescription
                 ?? "The recording file couldn\u{2019}t be finished."
@@ -551,7 +566,7 @@ final class ScreenRecordingManager {
             RecordingAreaHighlightPresenter.shared.hide()
             if action == .terminate {
                 terminationCompletion?(nil)
-            } else if let errorMessage {
+            } else if action != .discard, let errorMessage {
                 Self.presentRecordingResultAlert(message: errorMessage, footageWasSaved: false)
             }
             resolveStopWaiters(.failure(AutomationError.message(errorMessage ?? "The recording file couldn’t be finished.")))
@@ -583,12 +598,12 @@ final class ScreenRecordingManager {
             onFinishRecording?(session, restartDisplayID)
         case .discard:
             onFailFinishingRecording?(session, "The recording was discarded.")
-            RecordingSessionStore.deleteSession(session)
+            RecordingSessionStore.trashSession(session, reason: "discarded")
             RecordingControlPresenter.shared.hide()
             RecordingAreaHighlightPresenter.shared.hide()
             resolveStopWaiters(.failure(AutomationError.message("The recording was discarded.")))
         case .restart:
-            RecordingSessionStore.deleteSession(session)
+            RecordingSessionStore.trashSession(session, reason: "restarted")
             resolveStopWaiters(.failure(AutomationError.message("The recording was restarted.")))
             if let restartSource {
                 startRecording(source: restartSource)
@@ -637,7 +652,7 @@ final class ScreenRecordingManager {
         RecordingAreaHighlightPresenter.shared.hide()
         RecordingPenPresenter.shared.finish()
         if let session {
-            RecordingSessionStore.deleteSession(session)
+            RecordingSessionStore.trashSession(session, reason: "start_failed")
         }
         let focusWarning = await RecordingFocusController.shared.restore()
         cleanupAfterRecording()

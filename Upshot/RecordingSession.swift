@@ -295,7 +295,24 @@ nonisolated enum RecordingSessionStore {
             .map { RecordingSession(directoryURL: $0) }
     }
 
-    static func deleteSession(_ session: RecordingSession) {
-        try? FileManager.default.removeItem(at: session.directoryURL)
+    static func trashSession(_ session: RecordingSession, reason: String) {
+        let directory = session.directoryURL
+        guard FileManager.default.fileExists(atPath: directory.path) else { return }
+        let fields = ["reason": reason, "session": directory.lastPathComponent]
+        guard FileManager.default.fileExists(atPath: session.screenURL.path) else {
+            do {
+                try FileManager.default.removeItem(at: directory)
+                AppLog.event("recording", "recording_session_removed_without_footage", fields: fields)
+            } catch {
+                AppLog.event("recording", "recording_session_remove_failed", fields: fields.merging(["error": AppLog.error(error)]) { $1 })
+            }
+            return
+        }
+        do {
+            let destination = try UpshotStorage.trashItem(at: directory)
+            AppLog.event("recording", "recording_session_trashed", fields: fields.merging(["destination": destination.map { AppLog.path($0.path) } ?? "unknown"]) { $1 })
+        } catch {
+            AppLog.event("recording", "recording_session_trash_failed", fields: fields.merging(["error": AppLog.error(error), "outcome": "kept_in_place"]) { $1 })
+        }
     }
 }

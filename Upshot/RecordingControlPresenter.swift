@@ -33,6 +33,7 @@ struct RecordingSessionControls: View {
                     labelPlacement: .hidden,
                     tint: Palette.record
                 ) {
+                    AppLog.event("recording", "recording_bar_button_pressed", fields: ["button": "stop_and_save"])
                     manager.stopRecording()
                 }
                 .disabled(isSettling)
@@ -80,6 +81,7 @@ struct RecordingSessionControls: View {
                 systemImage: "arrow.counterclockwise",
                 labelPlacement: .hidden
             ) {
+                AppLog.event("recording", "recording_bar_button_pressed", fields: ["button": "start_over"])
                 manager.restartRecording()
             }
             .disabled(isSettling)
@@ -90,10 +92,11 @@ struct RecordingSessionControls: View {
                 systemImage: "trash",
                 labelPlacement: .hidden
             ) {
+                AppLog.event("recording", "recording_bar_button_pressed", fields: ["button": "discard"])
                 manager.deleteRecording()
             }
-            .disabled(manager.state == .starting)
-            .accessibilityLabel("Discard - delete this recording without saving")
+            .disabled(isSettling)
+            .accessibilityLabel("Discard - move this recording to the Trash")
         }
         .fixedSize()
     }

@@ -88,7 +88,7 @@ final class RecordingProjectStore {
     func delete(_ session: RecordingSession) {
         CaptureShelf.shared.dismissRecordingSession(session.directoryURL)
         ScreenshotHistoryStore.shared.deleteRecordingSession(session)
-        RecordingSessionStore.deleteSession(session)
+        RecordingSessionStore.trashSession(session, reason: "library_delete")
         reload()
     }
 
