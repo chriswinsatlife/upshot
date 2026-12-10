@@ -116,7 +116,7 @@ struct UpshotApp: App {
             RecordingStudioFinalization.shared.fail(session, message: message)
         }
         ScreenRecordingManager.shared.onFinishRecording = { session, displayID in
-            Task { @MainActor in
+            RecordingHistoryImports.track {
                 let historyURL = await ScreenshotHistoryStore.shared.importRecordingSession(session)
                 RecordingProjectStore.shared.reload()
                 RecordingStudioFinalization.shared.complete(
@@ -128,6 +128,7 @@ struct UpshotApp: App {
                     CaptureShelfPresenter.shared.show(displayID: displayID)
                 }
             }
+            RecordingOutputModeCoordinator.shared.recordingFinished(session: session, displayID: displayID)
         }
     }
 }
@@ -232,15 +233,51 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     if let session {
                         _ = await ScreenshotHistoryStore.shared.importRecordingSession(session)
                     }
+                    await RecordingHistoryImports.waitForAll()
                     sender.reply(toApplicationShouldTerminate: true)
                 }
             }
             return .terminateLater
         }
 
-        guard unsavedCount > 0 else { return .terminateNow }
+        if let editor = EditorCloseGuard.firstEditorWithUnsavedChangesAtTermination() {
+            AppLog.event("application", "termination_cancelled_for_unsaved_editor", fields: ["editor": editor.projectName()])
+            editor.requestCloseForTermination()
+            return .terminateCancel
+        }
 
-        let alert = AppAlerts.quitWithUnsavedCaptures(captureCount: unsavedCount, unsavedProjectCount: unsavedProjectCount)
-        return alert.runModal() == .quit ? .terminateNow : .terminateCancel
+        if unsavedCount > 0 {
+            let alert = AppAlerts.quitWithUnsavedCaptures(captureCount: unsavedCount, unsavedProjectCount: unsavedProjectCount)
+            guard alert.runModal() == .quit else { return .terminateCancel }
+        }
+
+        guard RecordingHistoryImports.hasPending else { return .terminateNow }
+        AppLog.event("application", "termination_waiting_for_recording_import")
+        Task { @MainActor in
+            await RecordingHistoryImports.waitForAll()
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+}
+
+@MainActor
+enum RecordingHistoryImports {
+    private static var pending: [UUID: Task<Void, Never>] = [:]
+
+    static var hasPending: Bool { !pending.isEmpty }
+
+    static func track(_ operation: @escaping @MainActor () async -> Void) {
+        let id = UUID()
+        pending[id] = Task { @MainActor in
+            await operation()
+            pending[id] = nil
+        }
+    }
+
+    static func waitForAll() async {
+        while let task = pending.values.first {
+            await task.value
+        }
     }
 }

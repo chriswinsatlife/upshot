@@ -44,7 +44,6 @@ final class RecordingOutputModeCoordinator {
 
     private(set) var pendingMode: RecordingOutputMode?
     private(set) var activeMode: RecordingOutputMode = .video
-    private var isFinishHandlerInstalled = false
 
     private init() {}
 
@@ -77,23 +76,9 @@ final class RecordingOutputModeCoordinator {
         activeMode = pendingMode ?? .video
         pendingMode = nil
         AppLog.event("recording", "recording_output_mode_started", fields: ["mode": activeMode.rawValue])
-        if activeMode != .video {
-            installFinishHandlerIfNeeded()
-        }
     }
 
-    private func installFinishHandlerIfNeeded() {
-        guard !isFinishHandlerInstalled else { return }
-        isFinishHandlerInstalled = true
-        let manager = ScreenRecordingManager.shared
-        let previousHandler = manager.onFinishRecording
-        manager.onFinishRecording = { session, displayID in
-            previousHandler?(session, displayID)
-            RecordingOutputModeCoordinator.shared.finish(session: session, displayID: displayID)
-        }
-    }
-
-    private func finish(session: RecordingSession, displayID: CGDirectDisplayID?) {
+    func recordingFinished(session: RecordingSession, displayID: CGDirectDisplayID?) {
         let mode = activeMode
         activeMode = .video
         AppLog.event("recording", "recording_output_mode_finished", fields: ["mode": mode.rawValue])
@@ -122,8 +107,12 @@ final class RecordingOutputModeCoordinator {
                 .appendingPathExtension("gif")
             try FileManager.default.createDirectory(at: namedURL.deletingLastPathComponent(), withIntermediateDirectories: true)
             try FileManager.default.moveItem(at: exportedURL, to: namedURL)
-            defer { try? FileManager.default.removeItem(at: namedURL.deletingLastPathComponent()) }
-            let historyURL = ScreenshotHistoryStore.shared.importScreenshot(from: namedURL)
+            var historyURL = ScreenshotHistoryStore.shared.importScreenshot(from: namedURL)
+            if historyURL.standardizedFileURL == namedURL.standardizedFileURL {
+                historyURL = try ScreenshotFileActions.saveToDefaultLocation(from: namedURL)
+                AppLog.event("recording", "recording_gif_history_import_failed", fields: ["outcome": "saved_to_export_folder", "file": historyURL.lastPathComponent])
+            }
+            try? FileManager.default.removeItem(at: namedURL.deletingLastPathComponent())
             CaptureShelf.shared.add(url: historyURL)
             if AfterCaptureActions.isEnabled(.showOverlay, for: .screenshot) {
                 CaptureShelfPresenter.shared.show(displayID: displayID)

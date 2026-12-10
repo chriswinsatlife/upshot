@@ -434,6 +434,7 @@ nonisolated private final class CameraMovieWriter: @unchecked Sendable {
     private var totalPauseDuration: CMTime = .zero
     private var needsPauseDurationUpdate = false
     private var latestSampleTime: CMTime?
+    private var latestAppendedTime: CMTime?
     private var pixelWidth = 0
     private var pixelHeight = 0
 
@@ -472,6 +473,7 @@ nonisolated private final class CameraMovieWriter: @unchecked Sendable {
             totalPauseDuration = .zero
             needsPauseDurationUpdate = false
             latestSampleTime = nil
+            latestAppendedTime = nil
             pixelWidth = width
             pixelHeight = height
         }
@@ -540,13 +542,20 @@ nonisolated private final class CameraMovieWriter: @unchecked Sendable {
                 if self.totalPauseDuration > .zero {
                     adjusted = CMTimeSubtract(adjusted, self.totalPauseDuration)
                 }
+                if let latestAppendedTime = self.latestAppendedTime, adjusted <= latestAppendedTime { return }
                 guard adjusted >= .zero,
                       videoInput.isReadyForMoreMediaData,
                       assetWriter.status == .writing,
                       let retimed = Self.retime(sampleBuffer, to: adjusted) else {
                     return
                 }
-                videoInput.append(retimed)
+                if videoInput.append(retimed) {
+                    self.latestAppendedTime = adjusted
+                } else if assetWriter.status == .failed {
+                    AppLog.event("recording", "camera_writer_append_failed", fields: [
+                        "error": assetWriter.error.map(AppLog.error) ?? "unknown"
+                    ])
+                }
             }
         }
     }
@@ -570,8 +579,13 @@ nonisolated private final class CameraMovieWriter: @unchecked Sendable {
                 self.videoInput?.markAsFinished()
                 assetWriter.finishWriting {
                     let succeeded = assetWriter.status == .completed
-                    if !succeeded, let outputURL = self.outputURL {
-                        try? FileManager.default.removeItem(at: outputURL)
+                    if !succeeded, let outputURL = self.outputURL, FileManager.default.fileExists(atPath: outputURL.path) {
+                        let destination = try? UpshotStorage.trashItem(at: outputURL)
+                        AppLog.event("recording", "camera_recording_finish_failed", fields: [
+                            "error": assetWriter.error.map(AppLog.error) ?? "unknown",
+                            "outcome": destination == nil ? "trash_failed_kept_in_place" : "trashed",
+                            "destination": destination.map { AppLog.path($0.path) } ?? "none"
+                        ])
                     }
                     self.reset()
                     continuation.resume(returning: succeeded ? result : nil)
@@ -608,6 +622,7 @@ nonisolated private final class CameraMovieWriter: @unchecked Sendable {
         totalPauseDuration = .zero
         needsPauseDurationUpdate = false
         latestSampleTime = nil
+        latestAppendedTime = nil
     }
 
     private static func retime(_ sampleBuffer: CMSampleBuffer, to newPTS: CMTime) -> CMSampleBuffer? {

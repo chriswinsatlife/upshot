@@ -369,10 +369,11 @@ enum AutomationActions {
         if let output = parameters["output"] {
             let destination = URL(fileURLWithPath: output)
             guard destination.pathExtension.lowercased() == "png" else { throw AutomationError.message("Screenshot output requires a .png extension.") }
-            if overwrite, FileManager.default.fileExists(atPath: destination.path) {
-                try FileManager.default.removeItem(at: destination)
+            if overwrite {
+                try UpshotStorage.replaceFile(at: destination, copying: captured)
+            } else {
+                try FileManager.default.copyItem(at: captured, to: destination)
             }
-            try FileManager.default.copyItem(at: captured, to: destination)
             if let payload = ScreenshotFileActions.fileMetadataPayload(forHistoryFile: captured) {
                 await Task.detached(priority: .userInitiated) {
                     ScreenshotMetadataWriter.write(payload, to: destination)

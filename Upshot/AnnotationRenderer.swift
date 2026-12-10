@@ -105,19 +105,6 @@ enum AnnotationRenderer {
                 renderedImage = try renderAnnotatedImage(sourceImage, shapes: shapes, colorSpace: colorSpace)
             }
 
-            if FileManager.default.fileExists(atPath: destinationURL.path) {
-                try FileManager.default.removeItem(at: destinationURL)
-            }
-
-            guard let destination = CGImageDestinationCreateWithURL(
-                destinationURL as CFURL,
-                contentType.identifier as CFString,
-                1,
-                nil
-            ) else {
-                throw CocoaError(.fileWriteUnknown)
-            }
-
             var options: CFDictionary?
             if contentType != .png {
                 options = [
@@ -125,9 +112,19 @@ enum AnnotationRenderer {
                 ] as CFDictionary
             }
 
-            CGImageDestinationAddImage(destination, renderedImage, options)
-            guard CGImageDestinationFinalize(destination) else {
-                throw CocoaError(.fileWriteUnknown)
+            try UpshotStorage.replaceFile(at: destinationURL) { stagingURL in
+                guard let destination = CGImageDestinationCreateWithURL(
+                    stagingURL as CFURL,
+                    contentType.identifier as CFString,
+                    1,
+                    nil
+                ) else {
+                    throw CocoaError(.fileWriteUnknown)
+                }
+                CGImageDestinationAddImage(destination, renderedImage, options)
+                guard CGImageDestinationFinalize(destination) else {
+                    throw CocoaError(.fileWriteUnknown)
+                }
             }
 
             AppLog.event("annotation", "annotation_export_completed", fields: ["annotations": String(describing: shapes.count), "height": String(describing: renderedImage.height), "width": String(describing: renderedImage.width)])

@@ -22,6 +22,11 @@ enum RecordingRecoveryCoordinator {
 
             var recoveredCount = 0
             for session in candidates {
+                let activePath = ScreenRecordingManager.shared.activeSessionDirectoryURL?.standardizedFileURL.path
+                guard session.directoryURL.standardizedFileURL.path != activePath else {
+                    AppLog.event("recording", "recording_recovery_skipped_active_session", fields: ["session": session.directoryURL.lastPathComponent])
+                    continue
+                }
                 guard let metadata = await playableMetadata(for: session.screenURL) else {
                     // Never delete uncertain footage. It remains in Recordings
                     // for manual inspection even when AVFoundation cannot open it.

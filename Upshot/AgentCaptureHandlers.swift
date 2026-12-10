@@ -233,10 +233,11 @@ extension AgentTools {
         var finalPath = capturedURL.path
         if let outputPath, mode != "text" {
             let destination = try validatedOutputURL(outputPath, requiredExtension: "png", overwrite: overwrite)
-            if overwrite, FileManager.default.fileExists(atPath: destination.path) {
-                try FileManager.default.removeItem(at: destination)
+            if overwrite {
+                try UpshotStorage.replaceFile(at: destination, copying: capturedURL)
+            } else {
+                try FileManager.default.copyItem(at: capturedURL, to: destination)
             }
-            try FileManager.default.copyItem(at: capturedURL, to: destination)
             if let metadataPayload = ScreenshotFileActions.fileMetadataPayload(forHistoryFile: capturedURL) {
                 await Task.detached(priority: .userInitiated) {
                     ScreenshotMetadataWriter.write(metadataPayload, to: destination)

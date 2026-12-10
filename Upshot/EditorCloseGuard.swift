@@ -14,6 +14,22 @@ final class EditorCloseGuard: NSObject, NSWindowDelegate {
     var offersDelete: () -> Bool = { false }
     var projectName: () -> String = { "" }
     var onDecision: (Decision, @escaping () -> Void) -> Void = { _, done in done() }
+    var protectsUnsavedChangesAtTermination = false
+
+    private static let attachedGuards = NSHashTable<EditorCloseGuard>.weakObjects()
+
+    static func firstEditorWithUnsavedChangesAtTermination() -> EditorCloseGuard? {
+        attachedGuards.allObjects.first {
+            $0.protectsUnsavedChangesAtTermination && $0.attachedWindow != nil && $0.hasUnsavedChanges()
+        }
+    }
+
+    func requestCloseForTermination() {
+        guard let attachedWindow else { return }
+        attachedWindow.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        attachedWindow.performClose(nil)
+    }
 
     private weak var attachedWindow: NSWindow?
     private nonisolated(unsafe) weak var previousDelegate: NSWindowDelegate?
@@ -32,6 +48,7 @@ final class EditorCloseGuard: NSObject, NSWindowDelegate {
         attachedWindow = window
         previousDelegate = window.delegate
         window.delegate = self
+        Self.attachedGuards.add(self)
     }
 
     func detach() {
@@ -49,6 +66,7 @@ final class EditorCloseGuard: NSObject, NSWindowDelegate {
         if let attachedWindow, attachedWindow.delegate === self {
             attachedWindow.delegate = previousDelegate
         }
+        Self.attachedGuards.remove(self)
         attachedWindow = nil
         previousDelegate = nil
     }

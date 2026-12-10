@@ -116,16 +116,15 @@ enum VideoFileActions {
     /// reject - the remux is what makes the rename honest. Matching containers
     /// take the copy path, which on APFS is a clone rather than a byte copy.
     static func save(from sourceURL: URL, to destinationURL: URL) async throws {
-        if FileManager.default.fileExists(atPath: destinationURL.path) {
-            try FileManager.default.removeItem(at: destinationURL)
-        }
-
+        guard sourceURL.standardizedFileURL != destinationURL.standardizedFileURL else { return }
         guard let target = remuxTarget(from: sourceURL, to: destinationURL) else {
-            try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
+            try UpshotStorage.replaceFile(at: destinationURL, copying: sourceURL)
             return
         }
 
-        try await VideoContainerRemuxer.remux(from: sourceURL, to: destinationURL, as: target)
+        try await UpshotStorage.replaceFile(at: destinationURL) { stagingURL in
+            try await VideoContainerRemuxer.remux(from: sourceURL, to: stagingURL, as: target)
+        }
     }
 
     /// The container to rewrite into, or nil when a plain copy is correct.

@@ -437,8 +437,22 @@ final class ScreenRecordingManager {
         }
 
         terminationCompletion = completion
+        guard state != .finishing else {
+            AppLog.event("recording", "recording_termination_waiting_for_finish", fields: ["action": finishAction.rawValue])
+            return
+        }
         finishAction = .terminate
         stopCaptureAndFinish()
+    }
+
+    private static func playableDuration(of url: URL) async -> TimeInterval? {
+        let asset = AVURLAsset(url: url)
+        guard let tracks = try? await asset.loadTracks(withMediaType: .video), !tracks.isEmpty,
+              let duration = try? await asset.load(.duration) else {
+            return nil
+        }
+        let seconds = CMTimeGetSeconds(duration)
+        return seconds.isFinite && seconds > 0 ? seconds : nil
     }
 
     private func stopCaptureAndFinish() {
@@ -472,7 +486,8 @@ final class ScreenRecordingManager {
             RecordingAreaHighlightPresenter.shared.hide()
 
             if startedAt == nil {
-                let completion = finishAction == .terminate ? terminationCompletion : nil
+                let completion = terminationCompletion
+                terminationCompletion = nil
                 if let session, finishAction == .discard {
                     onFailFinishingRecording?(session, "The recording was discarded.")
                 }
@@ -490,7 +505,20 @@ final class ScreenRecordingManager {
                 return
             }
             let cameraResult = await CameraRecordingManager.shared.stop()
-            let result = await writer.finishWriting()
+            var result = await writer.finishWriting()
+            if result.error != nil, result.fileIsUsable, let url = result.url {
+                let playableDuration = await Self.playableDuration(of: url)
+                AppLog.event("recording", "recording_writer_error_file_checked", fields: [
+                    "error": result.error.map(AppLog.error) ?? "none",
+                    "playable_duration": playableDuration.map { String(format: "%.2f", $0) } ?? "unplayable"
+                ])
+                result = ScreenRecordingWriterResult(
+                    url: url,
+                    error: result.error,
+                    sessionStartUptime: result.sessionStartUptime,
+                    duration: playableDuration ?? 0
+                )
+            }
             RecordingPenPresenter.shared.finish()
             if let warning = await RecordingFocusController.shared.restore() {
                 errorMessage = [errorMessage, warning].compactMap { $0 }.joined(separator: "\n\n")
@@ -505,6 +533,7 @@ final class ScreenRecordingManager {
         let restartDisplayID = displayID
         let session = session
         let terminationCompletion = terminationCompletion
+        self.terminationCompletion = nil
         var metadataWarnings: [String] = []
 
         if let session, result.fileIsUsable {
@@ -564,8 +593,8 @@ final class ScreenRecordingManager {
             }
             RecordingControlPresenter.shared.hide()
             RecordingAreaHighlightPresenter.shared.hide()
-            if action == .terminate {
-                terminationCompletion?(nil)
+            if let terminationCompletion {
+                terminationCompletion(nil)
             } else if action != .discard, let errorMessage {
                 Self.presentRecordingResultAlert(message: errorMessage, footageWasSaved: false)
             }
@@ -591,21 +620,27 @@ final class ScreenRecordingManager {
         case .preview:
             RecordingControlPresenter.shared.hide()
             RecordingAreaHighlightPresenter.shared.hide()
-            if let errorMessage {
+            if let errorMessage, terminationCompletion == nil {
                 Self.presentRecordingResultAlert(message: errorMessage, footageWasSaved: true)
             }
             resolveStopWaiters(.success(session))
             onFinishRecording?(session, restartDisplayID)
+            terminationCompletion?(nil)
         case .discard:
             onFailFinishingRecording?(session, "The recording was discarded.")
             RecordingSessionStore.trashSession(session, reason: "discarded")
             RecordingControlPresenter.shared.hide()
             RecordingAreaHighlightPresenter.shared.hide()
             resolveStopWaiters(.failure(AutomationError.message("The recording was discarded.")))
+            terminationCompletion?(nil)
         case .restart:
             RecordingSessionStore.trashSession(session, reason: "restarted")
             resolveStopWaiters(.failure(AutomationError.message("The recording was restarted.")))
-            if let restartSource {
+            if let terminationCompletion {
+                RecordingControlPresenter.shared.hide()
+                RecordingAreaHighlightPresenter.shared.hide()
+                terminationCompletion(nil)
+            } else if let restartSource {
                 startRecording(source: restartSource)
             }
         case .terminate:
@@ -1215,6 +1250,10 @@ nonisolated private final class ScreenRecordingWriter: @unchecked Sendable {
     private var pauseStartTime: CMTime?
     private var totalPauseDuration: CMTime = .zero
     private var latestAdjustedTime: CMTime = .zero
+    private var hasWrittenVideo = false
+    private var latestWrittenPixelBuffer: CVPixelBuffer?
+    private var latestAudioTimes: [ScreenRecordingAudioKind: CMTime] = [:]
+    private var latestResumeTime: CMTime?
     private var failureError: Error?
     private var didReportFailure = false
     private var latestScreenSample: SendableSampleBuffer?
@@ -1295,6 +1334,10 @@ nonisolated private final class ScreenRecordingWriter: @unchecked Sendable {
             pauseStartTime = nil
             totalPauseDuration = .zero
             latestAdjustedTime = .zero
+            hasWrittenVideo = false
+            latestWrittenPixelBuffer = nil
+            latestAudioTimes = [:]
+            latestResumeTime = nil
             failureError = nil
             didReportFailure = false
         }
@@ -1327,6 +1370,7 @@ nonisolated private final class ScreenRecordingWriter: @unchecked Sendable {
             isPaused = false
             if self.isSessionStarted, let pauseStartTime {
                 totalPauseDuration = CMTimeAdd(totalPauseDuration, CMTimeSubtract(requestedTime, pauseStartTime))
+                latestResumeTime = requestedTime
             }
             pauseStartTime = nil
         }
@@ -1367,6 +1411,7 @@ nonisolated private final class ScreenRecordingWriter: @unchecked Sendable {
                 let time = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
 
                 guard !self.isPaused else { return }
+                if let latestResumeTime = self.latestResumeTime, time < latestResumeTime { return }
 
                 if !self.isSessionStarted {
                     self.sessionStartTime = time
@@ -1375,7 +1420,7 @@ nonisolated private final class ScreenRecordingWriter: @unchecked Sendable {
                 }
 
                 let adjustedPTS = self.adjustedTime(time)
-                guard adjustedPTS >= .zero, adjustedPTS > self.latestAdjustedTime || self.latestAdjustedTime == .zero, self.checkWriterHealth() else { return }
+                guard adjustedPTS >= .zero, !self.hasWrittenVideo || adjustedPTS > self.latestAdjustedTime, self.checkWriterHealth() else { return }
                 guard videoInput.isReadyForMoreMediaData else { return }
 
                 let strokes = RecordingPenStrokeStore.shared.snapshot
@@ -1409,6 +1454,8 @@ nonisolated private final class ScreenRecordingWriter: @unchecked Sendable {
                         AppLog.event("recording", "recording_live_pen_pixels_written_to_screen_movie")
                     }
                     self.latestAdjustedTime = adjustedPTS
+                    self.hasWrittenVideo = true
+                    self.latestWrittenPixelBuffer = composited
                 } else {
                     _ = self.checkWriterHealth()
                 }
@@ -1433,14 +1480,18 @@ nonisolated private final class ScreenRecordingWriter: @unchecked Sendable {
 
                 let sampleBuffer = sendableSampleBuffer.sampleBuffer
                 let time = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
+                if let latestResumeTime = self.latestResumeTime, time < latestResumeTime { return }
                 let adjustedPTS = self.adjustedTime(time)
+                if let latestAudioTime = self.latestAudioTimes[kind], adjustedPTS <= latestAudioTime { return }
                 guard adjustedPTS >= .zero,
                       self.checkWriterHealth(),
                       input.isReadyForMoreMediaData,
                       let retimed = Self.retime(sampleBuffer, to: adjustedPTS) else {
                     return
                 }
-                if !input.append(retimed) {
+                if input.append(retimed) {
+                    self.latestAudioTimes[kind] = adjustedPTS
+                } else {
                     _ = self.checkWriterHealth()
                 }
             }
@@ -1476,7 +1527,8 @@ nonisolated private final class ScreenRecordingWriter: @unchecked Sendable {
 
                 let url = self.outputURL
                 let sessionStartUptime = self.sessionStartTime?.seconds
-                let duration = self.latestAdjustedTime.seconds
+                let endTime = self.sessionEndTime()
+                let duration = endTime.seconds
                 let priorError = self.failureError
 
                 guard assetWriter.status == .writing else {
@@ -1490,6 +1542,10 @@ nonisolated private final class ScreenRecordingWriter: @unchecked Sendable {
                     return
                 }
 
+                if self.isSessionStarted {
+                    self.appendClosingFrame(at: endTime)
+                    assetWriter.endSession(atSourceTime: endTime)
+                }
                 self.videoInput?.markAsFinished()
                 self.systemAudioInput?.markAsFinished()
                 self.microphoneInput?.markAsFinished()
@@ -1524,6 +1580,32 @@ nonisolated private final class ScreenRecordingWriter: @unchecked Sendable {
                 cleanup()
                 continuation.resume()
             }
+        }
+    }
+
+    private func sessionEndTime() -> CMTime {
+        guard isSessionStarted else { return latestAdjustedTime }
+        let stopTime = pauseStartTime ?? CMClockGetTime(CMClockGetHostTimeClock())
+        let latestAudioTime = latestAudioTimes.values.max() ?? .zero
+        return CMTimeMaximum(adjustedTime(stopTime), CMTimeMaximum(latestAdjustedTime, latestAudioTime))
+    }
+
+    private func appendClosingFrame(at endTime: CMTime) {
+        guard hasWrittenVideo,
+              endTime > latestAdjustedTime,
+              let latestWrittenPixelBuffer,
+              let videoInput,
+              let pixelBufferAdaptor,
+              videoInput.isReadyForMoreMediaData,
+              checkWriterHealth() else { return }
+        if pixelBufferAdaptor.append(latestWrittenPixelBuffer, withPresentationTime: endTime) {
+            AppLog.event("recording", "recording_closing_frame_written", fields: [
+                "last_frame": String(format: "%.3f", latestAdjustedTime.seconds),
+                "end": String(format: "%.3f", endTime.seconds)
+            ])
+            latestAdjustedTime = endTime
+        } else {
+            _ = checkWriterHealth()
         }
     }
 
@@ -1571,6 +1653,10 @@ nonisolated private final class ScreenRecordingWriter: @unchecked Sendable {
         pauseStartTime = nil
         totalPauseDuration = .zero
         latestAdjustedTime = .zero
+        hasWrittenVideo = false
+        latestWrittenPixelBuffer = nil
+        latestAudioTimes = [:]
+        latestResumeTime = nil
         failureError = nil
         didReportFailure = false
     }

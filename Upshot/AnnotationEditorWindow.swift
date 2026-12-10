@@ -542,6 +542,7 @@ struct AnnotationEditorWindow: View {
         closeGuard.canClose = { [weak model] in model?.isCommitting != true }
         closeGuard.hasUnsavedChanges = { [weak model] in model?.hasUnsavedChanges ?? false }
         closeGuard.offersDelete = { false }
+        closeGuard.protectsUnsavedChangesAtTermination = true
         closeGuard.projectName = { [weak model] in model?.sourceURL?.lastPathComponent ?? "this screenshot" }
         closeGuard.onDecision = { [weak model] decision, done in
             guard let model else { return }

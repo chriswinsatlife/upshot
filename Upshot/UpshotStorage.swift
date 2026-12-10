@@ -43,6 +43,41 @@ nonisolated enum UpshotStorage {
         return destination
     }
 
+    static func replaceFile(at destinationURL: URL, writing write: (URL) throws -> Void) throws {
+        let stagingURL = stagingURL(for: destinationURL)
+        defer { try? FileManager.default.removeItem(at: stagingURL) }
+        try write(stagingURL)
+        try installStagedFile(stagingURL, at: destinationURL)
+    }
+
+    static func replaceFile(at destinationURL: URL, writing write: (URL) async throws -> Void) async throws {
+        let stagingURL = stagingURL(for: destinationURL)
+        defer { try? FileManager.default.removeItem(at: stagingURL) }
+        try await write(stagingURL)
+        try installStagedFile(stagingURL, at: destinationURL)
+    }
+
+    static func replaceFile(at destinationURL: URL, copying sourceURL: URL) throws {
+        guard sourceURL.standardizedFileURL != destinationURL.standardizedFileURL else { return }
+        try replaceFile(at: destinationURL) { stagingURL in
+            try FileManager.default.copyItem(at: sourceURL, to: stagingURL)
+        }
+    }
+
+    private static func stagingURL(for destinationURL: URL) -> URL {
+        destinationURL
+            .deletingLastPathComponent()
+            .appendingPathComponent(".Upshot-\(UUID().uuidString)-\(destinationURL.lastPathComponent)")
+    }
+
+    private static func installStagedFile(_ stagingURL: URL, at destinationURL: URL) throws {
+        if FileManager.default.fileExists(atPath: destinationURL.path) {
+            _ = try FileManager.default.replaceItemAt(destinationURL, withItemAt: stagingURL)
+        } else {
+            try FileManager.default.moveItem(at: stagingURL, to: destinationURL)
+        }
+    }
+
     static var configurationFileURL: URL {
         if let fixtureRoot { return fixtureRoot.appendingPathComponent("Configuration/config.yaml") }
         let fileName = DevelopmentCaptureMarker.isDevelopmentBuild ? "config.dev.yaml" : "config.yaml"

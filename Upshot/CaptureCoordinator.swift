@@ -313,6 +313,10 @@ final class CaptureCoordinator {
         RecordingOutputModeCoordinator.shared.setPendingMode(output)
         AppLog.event("recording", "all_in_one_recording_requested", fields: ["mode": output.rawValue, "display": String(displayID), "x": String(describing: area.minX), "y": String(describing: area.minY), "width": String(describing: area.width), "height": String(describing: area.height)])
         recordArea(display, rect: area)
+        if !ScreenRecordingManager.shared.isActive {
+            RecordingOutputModeCoordinator.shared.clearPendingMode()
+            AppLog.event("recording", "recording_output_mode_rejected", fields: ["mode": output.rawValue, "reason": "recording_not_started"])
+        }
     }
 
     func recordArea(_ display: SCDisplay, rect: CGRect) {

@@ -336,16 +336,20 @@ enum ScreenshotFileActions {
     }
 
     static func save(from sourceURL: URL, to destinationURL: URL) throws {
-        if UpshotPreferences.exportFormat == .png {
-            if FileManager.default.fileExists(atPath: destinationURL.path) {
-                try FileManager.default.removeItem(at: destinationURL)
-            }
-
-            try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
+        guard sourceURL.standardizedFileURL != destinationURL.standardizedFileURL else { return }
+        if UpshotPreferences.exportFormat == .png || isAnimatedImage(sourceURL) {
+            try UpshotStorage.replaceFile(at: destinationURL, copying: sourceURL)
         } else {
             try exportImage(from: sourceURL, to: destinationURL, contentType: UpshotPreferences.exportFormat.contentType)
         }
         applyMetadataIfKnown(sourceURL: sourceURL, destinationURL: destinationURL)
+    }
+
+    static func isAnimatedImage(_ url: URL) -> Bool {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else {
+            return false
+        }
+        return CGImageSourceGetCount(source) > 1
     }
 
     private static func applyMetadataIfKnown(sourceURL: URL, destinationURL: URL) {
@@ -386,7 +390,7 @@ enum ScreenshotFileActions {
         if destinationType == .png, actualImageContentType(at: sourceURL) == .png {
             try FileManager.default.copyItem(at: sourceURL, to: stagingURL)
         } else {
-            try exportImage(from: sourceURL, to: stagingURL, contentType: destinationType)
+            try encodeImage(from: sourceURL, to: stagingURL, contentType: destinationType)
         }
 
         if FileManager.default.fileExists(atPath: destinationURL.path) {
@@ -397,6 +401,7 @@ enum ScreenshotFileActions {
     }
 
     static func exportFileName(for sourceURL: URL) -> String {
+        guard !isAnimatedImage(sourceURL) else { return sourceURL.lastPathComponent }
         return sourceURL
             .deletingPathExtension()
             .appendingPathExtension(UpshotPreferences.exportFormat.fileExtension)
@@ -408,10 +413,13 @@ enum ScreenshotFileActions {
     }
 
     private static func exportImage(from sourceURL: URL, to destinationURL: URL, contentType: UTType) throws {
-        if FileManager.default.fileExists(atPath: destinationURL.path) {
-            try FileManager.default.removeItem(at: destinationURL)
+        guard sourceURL.standardizedFileURL != destinationURL.standardizedFileURL else { return }
+        try UpshotStorage.replaceFile(at: destinationURL) { stagingURL in
+            try encodeImage(from: sourceURL, to: stagingURL, contentType: contentType)
         }
+    }
 
+    private static func encodeImage(from sourceURL: URL, to destinationURL: URL, contentType: UTType) throws {
         guard let source = CGImageSourceCreateWithURL(
             sourceURL as CFURL,
             [kCGImageSourceShouldCache: false] as CFDictionary

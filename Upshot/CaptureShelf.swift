@@ -103,11 +103,16 @@ final class CaptureShelf {
             ? saveToDefaultLocation(from: url)
             : nil
 
-        guard showsCard,
-              let thumbnail = ScreenshotImageLoader.downsampledImage(at: url, maxPixelSize: Self.thumbnailPixelSize)
-        else {
+        guard showsCard else {
             runAfterCaptureActions(type: .screenshot, url: url, itemID: nil)
             return
+        }
+        let thumbnail: NSImage
+        if let downsampled = ScreenshotImageLoader.downsampledImage(at: url, maxPixelSize: Self.thumbnailPixelSize) {
+            thumbnail = downsampled
+        } else {
+            AppLog.event("quick_access", "quick_access_thumbnail_unavailable", fields: ["file": url.lastPathComponent])
+            thumbnail = NSWorkspace.shared.icon(forFile: url.path)
         }
 
         let item = ShelfItem(url: url, thumbnail: thumbnail, savedURL: savedURL)
@@ -406,11 +411,17 @@ final class CaptureShelf {
 
     func delete(id: ShelfItem.ID) {
         guard let item = item(id: id), !isOpenInEditor(id: id) else { return }
-        if !ScreenshotHistoryStore.shared.delete(url: item.url) {
-            deleteFile(at: item.url)
+        switch ScreenshotHistoryStore.shared.trash(url: item.url) {
+        case .trashed:
+            break
+        case .notInHistory:
+            guard trashFile(at: item.url) else { return }
+        case .failed:
+            CaptureTextFeedbackPresenter.shared.showFailure(title: "Couldn\u{2019}t move to Trash", displayID: nil)
+            return
         }
         if let savedURL = item.savedURL, savedURL != item.url {
-            deleteFile(at: savedURL)
+            _ = trashFile(at: savedURL)
         }
         dismiss(id: id)
     }
@@ -833,12 +844,18 @@ final class CaptureShelf {
         }
     }
 
-    private func deleteFile(at url: URL) {
-        guard FileManager.default.fileExists(atPath: url.path) else { return }
+    private func trashFile(at url: URL) -> Bool {
+        guard FileManager.default.fileExists(atPath: url.path) else { return true }
         do {
-            try FileManager.default.removeItem(at: url)
+            let destination = try UpshotStorage.trashItem(at: url)
+            AppLog.event("capture", "capture_trashed", fields: [
+                "file": url.lastPathComponent,
+                "destination": destination.map { AppLog.path($0.path) } ?? "unknown"
+            ])
+            return true
         } catch {
-            AppLog.event("capture", "capture_delete_failed", fields: ["error": AppLog.error(error)])
+            AppLog.event("capture", "capture_trash_failed", fields: ["file": url.lastPathComponent, "error": AppLog.error(error)])
+            return false
         }
     }
 

@@ -967,10 +967,9 @@ extension AgentTools {
         guard let destination, destination.standardizedFileURL != url.standardizedFileURL else { return url }
         let manager = FileManager.default
         try manager.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
-        if manager.fileExists(atPath: destination.path) {
-            try manager.removeItem(at: destination)
+        try UpshotStorage.replaceFile(at: destination) { stagingURL in
+            try manager.moveItem(at: url, to: stagingURL)
         }
-        try manager.moveItem(at: url, to: destination)
         return destination
     }
 

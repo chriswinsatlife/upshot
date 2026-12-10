@@ -326,7 +326,14 @@ final class ScreenshotHistoryStore {
         return displayURL
     }
 
-    func delete(_ item: ScreenshotHistoryItem) {
+    enum TrashOutcome {
+        case notInHistory
+        case trashed
+        case failed
+    }
+
+    @discardableResult
+    func trash(_ item: ScreenshotHistoryItem) -> TrashOutcome {
         let auxiliaryURLs: [URL]
         if let recordingSession = item.recordingSession {
             auxiliaryURLs = [recordingSession.directoryURL]
@@ -338,13 +345,29 @@ final class ScreenshotHistoryStore {
             ]
         }
 
+        var moved: [(original: URL, trashed: URL)] = []
         for url in auxiliaryURLs where FileManager.default.fileExists(atPath: url.path) {
             do {
-                try FileManager.default.removeItem(at: url)
+                if let destination = try UpshotStorage.trashItem(at: url) {
+                    moved.append((url, destination))
+                }
             } catch {
-                AppLog.event("library", "history_file_delete_failed", fields: ["error": AppLog.error(error)])
+                for entry in moved.reversed() {
+                    try? FileManager.default.moveItem(at: entry.trashed, to: entry.original)
+                }
+                AppLog.event("library", "history_item_trash_failed", fields: [
+                    "file": url.lastPathComponent,
+                    "error": AppLog.error(error),
+                    "outcome": "kept_in_place"
+                ])
+                return .failed
             }
         }
+        AppLog.event("library", "history_item_trashed", fields: [
+            "file": item.fileName,
+            "kind": item.recordingSessionPath != nil ? "recording" : "capture",
+            "moved": String(moved.count)
+        ])
 
         let wasRecordingProject = item.recordingSessionPath != nil
         items.removeAll { $0.id == item.id }
@@ -352,6 +375,7 @@ final class ScreenshotHistoryStore {
         if wasRecordingProject {
             RecordingProjectStore.shared.reload()
         }
+        return .trashed
     }
 
     func deleteRecordingSession(_ session: RecordingSession) {
@@ -364,14 +388,12 @@ final class ScreenshotHistoryStore {
     }
 
     @discardableResult
-    func delete(url: URL) -> Bool {
+    func trash(url: URL) -> TrashOutcome {
         let standardizedURL = url.standardizedFileURL
         guard let item = items.first(where: { $0.url.standardizedFileURL == standardizedURL }) else {
-            return false
+            return .notInHistory
         }
-
-        delete(item)
-        return true
+        return trash(item)
     }
 
     func setCloudURL(for fileURL: URL, cloudURL: String) {
@@ -432,16 +454,60 @@ final class ScreenshotHistoryStore {
         saveMetadata()
     }
 
+    @ObservationIgnored private var didPreserveUnreadableMetadata = false
+
+    private struct LossyHistoryItem: Decodable {
+        let item: ScreenshotHistoryItem?
+
+        init(from decoder: Decoder) throws {
+            item = try? ScreenshotHistoryItem(from: decoder)
+        }
+    }
+
     private func load() {
-        guard let data = try? Data(contentsOf: Self.metadataURL),
-              let decoded = try? JSONDecoder().decode([ScreenshotHistoryItem].self, from: data) else {
+        guard FileManager.default.fileExists(atPath: Self.metadataURL.path) else {
             items = []
             return
+        }
+        let decoded: [ScreenshotHistoryItem]
+        do {
+            let data = try Data(contentsOf: Self.metadataURL)
+            let entries = try JSONDecoder().decode([LossyHistoryItem].self, from: data)
+            decoded = entries.compactMap(\.item)
+            if decoded.count < entries.count {
+                preserveUnreadableMetadata(reason: "unreadable_entries", unreadableCount: entries.count - decoded.count)
+            }
+        } catch {
+            preserveUnreadableMetadata(reason: AppLog.error(error), unreadableCount: nil)
+            decoded = []
         }
 
         items = decoded
             .filter { FileManager.default.fileExists(atPath: $0.url.path) }
             .sorted { $0.createdAt > $1.createdAt }
+    }
+
+    private func preserveUnreadableMetadata(reason: String, unreadableCount: Int?) {
+        guard !didPreserveUnreadableMetadata else { return }
+        didPreserveUnreadableMetadata = true
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd-HH-mm-ss"
+        let backupURL = Self.applicationSupportDirectory
+            .appendingPathComponent("history.unreadable-\(formatter.string(from: Date())).json")
+        let outcome: String
+        do {
+            try FileManager.default.copyItem(at: Self.metadataURL, to: backupURL)
+            outcome = "backed_up"
+        } catch {
+            outcome = "backup_failed: \(AppLog.error(error))"
+        }
+        AppLog.event("library", "screenshot_history_unreadable", fields: [
+            "reason": reason,
+            "unreadable_entries": unreadableCount.map(String.init) ?? "all",
+            "backup": backupURL.lastPathComponent,
+            "outcome": outcome
+        ])
     }
 
     private func saveMetadata() {

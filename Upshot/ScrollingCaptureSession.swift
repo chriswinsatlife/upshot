@@ -121,7 +121,10 @@ final class ScrollingCaptureSession {
             guard let frameSource else { return }
             if height == 0 {
                 let update = try await captureFrame()
-                if update.kind == .maximumLengthReached { return }
+                if update.kind == .maximumLengthReached {
+                    if stopRequested { await save() }
+                    return
+                }
                 self.update(status: "Capture started. Stop saves the image.", running: true)
             }
             var unchangedFrames = 0
@@ -137,7 +140,10 @@ final class ScrollingCaptureSession {
                 do {
                     let update = try await captureFrame()
                     if stopRequested { break }
-                    if update.kind == .maximumLengthReached { return }
+                    if update.kind == .maximumLengthReached {
+                        if stopRequested { await save() }
+                        return
+                    }
                     failedFrames = 0
                     unchangedFrames = update.kind == .unchanged ? unchangedFrames + 1 : 0
                     if update.kind == .reversed {
@@ -162,10 +168,15 @@ final class ScrollingCaptureSession {
         } catch ScrollingCaptureError.maximumLengthReached {
             guard !Task.isCancelled, continuation != nil else { return }
             reachMaximumLength()
+            if stopRequested && height > 0 { await save() }
         } catch let error as ScrollingCaptureAutoScroll.Failure {
             guard !Task.isCancelled, continuation != nil else { return }
             AppLog.event("capture", "scrolling_capture_auto_scroll_stopped", fields: ["height": String(describing: height), "reason": AppLog.error(error), "window": String(describing: autoScroll?.windowID ?? 0)])
-            update(status: "\(error.localizedDescription) Stop saves captured content.", running: false)
+            if stopRequested && height > 0 {
+                await save()
+            } else {
+                update(status: "\(error.localizedDescription) Stop saves captured content.", running: false)
+            }
         } catch {
             guard !Task.isCancelled, continuation != nil else { return }
             if stopRequested && height > 0 {
@@ -249,6 +260,10 @@ final class ScrollingCaptureSession {
 
     private func cancel() {
         guard continuation != nil else { return }
+        guard !finishing else {
+            AppLog.event("capture", "scrolling_capture_cancel_ignored", fields: ["reason": "save_in_progress", "height": String(describing: height)])
+            return
+        }
         AppLog.event("capture", "scrolling_capture_cancelled", fields: ["discardedHeight": String(describing: height)])
         task?.cancel()
         complete(nil)

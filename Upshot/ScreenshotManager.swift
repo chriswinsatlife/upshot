@@ -258,16 +258,24 @@ final class ScreenshotManager {
                        FileManager.default.fileExists(atPath: filePath) {
                         continuation.resume(returning: URL(fileURLWithPath: filePath))
                     } else {
+                        Self.reportScreencaptureFailure(reason: "exit_status_\(process.terminationStatus)")
                         continuation.resume(returning: nil)
                     }
                 } catch {
-                    print("screencapture failed: \(error)")
+                    Self.reportScreencaptureFailure(reason: AppLog.error(error))
                     continuation.resume(returning: nil)
                 }
             }
         }
     }
 
+
+    nonisolated private static func reportScreencaptureFailure(reason: String) {
+        AppLog.event("capture", "native_screenshot_failed", fields: ["reason": reason])
+        Task { @MainActor in
+            CaptureTextFeedbackPresenter.shared.showFailure(title: "Capture failed", displayID: ActiveDisplayResolver.activeDisplayID(preferPointer: true))
+        }
+    }
 
     private func trimEmptyMenuBarIfNeeded(at url: URL, displayID: CGDirectDisplayID?) {
         guard let displayID,

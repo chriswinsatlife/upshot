@@ -55,13 +55,17 @@ nonisolated enum ScreenshotMetadataWriter {
         let tempURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("upshot-upload-\(UUID().uuidString)")
             .appendingPathExtension(ext)
-        guard let destination = CGImageDestinationCreateWithURL(tempURL as CFURL, type, 1, nil) else {
+        let frameCount = CGImageSourceGetCount(source)
+        guard let destination = CGImageDestinationCreateWithURL(tempURL as CFURL, type, max(frameCount, 1), nil) else {
             return nil
         }
         let contentType = UTType(type as String)
         let method: String
         let encoded: Bool
-        if contentType?.conforms(to: .jpeg) == true {
+        if frameCount > 1 {
+            method = "animated_frames_reencode"
+            encoded = encodeAnimatedFramesWithoutMetadata(from: source, frameCount: frameCount, to: destination)
+        } else if contentType?.conforms(to: .jpeg) == true {
             method = "jpeg_lossless_copy"
             let options: [CFString: Any] = [
                 kCGImageDestinationMetadata: CGImageMetadataCreateMutable(),
@@ -100,6 +104,21 @@ nonisolated enum ScreenshotMetadataWriter {
             return nil
         }
         return tempURL
+    }
+
+    private static func encodeAnimatedFramesWithoutMetadata(from source: CGImageSource, frameCount: Int, to destination: CGImageDestination) -> Bool {
+        let timingKeys = [kCGImagePropertyGIFDictionary, kCGImagePropertyPNGDictionary, kCGImagePropertyHEICSDictionary]
+        if let containerProperties = CGImageSourceCopyProperties(source, nil) as? [CFString: Any] {
+            let kept = containerProperties.filter { timingKeys.contains($0.key) }
+            CGImageDestinationSetProperties(destination, kept as CFDictionary)
+        }
+        for index in 0..<frameCount {
+            guard let image = CGImageSourceCreateImageAtIndex(source, index, nil) else { return false }
+            let frameProperties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any] ?? [:]
+            let kept = frameProperties.filter { timingKeys.contains($0.key) }
+            CGImageDestinationAddImage(destination, image, kept as CFDictionary)
+        }
+        return CGImageDestinationFinalize(destination)
     }
 
     private static func containsUpshotMetadata(at url: URL) -> Bool {
@@ -170,7 +189,17 @@ nonisolated enum ScreenshotMetadataWriter {
         ]
     }
 
+    private static func fileIdentity(at url: URL) -> [FileAttributeKey: AnyHashable]? {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path) else { return nil }
+        var identity: [FileAttributeKey: AnyHashable] = [:]
+        for key in [FileAttributeKey.systemFileNumber, .size, .modificationDate] {
+            if let value = attributes[key] as? AnyHashable { identity[key] = value }
+        }
+        return identity
+    }
+
     private static func writeXMP(_ payload: CaptureFileMetadataPayload, to url: URL) -> String {
+        let originalIdentity = fileIdentity(at: url)
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               let type = CGImageSourceGetType(source) else {
             return "unreadable"
@@ -280,6 +309,14 @@ nonisolated enum ScreenshotMetadataWriter {
             }
         }
 
+        guard originalIdentity != nil, fileIdentity(at: url) == originalIdentity else {
+            AppLog.event("library", "screenshot_xmp_write_skipped", fields: [
+                "file": url.lastPathComponent,
+                "method": method,
+                "reason": "file_changed_during_metadata_write",
+            ])
+            return method
+        }
         do {
             _ = try FileManager.default.replaceItemAt(url, withItemAt: stagingURL)
         } catch {
