@@ -131,7 +131,7 @@ nonisolated final class AppLogStore: @unchecked Sendable {
     var droppedEventCount: UInt64 { dropped.load(ordering: .relaxed) }
 
     func record(area: String, event: String, fields: [String: String] = [:], persists: Bool = true) {
-        guard bufferLock.try() else { countDrop(); return }
+        bufferLock.lock()
         guard pending.count < queueCapacity else {
             bufferLock.unlock()
             countDrop()
