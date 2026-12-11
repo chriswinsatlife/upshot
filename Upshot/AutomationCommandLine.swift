@@ -40,6 +40,13 @@ nonisolated struct AutomationCommand {
         var sinceFilter: String? = nil
         var untilFilter: String? = nil
         var hasURLFilter: Bool? = nil
+        var platformFilter: String? = nil
+        var interfaceKindFilter: String? = nil
+        var appearanceFilter: String? = nil
+        var colorFilter: String? = nil
+        var minimumColorShareFilter: Double? = nil
+        var sortOrder: String? = nil
+        var offsetFilter: Int? = nil
         var rawOutputPath: String? = nil
 
         while !values.isEmpty {
@@ -75,7 +82,8 @@ nonisolated struct AutomationCommand {
             case "--output", "--path", "--delay", "--value", "--timeout", "--socket",
                  "--display", "--window", "--app", "--rect", "--countdown",
                  "--kind", "--query", "--limit", "--domain", "--repo", "--branch",
-                 "--category", "--since", "--until":
+                 "--category", "--since", "--until", "--platform", "--interface-kind",
+                 "--appearance", "--color", "--min-color-share", "--sort", "--offset":
                 guard !values.isEmpty else { throw AutomationError.message("Missing value for \(argument).") }
                 let value = values.removeFirst()
                 switch argument {
@@ -102,6 +110,26 @@ nonisolated struct AutomationCommand {
                     sinceFilter = value
                 case "--until":
                     untilFilter = value
+                case "--platform":
+                    platformFilter = value
+                case "--interface-kind":
+                    interfaceKindFilter = value
+                case "--appearance":
+                    appearanceFilter = value
+                case "--color":
+                    colorFilter = value
+                case "--min-color-share":
+                    guard let parsed = Double(value), parsed.isFinite else {
+                        throw AutomationError.message("--min-color-share must be a number greater than 0 and at most 1, such as 0.3.")
+                    }
+                    minimumColorShareFilter = parsed
+                case "--sort":
+                    sortOrder = value
+                case "--offset":
+                    guard let parsed = Int(value), parsed >= 0 else {
+                        throw AutomationError.message("Offset must be a whole number of 0 or more.")
+                    }
+                    offsetFilter = parsed
                 case "--limit":
                     guard let parsed = Int(value), parsed > 0 else {
                         throw AutomationError.message("Limit must be a positive integer.")
@@ -144,6 +172,8 @@ nonisolated struct AutomationCommand {
         let hasLibraryFilters = kindFilter != nil || queryFilter != nil || limitFilter != nil
             || domainFilter != nil || repoFilter != nil || branchFilter != nil
             || categoryFilter != nil || sinceFilter != nil || untilFilter != nil || hasURLFilter != nil
+            || platformFilter != nil || interfaceKindFilter != nil || appearanceFilter != nil || colorFilter != nil
+            || minimumColorShareFilter != nil || sortOrder != nil || offsetFilter != nil
 
         func buildLibraryParams(mode: String, positionalArg: String? = nil) -> JSONValue {
             var libraryParams: [String: JSONValue] = ["mode": .string(mode)]
@@ -159,6 +189,13 @@ nonisolated struct AutomationCommand {
             if let sinceFilter { libraryParams["since"] = .string(sinceFilter) }
             if let untilFilter { libraryParams["until"] = .string(untilFilter) }
             if let hasURLFilter { libraryParams["has_url"] = .bool(hasURLFilter) }
+            if let platformFilter { libraryParams["platform"] = .string(platformFilter) }
+            if let interfaceKindFilter { libraryParams["interface_kind"] = .string(interfaceKindFilter) }
+            if let appearanceFilter { libraryParams["appearance"] = .string(appearanceFilter) }
+            if let colorFilter { libraryParams["color"] = .string(colorFilter) }
+            if let minimumColorShareFilter { libraryParams["min_color_share"] = .number(minimumColorShareFilter) }
+            if let sortOrder { libraryParams["sort"] = .string(sortOrder) }
+            if let offsetFilter { libraryParams["offset"] = .number(Double(offsetFilter)) }
             if let limitFilter { libraryParams["limit"] = .number(Double(limitFilter)) }
             if mode == "similar" || mode == "metadata", let positionalArg {
                 libraryParams["capture"] = .string(positionalArg)
@@ -219,12 +256,18 @@ nonisolated struct AutomationCommand {
         case ["library", "sync-markdown"]:
             self.mode = .request(method: "upshot/library", parameters: buildLibraryParams(mode: "sync-markdown"))
             self.allowsLaunch = allowsLaunch ?? true
+        case ["library", "filters"]:
+            guard parameters.isEmpty, !hasLibraryFilters else {
+                throw AutomationError.message("The library filters command takes no options other than --json.")
+            }
+            self.mode = .request(method: "upshot/library", parameters: ["mode": "filters"])
+            self.allowsLaunch = allowsLaunch ?? true
         default:
             guard positional.count == 2 else {
                 throw AutomationError.message("Expected a command and action. Run upshot --help for usage.")
             }
             guard !hasLibraryFilters else {
-                throw AutomationError.message("Search/filter options apply only to library list, latest, search, and similar.")
+                throw AutomationError.message("Search and filter options apply only to library list, latest, search, and similar.")
             }
             self.mode = .request(
                 method: "upshot/perform",
@@ -244,8 +287,9 @@ nonisolated enum AutomationCommandLine {
     Usage: upshot <command> <action> [options]
            upshot status [--json]
            upshot actions [--json]
-           upshot library search [QUERY] [--kind ...] [--app ...] [--domain ...] [--repo ...] [--branch ...] [--category ...] [--since ...] [--until ...] [--has-url] [--limit N] [--json]
-           upshot library list|latest [--kind all|screenshots|recordings] [--app ...] [--domain ...] [--repo ...] [--category ...] [--query TEXT] [--limit N] [--json]
+           upshot library search [QUERY] [FILTERS] [--sort relevance|newest|oldest] [--offset N] [--limit N] [--json]
+           upshot library list|latest [--query TEXT] [FILTERS] [--sort relevance|newest|oldest] [--offset N] [--limit N] [--json]
+           upshot library filters [--json]
            upshot library similar [CAPTURE] [--kind all|screenshots|recordings] [--limit N] [--json]
            upshot library metadata [FILE|CAPTURE] [--json]
            upshot library sync-markdown [--output DIR] [--json]
@@ -258,7 +302,7 @@ nonisolated enum AutomationCommandLine {
     Editor:    editor <action> [--path FILE] [--value VALUE]
     Selection: selection toggle-crosshair|toggle-magnifier
     Desktop:   desktop toggle-icons
-    Library:   library open|screenshots|recordings|list|latest|search|similar|metadata|sync-markdown|restore-last|folder|history|copy-text|detect-codes
+    Library:   library open|screenshots|recordings|list|latest|search|filters|similar|metadata|sync-markdown|restore-last|folder|history|copy-text|detect-codes
     Settings:  settings general|screenshots|video|overlay|mcp|cloud|about
 
     Capture & Recording Options:
@@ -278,14 +322,26 @@ nonisolated enum AutomationCommandLine {
       --value VALUE     Set an editor style, numeric value, Boolean, or JSON settings.
       --kind KIND       Filter library results: all, screenshots, recordings.
       --query TEXT      Full-text BM25 query (OCR, AI title, keywords, visual description, colors, platform, URL, repo, app, transcript).
+      --platform LIST   Filter by platform: macos, ios, ipados, android, web, terminal, none.
+      --interface-kind LIST
+                        Filter by interface kind: full_screen, window, panel, dialog, menu, notification, device_screen, not_interface.
+      --appearance LIST Filter by appearance: dark, light, mixed.
+      --color LIST      Filter by dominant color: black, white, gray, brown, red, orange, yellow, green, teal, blue, purple, pink.
+      --min-color-share N
+                        With --color, require the colors to cover at least this share of the image (0.3 = 30%).
+      --app TEXT        Filter by application name or bundle ID substring.
       --domain TEXT     Filter by captured website domain or URL substring.
       --repo TEXT       Filter by git repository name or path substring.
       --branch TEXT     Filter by git branch substring.
       --category CAT    Filter by category (code, design, website, document, chat, error, ...).
-      --since DATE      Include captures on/after ISO-8601 date or relative duration (24h, 7d).
-      --until DATE      Include captures on/before ISO-8601 date or relative duration.
+      --since DATE      Include captures on/after a date (start of day), ISO-8601 time, or duration (24h, 7d).
+      --until DATE      Include captures on/before a date (end of day), ISO-8601 time, or duration.
       --has-url         Only include captures with a captured browser URL.
-      --limit N         Maximum items returned (default 20).
+      --sort ORDER      relevance (default; newest without a query), newest, or oldest.
+      --offset N        Skip N results; pass the next offset printed after a page.
+      --limit N         Maximum items per page (default 20, at most 200).
+                        A LIST takes one value or several separated by commas, which match any of them.
+                        Run `upshot library filters` to list every value with its capture count.
 
     Connection & General Options:
       --dev             Connect to Upshot Dev (agent-dev.sock).
@@ -421,6 +477,27 @@ nonisolated enum AutomationCommandLine {
         }
 
         if method == "upshot/library" {
+            if let filters = result["filters"]?.objectValue {
+                print("captures\t\(result["captureCount"]?.intValue ?? 0)")
+                for name in ["kind", "platform", "interface_kind", "appearance", "color", "category", "app", "domain", "repo", "branch"] {
+                    guard let filter = filters[name] else { continue }
+                    let values = (filter["values"]?.arrayValue ?? []).map { value in
+                        "\(value["value"]?.stringValue ?? "") \(value["count"]?.intValue ?? 0)"
+                    }
+                    var line = "\(name)\t\(values.joined(separator: ", "))"
+                    if let missing = filter["capturesWithoutValue"]?.intValue, missing > 0 {
+                        line += "\t(no value: \(missing))"
+                    }
+                    if let distinct = filter["distinctValueCount"]?.intValue, let listed = filter["listedValueCount"]?.intValue, distinct > listed {
+                        line += "\t(\(listed) of \(distinct) values shown)"
+                    }
+                    print(line)
+                }
+                if let oldest = filters["date"]?["oldest"]?.stringValue, let newest = filters["date"]?["newest"]?.stringValue {
+                    print("date\t\(oldest) to \(newest)")
+                }
+                return
+            }
             if let captures = result["captures"]?.arrayValue ?? result["matches"]?.arrayValue {
                 for item in captures {
                     let kind = item["kind"]?.stringValue ?? ""
@@ -433,6 +510,14 @@ nonisolated enum AutomationCommandLine {
                     ].compactMap { $0 }.joined(separator: " · ")
                     let path = item["path"]?.stringValue ?? ""
                     print("\(kind)\t\(id)\t\(name)\t\(context)\t\(path)")
+                }
+                if let total = result["total"]?.intValue, let offset = result["offset"]?.intValue {
+                    let shown = captures.isEmpty ? "No captures" : "Captures \(offset + 1)–\(offset + captures.count)"
+                    var summary = "\(shown) of \(total), sorted by \(result["sort"]?.stringValue ?? "relevance")."
+                    if let nextOffset = result["nextOffset"]?.intValue {
+                        summary += " Next page: --offset \(nextOffset)"
+                    }
+                    FileHandle.standardError.write(Data((summary + "\n").utf8))
                 }
                 return
             }
@@ -517,7 +602,7 @@ nonisolated enum AutomationCommandLine {
                 guard parts.count == 2 else { continue }
                 map[parts[0], default: []].append(parts[1])
             }
-            map["library", default: []].append(contentsOf: ["list", "latest", "search", "similar", "metadata", "sync-markdown"])
+            map["library", default: []].append(contentsOf: ["list", "latest", "search", "filters", "similar", "metadata", "sync-markdown"])
             for key in map.keys {
                 map[key] = Array(Set(map[key] ?? [])).sorted()
             }
@@ -528,6 +613,7 @@ nonisolated enum AutomationCommandLine {
             "--output", "--overwrite", "-f", "--clipboard", "--display", "--window", "--app", "--rect",
             "--delay", "--countdown", "--wait", "--path", "--value", "--kind", "--query", "--domain",
             "--repo", "--branch", "--category", "--since", "--until", "--has-url", "--limit",
+            "--platform", "--interface-kind", "--appearance", "--color", "--min-color-share", "--sort", "--offset",
             "--dev", "--socket", "--no-launch", "--timeout", "--json", "--force", "--version", "--help",
         ]
 

@@ -26,9 +26,10 @@ upshot --help
 upshot --version
 upshot status [--json]
 upshot actions [--json]
-upshot library search [QUERY] [--app ...] [--domain ...] [--repo ...] [--branch ...] [--category ...] [--since 7d] [--json]
-upshot library list [--kind all|screenshots|recordings] [--app ...] [--domain ...] [--repo ...] [--query TEXT] [--limit N] [--json]
-upshot library latest [--kind all|screenshot|recording] [--app ...] [--domain ...] [--repo ...] [--json]
+upshot library search [QUERY] [--platform ios,ipados] [--interface-kind dialog] [--appearance dark] [--color blue --min-color-share 0.3] [--app ...] [--since 2026-12-01] [--until 7d] [--sort relevance|newest|oldest] [--offset N] [--limit N] [--json]
+upshot library list [--kind all|screenshots|recordings] [--query TEXT] [same filters, sort, and paging as search] [--json]
+upshot library latest [--kind all|screenshot|recording] [same filters as search] [--json]
+upshot library filters [--json]
 upshot library similar [CAPTURE] [--kind all|screenshots|recordings] [--limit N] [--json]
 upshot library metadata [FILE|CAPTURE] [--json]
 upshot library sync-markdown [--output DIR] [--json]
@@ -68,14 +69,23 @@ The action commands correspond directly to the routes in [URL Scheme](url-scheme
 - `--path FILE`: choose an image, video, recording project, image to combine, or watermark image for the corresponding command (or destination for `install-cli` / `uninstall-cli`).
 - `--value VALUE`: supply an editor style, numeric value, Boolean, or JSON settings object. Shell-quote JSON objects to preserve their punctuation.
 - `--kind KIND`: filter library results by `all`, `screenshots`, or `recordings`.
-- `--query TEXT`: full-text BM25 query across OCR text, AI titles, keywords, visual descriptions, color names, appearance, platforms, interface kinds, image labels, URLs, domains, git repos, apps, and transcripts. Captures that match every word come first. When they number fewer than `--limit`, captures that match any word fill the remaining places.
+- `--query TEXT`: full-text BM25 query across OCR text, AI titles, keywords, visual descriptions, color names, appearance, platforms, interface kinds, image labels, URLs, domains, git repos, apps, and transcripts. Captures that match every word come first, followed by captures that match any word. Each result's `queryMatch` field is `all_words` or `any_word`.
+- `--platform LIST`: filter library results by platform (`macos`, `ios`, `ipados`, `android`, `web`, `terminal`, `none`). `mac`, `iphone`, and `ipad` are accepted for `macos`, `ios`, and `ipados`.
+- `--interface-kind LIST`: filter library results by interface kind (`full_screen`, `window`, `panel`, `dialog`, `menu`, `notification`, `device_screen`, `not_interface`). Hyphens and spaces are read as underscores.
+- `--appearance LIST`: filter library results by appearance (`dark`, `light`, `mixed`).
+- `--color LIST`: filter library results by dominant color name (`black`, `white`, `gray`, `brown`, `red`, `orange`, `yellow`, `green`, `teal`, `blue`, `purple`, `pink`). `grey` is accepted for `gray`.
+- `--min-color-share N`: with `--color`, require the named colors together to cover at least this share of the image, from above 0 to 1. Without it, any amount of a named color matches.
+- A LIST is one value or several values separated by commas, and a capture matches when it has any of them. Different filters combine, so a capture must match every filter given. An unknown value stops the command with an error that lists the accepted values.
+- `--app TEXT`: filter library results by application name or bundle ID substring.
 - `--domain TEXT`: filter library results by captured website domain or URL substring.
 - `--repo TEXT`: filter library results by git repository name or path substring.
 - `--branch TEXT`: filter library results by git branch substring.
 - `--category CAT`: filter library results by category (`code`, `design`, `website`, `document`, `chat`, `email`, `data`, `error`, `receipt`, `social`, `media`, `settings`, `other`).
-- `--since DATE` / `--until DATE`: filter library results by ISO-8601 date or relative duration (`30m`, `24h`, `7d`, `2w`).
+- `--since DATE` / `--until DATE`: filter library results by date, ISO-8601 time, or duration before now (`30m`, `24h`, `7d`, `2w`). A date without a time is local time: `--since 2026-12-10` starts at the beginning of that day and `--until 2026-12-10` ends at the end of it. A value that is neither stops the command with an error.
 - `--has-url`: only include captures with a captured browser URL.
-- `--limit N`: maximum entries returned (default 20).
+- `--sort ORDER`: `relevance` (the default) ranks by BM25 with a query and falls back to `newest` without one. `newest` and `oldest` order by capture time. With a query, captures that match every word still come before captures that match any word, and each group is ordered by time.
+- `--offset N`: skip the first N results. Pass the next offset that the previous page printed.
+- `--limit N`: maximum entries per page (default 20, at most 200).
 - `--dev`: use the existing `agent-dev.sock` socket.
 - `--socket FILE`: use a specified Unix socket. This overrides earlier socket options.
 - `--no-launch`: do not auto-launch Upshot when the socket is unavailable.
@@ -114,6 +124,10 @@ The History file, the `--output` copy, the MCP `capture_screen` `output_path` co
 Before a Cloud upload, Upshot makes a copy with the XMP and Spotlight attributes removed, confirms that the copy contains no `upshot:` namespace and none of the private fields, and uploads that copy. The removal is logged as `screenshot_upload_metadata_stripped`. If the copy still contains metadata, the upload stops with the error "Upshot could not remove the capture's app, website, and repository metadata, so the image was not uploaded." Recordings are uploaded without this step.
 
 ## Search Index
+
+`library search` and `library list` print one capture per line on standard output and a page line on standard error, such as `Captures 21–40 of 306, sorted by relevance. Next page: --offset 40`. With `--json`, the result holds `captures`, `count` (captures on this page), `total` (every matching capture), `offset`, `nextOffset` (null on the last page), and `sort`. The MCP tools `search_captures` and `list_captures` take the same filters as arguments, named `platform`, `interface_kind`, `appearance`, `color`, `min_color_share`, `sort`, and `offset`, and return the same fields. A LIST argument can also be a JSON array of strings.
+
+`library filters` and the MCP tool `list_capture_filter_values` list the values each filter accepts with the number of captures that have each value. Kind, platform, interface kind, appearance, color, and category list every accepted value, including values no capture has. App, domain, repository, and branch list the 100 most common values. Each filter also reports `capturesWithoutValue`, which counts captures with no value for that field, such as captures the Library Index has not analyzed yet. The result also gives the oldest and newest capture dates.
 
 `library search`, `library list`, and the MCP tools `list_captures` and `search_captures` query the SQLite FTS5 database `Application Support/Upshot/Library Index/search.sqlite`. It covers every History capture and recording session. The database is rebuilt from History and the Library Index before each search. `library sync-markdown` and the MCP tool `sync_markdown_index` write one Markdown file per capture, with YAML frontmatter, recognized text, and transcript, to `Application Support/Upshot/Markdown Index` unless `--output` names another directory.
 

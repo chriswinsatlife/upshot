@@ -67,9 +67,11 @@ enum AgentTools {
     get_input_events to find moments → edit → get_frame (mode "source" for raw coordinates, mode "rendered" \
     to visually verify composited edits; pass `times` to sample multiple frames at once) → export_video.
 
-    Library & capture workflow: get_status, list_captures, search_captures (BM25 full-text search across OCR, \
-    AI titles, keywords, visual descriptions, colors, platforms, interface kinds, URLs, domains, git repos, branches, apps, \
-    and transcripts), find_similar_captures \
+    Library & capture workflow: get_status, list_capture_filter_values (every filter value with its capture count), \
+    list_captures, search_captures (BM25 full-text search across OCR, AI titles, keywords, visual descriptions, colors, \
+    platforms, interface kinds, URLs, domains, git repos, branches, apps, and transcripts, with exact filters for platform, \
+    interface kind, appearance, color, app, category, and date, a sort order, and paging through offset and nextOffset), \
+    find_similar_captures \
     (visual similarity via Vision feature prints), get_capture (with optional include_ocr and include_metadata \
     for XMP/Spotlight tags), capture_screen (fullscreen, window/app, area/rect, or text), start_recording / \
     stop_recording, and sync_markdown_index (QMD-ready Markdown sidecars).
@@ -200,6 +202,27 @@ enum AgentTools {
         ]
     ]
 
+    private static let captureSearchProperties: [String: JSONValue] = [
+        "query": ["type": "string", "description": "Full-text BM25 query across OCR text, titles, keywords, visual descriptions, colors, platforms, URLs, repos, apps, and transcripts. Captures that match every word come first, then captures that match any word; each result's queryMatch says which. Omit to filter by structured metadata only."],
+        "kind": ["type": "string", "enum": ["all", "screenshot", "recording"], "description": "Filter by capture type. Defaults to all."],
+        "platform": ["type": "string", "description": .string("Filter by the platform shown in the capture: \(CapturePlatform.allCases.map(\.rawValue).joined(separator: ", ")). Separate several values with commas to match any of them, such as \"ios,ipados\".")],
+        "interface_kind": ["type": "string", "description": .string("Filter by the kind of interface shown: \(CaptureInterfaceKind.allCases.map(\.rawValue).joined(separator: ", ")). Separate several values with commas to match any of them.")],
+        "appearance": ["type": "string", "description": .string("Filter by appearance: \(CaptureAppearance.allCases.map(\.rawValue).joined(separator: ", ")). Separate several values with commas to match any of them.")],
+        "color": ["type": "string", "description": .string("Filter by dominant color name: \(CaptureVisualTraits.colorNames.joined(separator: ", ")). Separate several values with commas to match captures that contain any of them.")],
+        "min_color_share": ["type": "number", "exclusiveMinimum": 0, "maximum": 1, "description": "With color, require the named colors together to cover at least this share of the image, such as 0.3 for 30%. Without it, any amount of the color matches."],
+        "app": ["type": "string", "description": "Filter by application name or bundle ID substring."],
+        "domain": ["type": "string", "description": "Filter by website domain or URL substring (e.g. linear.app, localhost:3000)."],
+        "repo": ["type": "string", "description": "Filter by git repository name or path substring."],
+        "branch": ["type": "string", "description": "Filter by git branch substring."],
+        "category": ["type": "string", "enum": .array(CaptureCategory.allCases.map { .string($0.rawValue) }), "description": "Filter by capture category."],
+        "since": ["type": "string", "description": "Include captures created on or after this date (2026-12-01 means the start of that day, local time), ISO-8601 time, or duration before now (30m, 24h, 7d, 2w)."],
+        "until": ["type": "string", "description": "Include captures created on or before this date (2026-12-01 means the end of that day, local time), ISO-8601 time, or duration before now."],
+        "has_url": ["type": "boolean", "description": "Filter to captures with or without a captured browser URL."],
+        "sort": ["type": "string", "enum": .array(CaptureSearchSort.allCases.map { .string($0.rawValue) }), "description": "Result order. relevance (the default) ranks by BM25 when query is set and falls back to newest without a query. newest and oldest order by capture time; with a query, captures that match every word still come before captures that match any word."],
+        "offset": ["type": "integer", "minimum": 0, "maximum": .number(Double(CaptureSearchQuery.maximumOffset)), "description": "Number of results to skip. Pass the nextOffset value from the previous response to get the next page. Defaults to 0."],
+        "limit": ["type": "integer", "minimum": 1, "maximum": .number(Double(CaptureSearchQuery.maximumLimit)), "description": "Maximum results per page. Defaults to 20."],
+    ]
+
     static var definitions: [JSONValue] {
         [
             tool(
@@ -212,40 +235,24 @@ enum AgentTools {
             tool(
                 "list_captures",
                 title: "List captures",
-                description: "Lists recent screenshots and recordings from Upshot history, newest first, with optional metadata filters and BM25 search.",
-                properties: [
-                    "kind": ["type": "string", "enum": ["all", "screenshot", "recording"], "description": "Filter by capture type. Defaults to all."],
-                    "query": ["type": "string", "description": "Full-text BM25 query across OCR text, titles, keywords, visual descriptions, colors, platforms, URLs, repos, apps, and transcripts."],
-                    "app": ["type": "string", "description": "Filter by application name or bundle ID substring."],
-                    "domain": ["type": "string", "description": "Filter by website domain or URL substring (e.g. linear.app, localhost:3000)."],
-                    "repo": ["type": "string", "description": "Filter by git repository name or path substring."],
-                    "branch": ["type": "string", "description": "Filter by git branch substring."],
-                    "category": ["type": "string", "enum": ["code", "design", "website", "document", "chat", "email", "data", "error", "receipt", "social", "media", "settings", "other"], "description": "Filter by capture category."],
-                    "since": ["type": "string", "description": "Include captures created on or after this ISO-8601 date or relative duration (e.g. 24h, 7d)."],
-                    "until": ["type": "string", "description": "Include captures created on or before this ISO-8601 date or relative duration."],
-                    "has_url": ["type": "boolean", "description": "Filter to captures with or without a captured browser URL."],
-                    "limit": ["type": "integer", "minimum": 1, "maximum": 200, "description": "Maximum items to return. Defaults to 20."],
-                ],
+                description: "Lists screenshots and recordings from Upshot history, newest first by default, with the same filters, sorting, and paging as search_captures.",
+                properties: captureSearchProperties,
                 readOnly: true
             ),
             tool(
                 "search_captures",
                 title: "Search captures",
-                description: "Full-text SQLite FTS5 (BM25) and structured metadata search across all Upshot screenshots and recordings: OCR text, AI titles, keywords, categories, visual descriptions, dominant color names, light or dark appearance, platform (macOS, iOS, iPadOS, Android, web, terminal), interface kind (window, dialog, menu, device screen, and others), Vision image labels, app names, window titles, browser URLs/domains, git repos/branches, document paths, and recording transcripts.",
-                properties: [
-                    "query": ["type": "string", "description": "Full-text BM25 search query. Omit to filter purely by structured metadata."],
-                    "kind": ["type": "string", "enum": ["all", "screenshot", "recording"], "description": "Filter by capture type. Defaults to all."],
-                    "app": ["type": "string", "description": "Filter by application name or bundle ID substring."],
-                    "domain": ["type": "string", "description": "Filter by website domain or URL substring."],
-                    "repo": ["type": "string", "description": "Filter by git repository name or path substring."],
-                    "branch": ["type": "string", "description": "Filter by git branch substring."],
-                    "category": ["type": "string", "enum": ["code", "design", "website", "document", "chat", "email", "data", "error", "receipt", "social", "media", "settings", "other"], "description": "Filter by capture category."],
-                    "since": ["type": "string", "description": "Include captures created on or after this ISO-8601 date or relative duration (e.g. 24h, 7d, 30m)."],
-                    "until": ["type": "string", "description": "Include captures created on or before this ISO-8601 date or relative duration."],
-                    "has_url": ["type": "boolean", "description": "Filter to captures with or without a captured browser URL."],
+                description: "Full-text SQLite FTS5 (BM25) and structured metadata search across all Upshot screenshots and recordings: OCR text, AI titles, keywords, categories, visual descriptions, dominant color names, light or dark appearance, platform, interface kind, Vision image labels, app names, window titles, browser URLs/domains, git repos/branches, document paths, and recording transcripts. Structured filters (platform, interface_kind, appearance, color, app, category, since, until, and others) match exactly and combine with AND; comma-separated values inside one filter match any of them. Call list_capture_filter_values first to see every filter value with its capture count. Results come one page at a time: pass the returned nextOffset as offset to get the next page; nextOffset is null on the last page, and total counts every matching capture.",
+                properties: captureSearchProperties.merging([
                     "include_ocr": ["type": "boolean", "description": "Include full OCR text and transcript in each result instead of snippet only. Defaults to false."],
-                    "limit": ["type": "integer", "minimum": 1, "maximum": 200, "description": "Maximum results to return. Defaults to 20."],
-                ],
+                ]) { current, _ in current },
+                readOnly: true
+            ),
+            tool(
+                "list_capture_filter_values",
+                title: "List capture filter values",
+                description: "Lists every value that the search_captures and list_captures filters accept, with the number of captures that have each value: kind, platform, interface_kind, appearance, color, and category (every allowed value, including those with no captures), the 100 most common app, domain, repo, and branch values, and the oldest and newest capture dates. capturesWithoutValue counts captures that have no value for that field, such as captures not yet analyzed.",
+                properties: [:],
                 readOnly: true
             ),
             tool(
@@ -608,8 +615,9 @@ enum AgentTools {
         let arguments = AgentArguments(raw: raw)
         switch name {
         case "get_status": return getStatus(arguments)
-        case "list_captures": return await listCaptures(arguments)
-        case "search_captures": return await searchCaptures(arguments)
+        case "list_captures": return try await listCaptures(arguments)
+        case "search_captures": return try await searchCaptures(arguments)
+        case "list_capture_filter_values": return await listCaptureFilterValues(arguments)
         case "find_similar_captures": return try await findSimilarCaptures(arguments)
         case "sync_markdown_index": return try await syncMarkdownIndex(arguments)
         case "get_capture": return try await getCapture(arguments)

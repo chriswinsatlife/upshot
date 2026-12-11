@@ -87,6 +87,8 @@ nonisolated enum CaptureVisualTraits {
             .map { $0.identifier.replacingOccurrences(of: "_", with: " ") }
     }
 
+    static let colorNames = ["black", "white", "gray", "brown", "red", "orange", "yellow", "green", "teal", "blue", "purple", "pink"]
+
     static func name(red: Double, green: Double, blue: Double) -> String {
         let maximum = max(red, green, blue)
         let minimum = min(red, green, blue)

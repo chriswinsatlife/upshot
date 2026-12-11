@@ -8,51 +8,19 @@ extension AgentTools {
         [json(AgentResources.statusPayload())]
     }
 
-    static func listCaptures(_ arguments: AgentArguments) async -> [JSONValue] {
-        let kind = arguments.optionalString("kind")
-        let query = arguments.optionalString("query")
-        let app = arguments.optionalString("app")
-        let domain = arguments.optionalString("domain")
-        let repo = arguments.optionalString("repo")
-        let branch = arguments.optionalString("branch")
-        let category = arguments.optionalString("category")
-        let since = arguments.optionalString("since")
-        let until = arguments.optionalString("until")
-        let hasURL = arguments.raw["has_url"]?.boolValue
-        let limit = arguments.raw["limit"]?.intValue ?? 20
-        let payload = await AgentResources.libraryPayload(
-            mode: "list",
-            kind: kind,
-            query: query,
-            app: app,
-            domain: domain,
-            repo: repo,
-            branch: branch,
-            category: category,
-            since: since,
-            until: until,
-            hasURL: hasURL,
-            limit: limit
-        )
-        return [json(payload)]
+    static func listCaptures(_ arguments: AgentArguments) async throws -> [JSONValue] {
+        [json(try await AgentResources.libraryPayload(mode: "list", arguments: arguments.raw))]
     }
 
-    static func searchCaptures(_ arguments: AgentArguments) async -> [JSONValue] {
-        let items = await AgentResources.searchCaptures(
-            query: arguments.optionalString("query"),
-            kind: arguments.optionalString("kind"),
-            app: arguments.optionalString("app"),
-            domain: arguments.optionalString("domain"),
-            repo: arguments.optionalString("repo"),
-            branch: arguments.optionalString("branch"),
-            category: arguments.optionalString("category"),
-            since: arguments.optionalString("since"),
-            until: arguments.optionalString("until"),
-            hasURL: arguments.raw["has_url"]?.boolValue,
-            includeOCR: arguments.bool("include_ocr", default: false),
-            limit: arguments.raw["limit"]?.intValue ?? 20
-        )
-        return [json(["captures": .array(items), "count": .number(Double(items.count))])]
+    static func searchCaptures(_ arguments: AgentArguments) async throws -> [JSONValue] {
+        [json(try await AgentResources.searchCapturePayload(
+            arguments: arguments.raw,
+            includeOCR: arguments.bool("include_ocr", default: false)
+        ))]
+    }
+
+    static func listCaptureFilterValues(_ arguments: AgentArguments) async -> [JSONValue] {
+        [json(await AgentResources.captureFilterValuesPayload())]
     }
 
     static func findSimilarCaptures(_ arguments: AgentArguments) async throws -> [JSONValue] {

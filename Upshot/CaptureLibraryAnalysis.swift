@@ -229,7 +229,7 @@ nonisolated enum CaptureInterfaceKind: String, Codable, CaseIterable, Sendable {
     }
 }
 
-nonisolated enum CaptureAppearance: String, Codable, Sendable {
+nonisolated enum CaptureAppearance: String, Codable, CaseIterable, Sendable {
     case dark, light, mixed
 }
 

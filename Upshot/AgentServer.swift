@@ -291,21 +291,12 @@ final class AgentSession {
                     let summary = try CaptureMarkdownMirror.sync(records: records, to: directory)
                     guard !Task.isCancelled else { return }
                     self?.reply(id, result: summary.jsonValue)
+                case "filters":
+                    let payload = await AgentResources.captureFilterValuesPayload()
+                    guard !Task.isCancelled else { return }
+                    self?.reply(id, result: payload)
                 default:
-                    let payload = await AgentResources.libraryPayload(
-                        mode: mode,
-                        kind: params["kind"]?.stringValue,
-                        query: params["query"]?.stringValue,
-                        app: params["app"]?.stringValue,
-                        domain: params["domain"]?.stringValue,
-                        repo: params["repo"]?.stringValue,
-                        branch: params["branch"]?.stringValue,
-                        category: params["category"]?.stringValue,
-                        since: params["since"]?.stringValue,
-                        until: params["until"]?.stringValue,
-                        hasURL: params["has_url"]?.boolValue,
-                        limit: params["limit"]?.intValue ?? 20
-                    )
+                    let payload = try await AgentResources.libraryPayload(mode: mode, arguments: params)
                     guard !Task.isCancelled else { return }
                     self?.reply(id, result: payload)
                 }

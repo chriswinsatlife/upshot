@@ -70,6 +70,10 @@ nonisolated struct CaptureSearchRecord: Sendable {
     }
 }
 
+nonisolated enum CaptureSearchSort: String, CaseIterable, Sendable {
+    case relevance, newest, oldest
+}
+
 nonisolated struct CaptureSearchQuery: Sendable {
     var query: String?
     var kind: String?
@@ -81,13 +85,36 @@ nonisolated struct CaptureSearchQuery: Sendable {
     var since: Date?
     var until: Date?
     var hasURL: Bool?
+    var platforms: [String] = []
+    var interfaceKinds: [String] = []
+    var appearances: [String] = []
+    var colors: [String] = []
+    var minimumColorShare: Double?
+    var sort: CaptureSearchSort = .relevance
+    var offset: Int = 0
     var limit: Int = 20
+
+    static let maximumLimit = 200
+    static let maximumOffset = 100_000
+}
+
+nonisolated struct CaptureSearchPage: Sendable {
+    var hits: [CaptureSearchHit]
+    var total: Int
+    var offset: Int
+    var nextOffset: Int?
+    var sort: CaptureSearchSort
+
+    static func empty(sort: CaptureSearchSort) -> CaptureSearchPage {
+        CaptureSearchPage(hits: [], total: 0, offset: 0, nextOffset: nil, sort: sort)
+    }
 }
 
 nonisolated struct CaptureSearchHit: Sendable {
     var record: CaptureSearchRecord
     var score: Double?
     var snippet: String?
+    var wordMatch: CaptureSearchDatabase.WordMatch?
 
     func jsonValue(includeOCR: Bool = false) -> JSONValue {
         let iso = ISO8601DateFormatter()
@@ -138,6 +165,7 @@ nonisolated struct CaptureSearchHit: Sendable {
 
         if let snippet, !snippet.isEmpty { obj["snippet"] = .string(snippet) }
         if let score { obj["bm25Score"] = .number((score * 1000).rounded() / 1000) }
+        if let wordMatch { obj["queryMatch"] = .string(wordMatch.resultValue) }
         if includeOCR, let ocr = record.ocrText, !ocr.isEmpty { obj["ocrText"] = .string(ocr) }
         if includeOCR, let transcript = record.transcript, !transcript.isEmpty { obj["transcript"] = .string(transcript) }
         return .object(obj)
@@ -279,23 +307,137 @@ actor CaptureSearchDatabase {
         exec("COMMIT;")
     }
 
-    func search(_ query: CaptureSearchQuery) -> [CaptureSearchHit] {
-        guard ensureOpen() else { return [] }
-        let clampedLimit = max(1, min(query.limit, 200))
+    func search(_ query: CaptureSearchQuery) -> CaptureSearchPage {
         let allWordsMatch = Self.ftsExpression(from: query.query, wordMatch: .allWords)
-        let allWordsHits = searchRows(query, ftsMatch: allWordsMatch, limit: clampedLimit)
-        guard allWordsHits.count < clampedLimit,
-              let anyWordMatch = Self.ftsExpression(from: query.query, wordMatch: .anyWord),
-              anyWordMatch != allWordsMatch else {
-            return allWordsHits
+        let sort: CaptureSearchSort = query.sort == .relevance && allWordsMatch == nil ? .newest : query.sort
+        guard ensureOpen() else { return .empty(sort: sort) }
+        let limit = max(1, min(query.limit, CaptureSearchQuery.maximumLimit))
+        let offset = max(0, min(query.offset, CaptureSearchQuery.maximumOffset))
+        let window = offset + limit + 1
+        var hits = searchRows(query, ftsMatch: allWordsMatch, wordMatch: allWordsMatch == nil ? nil : .allWords, sort: sort, limit: window)
+        let anyWordMatch = Self.ftsExpression(from: query.query, wordMatch: .anyWord)
+        if hits.count < window, let anyWordMatch, anyWordMatch != allWordsMatch {
+            let allWordsIDs = Set(hits.map(\.record.id))
+            let anyWordHits = searchRows(query, ftsMatch: anyWordMatch, wordMatch: .anyWord, sort: sort, limit: window + hits.count)
+                .filter { !allWordsIDs.contains($0.record.id) }
+            hits += anyWordHits.prefix(window - hits.count)
         }
-        let allWordsIDs = Set(allWordsHits.map(\.record.id))
-        let anyWordHits = searchRows(query, ftsMatch: anyWordMatch, limit: clampedLimit)
-            .filter { !allWordsIDs.contains($0.record.id) }
-        return allWordsHits + anyWordHits.prefix(clampedLimit - allWordsHits.count)
+        let total = countRows(query, ftsMatch: anyWordMatch ?? allWordsMatch)
+        let pageEnd = offset + limit
+        return CaptureSearchPage(
+            hits: Array(hits.dropFirst(offset).prefix(limit)),
+            total: max(total, hits.count),
+            offset: offset,
+            nextOffset: hits.count > pageEnd ? pageEnd : nil,
+            sort: sort
+        )
     }
 
-    private func searchRows(_ query: CaptureSearchQuery, ftsMatch: String?, limit clampedLimit: Int) -> [CaptureSearchHit] {
+    func filterValues(valueLimit: Int) -> JSONValue {
+        guard ensureOpen() else { return ["captureCount": 0, "filters": [:]] }
+        let iso = ISO8601DateFormatter()
+        let captureCount = scalarInt("SELECT COUNT(*) FROM captures;")
+
+        func counts(_ sql: String) -> [(value: String, extra: String?, count: Int)] {
+            var stmt: OpaquePointer?
+            guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
+            defer { sqlite3_finalize(stmt) }
+            var rows: [(value: String, extra: String?, count: Int)] = []
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                guard let value = colOptionalString(stmt, 0) else { continue }
+                let extra = sqlite3_column_count(stmt) > 2 ? colOptionalString(stmt, 2) : nil
+                rows.append((value: value, extra: extra, count: Int(sqlite3_column_int64(stmt, 1))))
+            }
+            return rows
+        }
+
+        func fixedValues(column: String, allowed: [String]) -> JSONValue {
+            let found = Dictionary(
+                counts("SELECT \(column), COUNT(*) FROM captures WHERE \(column) IS NOT NULL GROUP BY \(column);").map { ($0.value, $0.count) },
+                uniquingKeysWith: +
+            )
+            let values = allowed.map { value -> JSONValue in
+                ["value": .string(value), "count": .number(Double(found[value] ?? 0))]
+            }
+            let missing = scalarInt("SELECT COUNT(*) FROM captures WHERE \(column) IS NULL;")
+            return ["values": .array(values), "capturesWithoutValue": .number(Double(missing))]
+        }
+
+        func openValues(column: String, extraColumn: String? = nil, extraKey: String? = nil) -> JSONValue {
+            let extraSelect = extraColumn.map { ", MIN(\($0))" } ?? ""
+            let rows = counts("""
+            SELECT \(column), COUNT(*) AS capture_count\(extraSelect) FROM captures
+            WHERE COALESCE(\(column), '') != ''
+            GROUP BY \(column) ORDER BY capture_count DESC, \(column) ASC LIMIT \(valueLimit);
+            """)
+            let distinct = scalarInt("SELECT COUNT(DISTINCT \(column)) FROM captures WHERE COALESCE(\(column), '') != '';")
+            let missing = scalarInt("SELECT COUNT(*) FROM captures WHERE COALESCE(\(column), '') = '';")
+            let values = rows.map { row -> JSONValue in
+                var object: [String: JSONValue] = ["value": .string(row.value), "count": .number(Double(row.count))]
+                if let extraKey, let extra = row.extra { object[extraKey] = .string(extra) }
+                return .object(object)
+            }
+            return [
+                "values": .array(values),
+                "distinctValueCount": .number(Double(distinct)),
+                "listedValueCount": .number(Double(values.count)),
+                "capturesWithoutValue": .number(Double(missing)),
+            ]
+        }
+
+        let colorCounts = Dictionary(
+            counts("""
+            SELECT json_extract(color.value, '$.name') AS color_name, COUNT(DISTINCT c.id)
+            FROM captures c, json_each(COALESCE(c.colors, '[]')) AS color
+            GROUP BY color_name;
+            """).map { ($0.value, $0.count) },
+            uniquingKeysWith: +
+        )
+        let colorValues = CaptureVisualTraits.colorNames.map { name -> JSONValue in
+            ["value": .string(name), "count": .number(Double(colorCounts[name] ?? 0))]
+        }
+        let capturesWithoutColors = scalarInt("SELECT COUNT(*) FROM captures WHERE colors IS NULL;")
+
+        var dateRange: [String: JSONValue] = [:]
+        var stmt: OpaquePointer?
+        if sqlite3_prepare_v2(db, "SELECT MIN(created_at), MAX(created_at) FROM captures;", -1, &stmt, nil) == SQLITE_OK,
+           sqlite3_step(stmt) == SQLITE_ROW,
+           sqlite3_column_type(stmt, 0) != SQLITE_NULL {
+            dateRange["oldest"] = .string(iso.string(from: Date(timeIntervalSince1970: sqlite3_column_double(stmt, 0))))
+            dateRange["newest"] = .string(iso.string(from: Date(timeIntervalSince1970: sqlite3_column_double(stmt, 1))))
+        }
+        sqlite3_finalize(stmt)
+
+        let kindCounts = Dictionary(counts("SELECT kind, COUNT(*) FROM captures GROUP BY kind;").map { ($0.value, $0.count) }, uniquingKeysWith: +)
+
+        return [
+            "captureCount": .number(Double(captureCount)),
+            "filters": [
+                "kind": ["values": .array(["screenshot", "recording"].map { kind -> JSONValue in
+                    ["value": .string(kind), "count": .number(Double(kindCounts[kind] ?? 0))]
+                })],
+                "platform": fixedValues(column: "platform", allowed: CapturePlatform.allCases.map(\.rawValue)),
+                "interface_kind": fixedValues(column: "interface_kind", allowed: CaptureInterfaceKind.allCases.map(\.rawValue)),
+                "appearance": fixedValues(column: "appearance", allowed: CaptureAppearance.allCases.map(\.rawValue)),
+                "color": ["values": .array(colorValues), "capturesWithoutValue": .number(Double(capturesWithoutColors))],
+                "category": fixedValues(column: "category", allowed: CaptureCategory.allCases.map(\.rawValue)),
+                "app": openValues(column: "app_name", extraColumn: "bundle_id", extraKey: "bundleIdentifier"),
+                "domain": openValues(column: "domain"),
+                "repo": openValues(column: "repo_name"),
+                "branch": openValues(column: "git_branch"),
+                "date": .object(dateRange),
+            ],
+        ]
+    }
+
+    private func scalarInt(_ sql: String) -> Int {
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return 0 }
+        defer { sqlite3_finalize(stmt) }
+        return sqlite3_step(stmt) == SQLITE_ROW ? Int(sqlite3_column_int64(stmt, 0)) : 0
+    }
+
+    private func filterClauses(_ query: CaptureSearchQuery, ftsMatch: String?) -> (whereSQL: String, bindings: [BindingValue]) {
         var clauses: [String] = []
         var bindings: [BindingValue] = []
 
@@ -351,8 +493,70 @@ actor CaptureSearchDatabase {
         if let hasURL = query.hasURL {
             clauses.append(hasURL ? "COALESCE(c.url, '') != ''" : "COALESCE(c.url, '') = ''")
         }
+        for (column, values) in [("platform", query.platforms), ("interface_kind", query.interfaceKinds), ("appearance", query.appearances)] where !values.isEmpty {
+            clauses.append("c.\(column) IN (\(Self.placeholders(values.count)))")
+            bindings.append(contentsOf: values.map { .text($0) })
+        }
+        if !query.colors.isEmpty {
+            let shareCondition = query.minimumColorShare == nil ? "> 0" : ">= ?"
+            clauses.append("""
+            (SELECT COALESCE(SUM(json_extract(color.value, '$.share')), 0)
+             FROM json_each(COALESCE(c.colors, '[]')) AS color
+             WHERE json_extract(color.value, '$.name') IN (\(Self.placeholders(query.colors.count)))) \(shareCondition)
+            """)
+            bindings.append(contentsOf: query.colors.map { .text($0) })
+            if let minimumColorShare = query.minimumColorShare {
+                bindings.append(.double(minimumColorShare))
+            }
+        }
 
         let whereSQL = clauses.isEmpty ? "" : "WHERE " + clauses.joined(separator: " AND ")
+        return (whereSQL, bindings)
+    }
+
+    private static func placeholders(_ count: Int) -> String {
+        Array(repeating: "?", count: count).joined(separator: ", ")
+    }
+
+    private static func orderSQL(_ sort: CaptureSearchSort, ranked: Bool) -> String {
+        switch sort {
+        case .relevance: ranked ? "rank_score ASC, c.created_at DESC, c.id ASC" : "c.created_at DESC, c.id ASC"
+        case .newest: "c.created_at DESC, c.id ASC"
+        case .oldest: "c.created_at ASC, c.id ASC"
+        }
+    }
+
+    private func bind(_ bindings: [BindingValue], to stmt: OpaquePointer?) {
+        for (index, binding) in bindings.enumerated() {
+            let col = Int32(index + 1)
+            switch binding {
+            case .text(let s): bindText(stmt, col, s)
+            case .double(let d): sqlite3_bind_double(stmt, col, d)
+            }
+        }
+    }
+
+    private func countRows(_ query: CaptureSearchQuery, ftsMatch: String?) -> Int {
+        let (whereSQL, bindings) = filterClauses(query, ftsMatch: ftsMatch)
+        let sql = ftsMatch == nil
+            ? "SELECT COUNT(*) FROM captures c \(whereSQL);"
+            : "SELECT COUNT(*) FROM captures_fts JOIN captures c ON c.id = captures_fts.capture_id \(whereSQL);"
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return 0 }
+        defer { sqlite3_finalize(stmt) }
+        bind(bindings, to: stmt)
+        return sqlite3_step(stmt) == SQLITE_ROW ? Int(sqlite3_column_int64(stmt, 0)) : 0
+    }
+
+    private func searchRows(
+        _ query: CaptureSearchQuery,
+        ftsMatch: String?,
+        wordMatch: WordMatch?,
+        sort: CaptureSearchSort,
+        limit: Int
+    ) -> [CaptureSearchHit] {
+        let (whereSQL, bindings) = filterClauses(query, ftsMatch: ftsMatch)
+        let orderSQL = Self.orderSQL(sort, ranked: ftsMatch != nil)
         let sql: String
         if ftsMatch != nil {
             sql = """
@@ -368,7 +572,7 @@ actor CaptureSearchDatabase {
             FROM captures_fts
             JOIN captures c ON c.id = captures_fts.capture_id
             \(whereSQL)
-            ORDER BY rank_score ASC, c.created_at DESC
+            ORDER BY \(orderSQL)
             LIMIT ?;
             """
         } else {
@@ -384,7 +588,7 @@ actor CaptureSearchDatabase {
                 c.platform, c.interface_kind, c.visual_description, c.appearance, c.colors, c.image_labels
             FROM captures c
             \(whereSQL)
-            ORDER BY c.created_at DESC
+            ORDER BY \(orderSQL)
             LIMIT ?;
             """
         }
@@ -393,14 +597,8 @@ actor CaptureSearchDatabase {
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
         defer { sqlite3_finalize(stmt) }
 
-        for (index, binding) in bindings.enumerated() {
-            let col = Int32(index + 1)
-            switch binding {
-            case .text(let s): bindText(stmt, col, s)
-            case .double(let d): sqlite3_bind_double(stmt, col, d)
-            }
-        }
-        sqlite3_bind_int(stmt, Int32(bindings.count + 1), Int32(clampedLimit))
+        bind(bindings, to: stmt)
+        sqlite3_bind_int(stmt, Int32(bindings.count + 1), Int32(limit))
 
         var hits: [CaptureSearchHit] = []
         while sqlite3_step(stmt) == SQLITE_ROW {
@@ -445,12 +643,12 @@ actor CaptureSearchDatabase {
             )
             let score = sqlite3_column_type(stmt, 29) == SQLITE_NULL ? nil : sqlite3_column_double(stmt, 29)
             let snippet = colOptionalString(stmt, 30)
-            hits.append(CaptureSearchHit(record: record, score: score, snippet: snippet))
+            hits.append(CaptureSearchHit(record: record, score: score, snippet: snippet, wordMatch: wordMatch))
         }
         return hits
     }
 
-    enum WordMatch {
+    enum WordMatch: Sendable {
         case allWords
         case anyWord
 
@@ -458,6 +656,13 @@ actor CaptureSearchDatabase {
             switch self {
             case .allWords: " AND "
             case .anyWord: " OR "
+            }
+        }
+
+        var resultValue: String {
+            switch self {
+            case .allWords: "all_words"
+            case .anyWord: "any_word"
             }
         }
     }

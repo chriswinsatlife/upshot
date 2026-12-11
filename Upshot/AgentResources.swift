@@ -167,7 +167,7 @@ enum AgentResources {
         ]
     }
 
-    static func parseFlexibleDate(_ raw: String?) -> Date? {
+    static func parseFlexibleDate(_ raw: String?, endOfDay: Bool = false) -> Date? {
         guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
             return nil
         }
@@ -192,40 +192,142 @@ enum AgentResources {
         let dateOnly = DateFormatter()
         dateOnly.locale = Locale(identifier: "en_US_POSIX")
         dateOnly.dateFormat = "yyyy-MM-dd"
-        if let date = dateOnly.date(from: trimmed) { return date }
+        if let date = dateOnly.date(from: trimmed) {
+            guard endOfDay, let nextDay = Calendar.current.date(byAdding: .day, value: 1, to: date) else { return date }
+            return nextDay.addingTimeInterval(-0.001)
+        }
         return nil
     }
 
-    static func searchCaptures(
-        query: String? = nil,
-        kind: String? = nil,
-        app: String? = nil,
-        domain: String? = nil,
-        repo: String? = nil,
-        branch: String? = nil,
-        category: String? = nil,
-        since: String? = nil,
-        until: String? = nil,
-        hasURL: Bool? = nil,
-        includeOCR: Bool = false,
-        limit: Int = 20
-    ) async -> [JSONValue] {
-        await CaptureSearchCoordinator.syncNow()
-        let searchQuery = CaptureSearchQuery(
-            query: query,
-            kind: kind,
-            app: app,
-            domain: domain,
-            repo: repo,
-            branch: branch,
-            category: category,
-            since: parseFlexibleDate(since),
-            until: parseFlexibleDate(until),
-            hasURL: hasURL,
-            limit: limit
+    private static func dateFilter(_ value: JSONValue?, argument: String, endOfDay: Bool) throws -> Date? {
+        guard let raw = value?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return nil }
+        guard let date = parseFlexibleDate(raw, endOfDay: endOfDay) else {
+            throw AgentToolError.message("\"\(argument)\" must be a date such as 2026-12-01 or 2026-12-01T09:30:00Z, or a duration before now such as 30m, 24h, 7d, or 2w. \"\(raw)\" is neither.")
+        }
+        return date
+    }
+
+    private static func valueListFilter(
+        _ value: JSONValue?,
+        argument: String,
+        allowed: [String],
+        aliases: [String: String] = [:]
+    ) throws -> [String] {
+        let rawValues: [String] = if let array = value?.arrayValue {
+            array.compactMap(\.stringValue)
+        } else {
+            value?.stringValue?.split(separator: ",").map(String.init) ?? []
+        }
+        var values: [String] = []
+        for raw in rawValues {
+            let normalized = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+                .lowercased()
+                .replacingOccurrences(of: "-", with: "_")
+                .replacingOccurrences(of: " ", with: "_")
+            guard !normalized.isEmpty else { continue }
+            let resolved = aliases[normalized] ?? normalized
+            guard allowed.contains(resolved) else {
+                throw AgentToolError.message("Unknown \(argument) \"\(raw.trimmingCharacters(in: .whitespaces))\". Use one of: \(allowed.joined(separator: ", ")). Call list_capture_filter_values (CLI: upshot library filters) for the number of captures with each value.")
+            }
+            if !values.contains(resolved) { values.append(resolved) }
+        }
+        return values
+    }
+
+    static func captureSearchQuery(from arguments: JSONValue) throws -> CaptureSearchQuery {
+        var query = CaptureSearchQuery()
+        query.query = arguments["query"]?.stringValue
+        query.kind = arguments["kind"]?.stringValue
+        query.app = arguments["app"]?.stringValue
+        query.domain = arguments["domain"]?.stringValue
+        query.repo = arguments["repo"]?.stringValue
+        query.branch = arguments["branch"]?.stringValue
+        query.category = arguments["category"]?.stringValue
+        query.hasURL = arguments["has_url"]?.boolValue
+        query.since = try dateFilter(arguments["since"], argument: "since", endOfDay: false)
+        query.until = try dateFilter(arguments["until"], argument: "until", endOfDay: true)
+        if let since = query.since, let until = query.until, since > until {
+            throw AgentToolError.message("\"since\" is later than \"until\", so no capture can match.")
+        }
+        query.platforms = try valueListFilter(
+            arguments["platform"],
+            argument: "platform",
+            allowed: CapturePlatform.allCases.map(\.rawValue),
+            aliases: ["mac": "macos", "iphone": "ios", "ipad": "ipados"]
         )
-        let hits = await CaptureSearchDatabase.shared.search(searchQuery)
-        return hits.map { $0.jsonValue(includeOCR: includeOCR) }
+        query.interfaceKinds = try valueListFilter(
+            arguments["interface_kind"],
+            argument: "interface_kind",
+            allowed: CaptureInterfaceKind.allCases.map(\.rawValue)
+        )
+        query.appearances = try valueListFilter(
+            arguments["appearance"],
+            argument: "appearance",
+            allowed: CaptureAppearance.allCases.map(\.rawValue)
+        )
+        query.colors = try valueListFilter(
+            arguments["color"],
+            argument: "color",
+            allowed: CaptureVisualTraits.colorNames,
+            aliases: ["grey": "gray"]
+        )
+        if let rawShare = arguments["min_color_share"], rawShare != .null {
+            guard let share = rawShare.doubleValue ?? rawShare.stringValue.flatMap(Double.init), share > 0, share <= 1 else {
+                throw AgentToolError.message("\"min_color_share\" must be a number greater than 0 and at most 1, such as 0.25 for a quarter of the image.")
+            }
+            guard !query.colors.isEmpty else {
+                throw AgentToolError.message("\"min_color_share\" needs \"color\", which names the colors whose combined share is measured.")
+            }
+            query.minimumColorShare = share
+        }
+        if let rawSort = arguments["sort"]?.stringValue?.trimmingCharacters(in: .whitespacesAndNewlines), !rawSort.isEmpty {
+            guard let sort = CaptureSearchSort(rawValue: rawSort.lowercased()) else {
+                throw AgentToolError.message("Unknown sort \"\(rawSort)\". Use one of: \(CaptureSearchSort.allCases.map(\.rawValue).joined(separator: ", ")).")
+            }
+            query.sort = sort
+        }
+        if let rawOffset = arguments["offset"], rawOffset != .null {
+            guard let offset = rawOffset.intValue, offset >= 0, offset <= CaptureSearchQuery.maximumOffset else {
+                throw AgentToolError.message("\"offset\" must be a whole number from 0 to \(CaptureSearchQuery.maximumOffset). Pass the nextOffset value from the previous page.")
+            }
+            query.offset = offset
+        }
+        query.limit = max(1, min(arguments["limit"]?.intValue ?? 20, CaptureSearchQuery.maximumLimit))
+        return query
+    }
+
+    static func searchCapturePayload(arguments: JSONValue, includeOCR: Bool) async throws -> JSONValue {
+        let query = try captureSearchQuery(from: arguments)
+        await CaptureSearchCoordinator.syncNow()
+        let page = await CaptureSearchDatabase.shared.search(query)
+        AppLog.event("library", "capture_search_completed", fields: [
+            "filters": String(describing: [
+                query.platforms.isEmpty ? nil : "platform",
+                query.interfaceKinds.isEmpty ? nil : "interface_kind",
+                query.appearances.isEmpty ? nil : "appearance",
+                query.colors.isEmpty ? nil : "color",
+                query.app == nil ? nil : "app",
+                query.since == nil && query.until == nil ? nil : "date",
+            ].compactMap { $0 }.joined(separator: ",")),
+            "has_query": String(describing: query.query?.isEmpty == false),
+            "offset": String(describing: page.offset),
+            "returned": String(describing: page.hits.count),
+            "sort": page.sort.rawValue,
+            "total": String(describing: page.total),
+        ])
+        return [
+            "captures": .array(page.hits.map { $0.jsonValue(includeOCR: includeOCR) }),
+            "count": .number(Double(page.hits.count)),
+            "total": .number(Double(page.total)),
+            "offset": .number(Double(page.offset)),
+            "nextOffset": page.nextOffset.map { .number(Double($0)) } ?? .null,
+            "sort": .string(page.sort.rawValue),
+        ]
+    }
+
+    static func captureFilterValuesPayload() async -> JSONValue {
+        await CaptureSearchCoordinator.syncNow()
+        return await CaptureSearchDatabase.shared.filterValues(valueLimit: 100)
     }
 
     static func similarCaptures(identifier: String, kind: String?, limit: Int) async throws -> JSONValue {
@@ -267,49 +369,23 @@ enum AgentResources {
         ]
     }
 
-    static func libraryPayload(
-        mode: String,
-        kind: String?,
-        query: String?,
-        app: String? = nil,
-        domain: String? = nil,
-        repo: String? = nil,
-        branch: String? = nil,
-        category: String? = nil,
-        since: String? = nil,
-        until: String? = nil,
-        hasURL: Bool? = nil,
-        limit: Int
-    ) async -> JSONValue {
-        let items = await searchCaptures(
-            query: query,
-            kind: kind,
-            app: app,
-            domain: domain,
-            repo: repo,
-            branch: branch,
-            category: category,
-            since: since,
-            until: until,
-            hasURL: hasURL,
-            includeOCR: false,
-            limit: mode == "latest" ? 1 : limit
-        )
-        if mode == "latest" {
-            guard let first = items.first else {
-                return ["item": .null, "count": 0]
-            }
-            return [
-                "item": first,
-                "path": first["path"] ?? .null,
-                "id": first["id"] ?? .null,
-                "kind": first["kind"] ?? .null,
-                "count": 1,
-            ]
+    static func libraryPayload(mode: String, arguments: JSONValue) async throws -> JSONValue {
+        guard mode == "latest" else {
+            return try await searchCapturePayload(arguments: arguments, includeOCR: false)
+        }
+        var latestArguments = arguments.objectValue ?? [:]
+        latestArguments["limit"] = 1
+        latestArguments["offset"] = nil
+        let items = try await searchCapturePayload(arguments: .object(latestArguments), includeOCR: false)["captures"]?.arrayValue ?? []
+        guard let first = items.first else {
+            return ["item": .null, "count": 0]
         }
         return [
-            "captures": .array(items),
-            "count": .number(Double(items.count)),
+            "item": first,
+            "path": first["path"] ?? .null,
+            "id": first["id"] ?? .null,
+            "kind": first["kind"] ?? .null,
+            "count": 1,
         ]
     }
 
