@@ -420,6 +420,16 @@ enum AgentResources {
             if let category = analysis.category { obj["category"] = .string(category.rawValue) }
             if let title = analysis.title { obj["aiTitle"] = .string(title) }
             if !analysis.keywords.isEmpty { obj["keywords"] = .array(analysis.keywords.map { .string($0) }) }
+            if let platform = analysis.platform { obj["platform"] = .string(platform.rawValue) }
+            if let interfaceKind = analysis.interfaceKind { obj["interfaceKind"] = .string(interfaceKind.rawValue) }
+            if let visualDescription = analysis.visualDescription { obj["visualDescription"] = .string(visualDescription) }
+            if let appearance = analysis.appearance { obj["appearance"] = .string(appearance.rawValue) }
+            if !analysis.colors.isEmpty {
+                obj["colors"] = .array(analysis.colors.map { color in
+                    .object(["hex": .string(color.hex), "name": .string(color.name), "share": .number(color.share)])
+                })
+            }
+            if !analysis.imageLabels.isEmpty { obj["imageLabels"] = .array(analysis.imageLabels.map { .string($0) }) }
         }
         return .object(obj)
     }

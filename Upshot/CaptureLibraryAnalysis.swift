@@ -116,7 +116,7 @@ nonisolated struct CaptureAnalysis: Codable, Sendable, Equatable {
         case rules
     }
 
-    static let currentVersion = 2
+    static let currentVersion = 3
 
     var id: String
     var version = Self.currentVersion
@@ -127,11 +127,116 @@ nonisolated struct CaptureAnalysis: Codable, Sendable, Equatable {
     var category: CaptureCategory?
     var title: String?
     var keywords: [String] = []
+    var platform: CapturePlatform?
+    var interfaceKind: CaptureInterfaceKind?
+    var visualDescription: String?
+    var appearance: CaptureAppearance?
+    var colors: [CaptureColor] = []
+    var imageLabels: [String] = []
     var classifier: Classifier?
     var modelDeclined = false
     var hasFeaturePrint = false
 
     var text: String { lines.text }
+
+    var colorNames: [String] {
+        var seen = Set<String>()
+        return colors.map(\.name).filter { seen.insert($0).inserted }
+    }
+}
+
+nonisolated extension CaptureAnalysis {
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        version = try container.decodeIfPresent(Int.self, forKey: .version) ?? 1
+        fingerprint = try container.decode(String.self, forKey: .fingerprint)
+        lines = try container.decodeIfPresent(CaptureTextLines.self, forKey: .lines) ?? CaptureTextLines()
+        textRecognitionNeedsRetry = try container.decodeIfPresent(Bool.self, forKey: .textRecognitionNeedsRetry)
+        transcript = try container.decodeIfPresent(String.self, forKey: .transcript)
+        category = try container.decodeIfPresent(CaptureCategory.self, forKey: .category)
+        title = try container.decodeIfPresent(String.self, forKey: .title)
+        keywords = try container.decodeIfPresent([String].self, forKey: .keywords) ?? []
+        platform = try container.decodeIfPresent(CapturePlatform.self, forKey: .platform)
+        interfaceKind = try container.decodeIfPresent(CaptureInterfaceKind.self, forKey: .interfaceKind)
+        visualDescription = try container.decodeIfPresent(String.self, forKey: .visualDescription)
+        appearance = try container.decodeIfPresent(CaptureAppearance.self, forKey: .appearance)
+        colors = try container.decodeIfPresent([CaptureColor].self, forKey: .colors) ?? []
+        imageLabels = try container.decodeIfPresent([String].self, forKey: .imageLabels) ?? []
+        classifier = try container.decodeIfPresent(Classifier.self, forKey: .classifier)
+        modelDeclined = try container.decodeIfPresent(Bool.self, forKey: .modelDeclined) ?? false
+        hasFeaturePrint = try container.decodeIfPresent(Bool.self, forKey: .hasFeaturePrint) ?? false
+    }
+}
+
+nonisolated enum CapturePlatform: String, Codable, CaseIterable, Sendable {
+    case macos, ios, ipados, android, web, terminal, none
+
+    var guidance: String {
+        switch self {
+        case .macos: "a Mac app, Mac window, menu bar, sidebar, toolbar, menu or Mac system dialog; most captures are Mac interfaces, dark or light"
+        case .ios: "an iPhone screen, recognizable by an iPhone status bar with the time and battery, a home indicator, or a tall narrow phone layout; text that mentions iOS does not make a capture an iPhone screen"
+        case .ipados: "an iPad screen, recognizable by an iPad status bar or iPad layout"
+        case .android: "an Android screen, recognizable by an Android status bar or navigation bar"
+        case .web: "a web page or web app shown in a browser"
+        case .terminal: "a window of a terminal emulator"
+        case .none: "no software interface, such as a photo, artwork or a video frame"
+        }
+    }
+
+    static let modelChoices = allCases.filter { $0 != .terminal }
+
+    static let terminalBundleIdentifiers: Set<String> = [
+        "com.apple.Terminal",
+        "com.googlecode.iterm2",
+        "com.mitchellh.ghostty",
+        "dev.warp.Warp-Stable",
+        "com.github.wez.wezterm",
+        "net.kovidgoyal.kitty",
+        "org.alacritty",
+        "com.termius-dmg.mac",
+        "com.superlogical.rex",
+    ]
+
+    static func resolved(_ modelPlatform: CapturePlatform?, bundleIdentifier: String?) -> CapturePlatform? {
+        guard let bundleIdentifier, terminalBundleIdentifiers.contains(bundleIdentifier),
+              modelPlatform != CapturePlatform.none else { return modelPlatform }
+        return .terminal
+    }
+}
+
+nonisolated enum CaptureInterfaceKind: String, Codable, CaseIterable, Sendable {
+    case fullScreen = "full_screen"
+    case window
+    case panel
+    case dialog
+    case menu
+    case notification
+    case deviceScreen = "device_screen"
+    case notInterface = "not_interface"
+
+    var guidance: String {
+        switch self {
+        case .fullScreen: "the whole screen, with the menu bar or several windows"
+        case .window: "one whole app or browser window"
+        case .panel: "part of a window, such as a sidebar, toolbar, list, card, form or single control"
+        case .dialog: "an alert, sheet, modal, popover or permission prompt"
+        case .menu: "a menu, dropdown, context menu or command palette"
+        case .notification: "a notification, banner or toast"
+        case .deviceScreen: "a phone or tablet screen"
+        case .notInterface: "no software interface, such as a photo, artwork or a video frame"
+        }
+    }
+}
+
+nonisolated enum CaptureAppearance: String, Codable, Sendable {
+    case dark, light, mixed
+}
+
+nonisolated struct CaptureColor: Codable, Sendable, Equatable {
+    var hex: String
+    var name: String
+    var share: Double
 }
 
 nonisolated enum CaptureCategoryRules {

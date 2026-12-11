@@ -71,11 +71,18 @@ nonisolated enum CaptureLibraryAnalyzer {
         }
         analysis.transcript = item.session.flatMap(transcript)
         analysis.hasFeaturePrint = featurePrint != nil
+        let traits = CaptureVisualTraits.measure(primary)
+        analysis.appearance = traits.appearance
+        analysis.colors = traits.colors
+        analysis.imageLabels = traits.imageLabels
         if let previous, previous.classifier == .model {
             analysis.category = previous.category
             analysis.title = previous.title
             analysis.keywords = previous.keywords
-            analysis.classifier = .model
+            analysis.platform = previous.platform
+            analysis.interfaceKind = previous.interfaceKind
+            analysis.visualDescription = previous.visualDescription
+            analysis.classifier = previous.version == CaptureAnalysis.currentVersion ? .model : .rules
         } else {
             analysis.category = CaptureCategoryRules.category(source: item.source, text: analysis.text, isVideo: item.isVideo)
             analysis.classifier = .rules
@@ -172,14 +179,51 @@ nonisolated enum CaptureLibraryAnalyzer {
     }
 
     @Generable
+    struct ImageInsight {
+        @Guide(description: "The one category that best describes what the capture shows.")
+        var category: Category
+        @Guide(description: "A specific title of two to six words for what the capture shows, such as 'Stripe payout settings' or 'Swift build error in Xcode'. Plain words, no quotes or trailing period.")
+        var title: String
+        @Guide(description: "Lowercase search keywords for topics, products, people or document types the capture is about.", .maximumCount(5))
+        var keywords: [String]
+        @Guide(description: "The platform whose interface the capture shows.")
+        var platform: Platform
+        @Guide(description: "How much of an interface the capture shows.")
+        var interfaceKind: InterfaceKind
+        @Guide(description: "One sentence of 12 to 30 words describing how the capture looks: its layout, main colors, controls, icons and imagery, such as 'Dark settings window with a left sidebar of icons and a list of toggle switches'. Describe what is visible; do not quote long text.")
+        var visualDescription: String
+    }
+
+    @Generable
     enum Category {
         case code, design, website, document, chat, email, data, error, receipt, social, media, settings, other
+    }
+
+    @Generable
+    enum Platform {
+        case macos, ios, ipados, android, web, none
+    }
+
+    @Generable
+    enum InterfaceKind {
+        case fullScreen, window, panel, dialog, menu, notification, deviceScreen, notInterface
+    }
+
+    private struct Classification {
+        var category: String
+        var title: String
+        var keywords: [String]
+        var platform: CapturePlatform?
+        var interfaceKind: CaptureInterfaceKind?
+        var visualDescription: String?
     }
 
     private static let instructions = """
         You file screenshots and screen recordings in a person's capture library so they can find them later. \
         You are given the app a capture came from, its window title and the text recognized in it. \
-        Describe only what the details support; never invent names, numbers or products.
+        Describe only what the details support; never invent names, numbers or products. \
+        When the capture itself is attached, judge its platform and interface kind from what the image shows, \
+        not from words in its text.
         """
 
     private static func classify(_ analysis: inout CaptureAnalysis, item: CaptureLibraryItem, image: CGImage?) async {
@@ -190,16 +234,19 @@ nonisolated enum CaptureLibraryAnalyzer {
             analysis.classifier = .rules
             return
         }
-        let prompt = promptText(analysis: analysis, item: item)
         let seenImage = visionCapable ? image : nil
-        var insight = await respond(prompt: prompt, image: seenImage)
-        if insight == nil, seenImage != nil { insight = await respond(prompt: prompt, image: nil) }
+        var insight = await respond(analysis: analysis, item: item, image: seenImage)
+        if insight == nil, seenImage != nil { insight = await respond(analysis: analysis, item: item, image: nil) }
         if let insight {
-            analysis.category = CaptureCategory(rawValue: String(describing: insight.category)) ?? rules
+            analysis.category = CaptureCategory(rawValue: insight.category) ?? rules
             let title = insight.title.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
             analysis.title = title.isEmpty ? nil : title
             analysis.keywords = Array(Set(insight.keywords.map { $0.lowercased().trimmingCharacters(in: .whitespaces) }
                 .filter { !$0.isEmpty })).sorted()
+            analysis.platform = CapturePlatform.resolved(insight.platform, bundleIdentifier: item.source?.bundleIdentifier)
+            analysis.interfaceKind = insight.interfaceKind
+            let description = insight.visualDescription?.trimmingCharacters(in: .whitespacesAndNewlines)
+            analysis.visualDescription = description?.isEmpty == false ? description : nil
             analysis.classifier = .model
         } else {
             analysis.category = rules
@@ -208,7 +255,7 @@ nonisolated enum CaptureLibraryAnalyzer {
         }
     }
 
-    private static func promptText(analysis: CaptureAnalysis, item: CaptureLibraryItem) -> String {
+    private static func promptText(analysis: CaptureAnalysis, item: CaptureLibraryItem, describesImage: Bool) -> String {
         var parts = ["Capture: \(item.isVideo ? "screen recording" : "screenshot")"]
         if let source = item.source {
             parts.append("App: \(source.appName)")
@@ -222,21 +269,39 @@ nonisolated enum CaptureLibraryAnalyzer {
             parts.append("Narration: \(transcript.prefix(promptTranscriptLimit))")
         }
         parts.append("Categories:\n" + CaptureCategory.allCases.map { "- \($0.rawValue): \($0.guidance)" }.joined(separator: "\n"))
+        if describesImage {
+            parts.append("Platforms:\n" + CapturePlatform.modelChoices.map { "- \($0): \($0.guidance)" }.joined(separator: "\n"))
+            parts.append("Interface kinds:\n" + CaptureInterfaceKind.allCases.map { "- \($0): \($0.guidance)" }.joined(separator: "\n"))
+        }
         return parts.joined(separator: "\n\n")
     }
 
-    private static func respond(prompt: String, image: CGImage?) async -> Insight? {
+    private static func respond(analysis: CaptureAnalysis, item: CaptureLibraryItem, image: CGImage?) async -> Classification? {
         let session = LanguageModelSession(instructions: instructions)
         let options = GenerationOptions(temperature: 0.2)
         do {
             if #available(macOS 27.0, *), let image {
-                return try await session.respond(generating: Insight.self, options: options) {
+                let prompt = promptText(analysis: analysis, item: item, describesImage: true)
+                let insight = try await session.respond(generating: ImageInsight.self, options: options) {
                     prompt
                     Attachment(image).label("The capture")
                 }.content
+                return Classification(
+                    category: String(describing: insight.category),
+                    title: insight.title,
+                    keywords: insight.keywords,
+                    platform: CapturePlatform.modelChoices.first { "\($0)" == String(describing: insight.platform) },
+                    interfaceKind: CaptureInterfaceKind.allCases.first { "\($0)" == String(describing: insight.interfaceKind) },
+                    visualDescription: insight.visualDescription
+                )
             }
-            return try await session.respond(to: prompt, generating: Insight.self, options: options).content
+            let prompt = promptText(analysis: analysis, item: item, describesImage: false)
+            let insight = try await session.respond(to: prompt, generating: Insight.self, options: options).content
+            return Classification(category: String(describing: insight.category), title: insight.title, keywords: insight.keywords)
         } catch {
+            AppLog.event("library", "capture_library_classification_failed", fields: [
+                "error": AppLog.error(error), "id": AppLog.identifier(item.id), "with_image": String(image != nil)
+            ])
             return nil
         }
     }

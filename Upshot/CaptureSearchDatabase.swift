@@ -33,6 +33,41 @@ nonisolated struct CaptureSearchRecord: Sendable {
     var hasEdits: Bool
     var recordingID: String?
     var packagePath: String?
+    var platform: String?
+    var interfaceKind: String?
+    var visualDescription: String?
+    var appearance: String?
+    var colors: [CaptureColor] = []
+    var imageLabels: [String] = []
+
+    func addingVisualTraits(from analysis: CaptureAnalysis?) -> CaptureSearchRecord {
+        guard let analysis else { return self }
+        var record = self
+        record.platform = analysis.platform?.rawValue
+        record.interfaceKind = analysis.interfaceKind?.rawValue
+        record.visualDescription = analysis.visualDescription
+        record.appearance = analysis.appearance?.rawValue
+        record.colors = analysis.colors
+        record.imageLabels = analysis.imageLabels
+        return record
+    }
+
+    var visualSearchText: (platform: String, interfaceKind: String, appearance: String, colors: String, imageLabels: String) {
+        let platformWords: String = switch platform.flatMap(CapturePlatform.init(rawValue:)) {
+        case .macos: "macos mac"
+        case .ios: "ios iphone"
+        case .ipados: "ipados ipad"
+        case .android: "android"
+        case .web: "web"
+        case .terminal: "terminal"
+        case .some(.none), nil: ""
+        }
+        let interfaceWords = interfaceKind.flatMap(CaptureInterfaceKind.init(rawValue:)) == .notInterface
+            ? "" : (interfaceKind ?? "").replacingOccurrences(of: "_", with: " ")
+        var seen = Set<String>()
+        let colorNames = colors.map(\.name).filter { seen.insert($0).inserted }.joined(separator: " ")
+        return (platformWords, interfaceWords, appearance ?? "", colorNames, imageLabels.joined(separator: ", "))
+    }
 }
 
 nonisolated struct CaptureSearchQuery: Sendable {
@@ -78,6 +113,16 @@ nonisolated struct CaptureSearchHit: Sendable {
         if let category = record.category { obj["category"] = .string(category) }
         if let aiTitle = record.aiTitle { obj["aiTitle"] = .string(aiTitle) }
         if !record.keywords.isEmpty { obj["keywords"] = .array(record.keywords.map { .string($0) }) }
+        if let platform = record.platform { obj["platform"] = .string(platform) }
+        if let interfaceKind = record.interfaceKind { obj["interfaceKind"] = .string(interfaceKind) }
+        if let visualDescription = record.visualDescription { obj["visualDescription"] = .string(visualDescription) }
+        if let appearance = record.appearance { obj["appearance"] = .string(appearance) }
+        if !record.colors.isEmpty {
+            obj["colors"] = .array(record.colors.map { color in
+                .object(["hex": .string(color.hex), "name": .string(color.name), "share": .number(color.share)])
+            })
+        }
+        if !record.imageLabels.isEmpty { obj["imageLabels"] = .array(record.imageLabels.map { .string($0) }) }
 
         var source: [String: JSONValue] = [:]
         if let v = record.appName, !v.isEmpty { source["appName"] = .string(v) }
@@ -129,21 +174,24 @@ actor CaptureSearchDatabase {
             width, height, duration, app_name, bundle_id, window_title,
             url, domain, document_path, repo_name, repo_root, git_branch,
             category, ai_title, keywords, ocr_text, transcript,
-            cloud_url, has_edits, recording_id, package_path
+            cloud_url, has_edits, recording_id, package_path,
+            platform, interface_kind, visual_description, appearance, colors, image_labels
         ) VALUES (
             ?, ?, ?, ?, ?, ?, ?, ?,
             ?, ?, ?, ?, ?, ?,
             ?, ?, ?, ?, ?, ?,
             ?, ?, ?, ?, ?,
-            ?, ?, ?, ?
+            ?, ?, ?, ?,
+            ?, ?, ?, ?, ?, ?
         );
         """
         let ftsSQL = """
         INSERT INTO captures_fts (
             capture_id, name, app_name, window_title, url, domain,
             repo_name, git_branch, document_path, category, ai_title,
-            keywords, ocr_text, transcript
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+            keywords, ocr_text, transcript,
+            visual_description, platform, interface_kind, appearance, colors, image_labels
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
         """
 
         var insertStmt: OpaquePointer?
@@ -194,6 +242,12 @@ actor CaptureSearchDatabase {
             sqlite3_bind_int(insertStmt, 27, record.hasEdits ? 1 : 0)
             bindOptionalText(insertStmt, 28, record.recordingID)
             bindOptionalText(insertStmt, 29, record.packagePath)
+            bindOptionalText(insertStmt, 30, record.platform)
+            bindOptionalText(insertStmt, 31, record.interfaceKind)
+            bindOptionalText(insertStmt, 32, record.visualDescription)
+            bindOptionalText(insertStmt, 33, record.appearance)
+            bindOptionalText(insertStmt, 34, Self.encodedColors(record.colors))
+            bindOptionalText(insertStmt, 35, record.imageLabels.isEmpty ? nil : record.imageLabels.joined(separator: ", "))
             _ = sqlite3_step(insertStmt)
 
             sqlite3_reset(ftsStmt)
@@ -212,6 +266,13 @@ actor CaptureSearchDatabase {
             bindText(ftsStmt, 12, keywordsJoined)
             bindText(ftsStmt, 13, record.ocrText ?? "")
             bindText(ftsStmt, 14, record.transcript ?? "")
+            let visualText = record.visualSearchText
+            bindText(ftsStmt, 15, record.visualDescription ?? "")
+            bindText(ftsStmt, 16, visualText.platform)
+            bindText(ftsStmt, 17, visualText.interfaceKind)
+            bindText(ftsStmt, 18, visualText.appearance)
+            bindText(ftsStmt, 19, visualText.colors)
+            bindText(ftsStmt, 20, visualText.imageLabels)
             _ = sqlite3_step(ftsStmt)
         }
 
@@ -301,8 +362,9 @@ actor CaptureSearchDatabase {
                 c.url, c.domain, c.document_path, c.repo_name, c.repo_root, c.git_branch,
                 c.category, c.ai_title, c.keywords, c.ocr_text, c.transcript,
                 c.cloud_url, c.has_edits, c.recording_id, c.package_path,
-                bm25(captures_fts, 0.0, 4.0, 3.0, 3.0, 3.0, 3.0, 3.0, 2.0, 2.0, 2.0, 4.0, 3.0, 1.0, 1.0) AS rank_score,
-                snippet(captures_fts, -1, '', '', '…', 20) AS hit_snippet
+                bm25(captures_fts, 0.0, 4.0, 3.0, 3.0, 3.0, 3.0, 3.0, 2.0, 2.0, 2.0, 4.0, 3.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 1.0, 1.0) AS rank_score,
+                snippet(captures_fts, -1, '', '', '…', 20) AS hit_snippet,
+                c.platform, c.interface_kind, c.visual_description, c.appearance, c.colors, c.image_labels
             FROM captures_fts
             JOIN captures c ON c.id = captures_fts.capture_id
             \(whereSQL)
@@ -318,7 +380,8 @@ actor CaptureSearchDatabase {
                 c.category, c.ai_title, c.keywords, c.ocr_text, c.transcript,
                 c.cloud_url, c.has_edits, c.recording_id, c.package_path,
                 NULL AS rank_score,
-                NULL AS hit_snippet
+                NULL AS hit_snippet,
+                c.platform, c.interface_kind, c.visual_description, c.appearance, c.colors, c.image_labels
             FROM captures c
             \(whereSQL)
             ORDER BY c.created_at DESC
@@ -372,7 +435,13 @@ actor CaptureSearchDatabase {
                 cloudURL: colOptionalString(stmt, 25),
                 hasEdits: sqlite3_column_int(stmt, 26) != 0,
                 recordingID: colOptionalString(stmt, 27),
-                packagePath: colOptionalString(stmt, 28)
+                packagePath: colOptionalString(stmt, 28),
+                platform: colOptionalString(stmt, 31),
+                interfaceKind: colOptionalString(stmt, 32),
+                visualDescription: colOptionalString(stmt, 33),
+                appearance: colOptionalString(stmt, 34),
+                colors: Self.decodedColors(colOptionalString(stmt, 35)),
+                imageLabels: (colOptionalString(stmt, 36) ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
             )
             let score = sqlite3_column_type(stmt, 29) == SQLITE_NULL ? nil : sqlite3_column_double(stmt, 29)
             let snippet = colOptionalString(stmt, 30)
@@ -407,6 +476,26 @@ actor CaptureSearchDatabase {
         return tokens.joined(separator: wordMatch.ftsOperator)
     }
 
+    private static func encodedColors(_ colors: [CaptureColor]) -> String? {
+        guard !colors.isEmpty, let data = try? JSONEncoder().encode(colors) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    private static func decodedColors(_ json: String?) -> [CaptureColor] {
+        guard let data = json?.data(using: .utf8),
+              let colors = try? JSONDecoder().decode([CaptureColor].self, from: data) else { return [] }
+        return colors
+    }
+
+    private static let schemaVersion: Int32 = 2
+
+    private func storedSchemaVersion() -> Int32 {
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, "PRAGMA user_version;", -1, &stmt, nil) == SQLITE_OK else { return 0 }
+        defer { sqlite3_finalize(stmt) }
+        return sqlite3_step(stmt) == SQLITE_ROW ? sqlite3_column_int(stmt, 0) : 0
+    }
+
     private enum BindingValue {
         case text(String)
         case double(Double)
@@ -424,6 +513,10 @@ actor CaptureSearchDatabase {
         db = handle
         exec("PRAGMA journal_mode=WAL;")
         exec("PRAGMA synchronous=NORMAL;")
+        if storedSchemaVersion() < Self.schemaVersion {
+            exec("DROP TABLE IF EXISTS captures;")
+            exec("DROP TABLE IF EXISTS captures_fts;")
+        }
         exec("""
         CREATE TABLE IF NOT EXISTS captures (
             id TEXT PRIMARY KEY,
@@ -454,7 +547,13 @@ actor CaptureSearchDatabase {
             cloud_url TEXT,
             has_edits INTEGER NOT NULL DEFAULT 0,
             recording_id TEXT,
-            package_path TEXT
+            package_path TEXT,
+            platform TEXT,
+            interface_kind TEXT,
+            visual_description TEXT,
+            appearance TEXT,
+            colors TEXT,
+            image_labels TEXT
         );
         """)
         exec("""
@@ -473,9 +572,16 @@ actor CaptureSearchDatabase {
             keywords,
             ocr_text,
             transcript,
+            visual_description,
+            platform,
+            interface_kind,
+            appearance,
+            colors,
+            image_labels,
             tokenize='unicode61 remove_diacritics 2'
         );
         """)
+        exec("PRAGMA user_version = \(Self.schemaVersion);")
         return true
     }
 
@@ -571,7 +677,7 @@ enum CaptureSearchCoordinator {
                 hasEdits: item.hasEdits,
                 recordingID: recordingID,
                 packagePath: packagePath
-            ))
+            ).addingVisualTraits(from: analysis))
         }
 
         for session in RecordingSessionStore.allSessions() {
@@ -615,7 +721,7 @@ enum CaptureSearchCoordinator {
                 hasEdits: session.hasSavedProject || session.hasUnsavedDraft,
                 recordingID: recID,
                 packagePath: session.directoryURL.path
-            ))
+            ).addingVisualTraits(from: analysis))
         }
 
         return records

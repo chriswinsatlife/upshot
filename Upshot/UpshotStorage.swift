@@ -20,10 +20,19 @@ nonisolated enum UpshotStorage {
 
     static var applicationSupportDirectory: URL {
         if let fixtureRoot { return fixtureRoot.appendingPathComponent("Application Support/Upshot", isDirectory: true) }
+        if let developmentDirectory { return developmentDirectory }
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support", isDirectory: true)
         return base.appendingPathComponent("Upshot", isDirectory: true)
     }
+
+    static let developmentDirectoryEnvironmentKey = "UPSHOT_DEVELOPMENT_APPLICATION_SUPPORT_DIRECTORY"
+
+    private static let developmentDirectory: URL? = {
+        guard DevelopmentCaptureMarker.isDevelopmentBuild,
+              let path = ProcessInfo.processInfo.environment[developmentDirectoryEnvironmentKey], !path.isEmpty else { return nil }
+        return URL(fileURLWithPath: (path as NSString).expandingTildeInPath, isDirectory: true)
+    }()
 
     static func trashItem(at url: URL) throws -> URL? {
         guard let fixtureRoot else {

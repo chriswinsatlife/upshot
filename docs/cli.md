@@ -68,7 +68,7 @@ The action commands correspond directly to the routes in [URL Scheme](url-scheme
 - `--path FILE`: choose an image, video, recording project, image to combine, or watermark image for the corresponding command (or destination for `install-cli` / `uninstall-cli`).
 - `--value VALUE`: supply an editor style, numeric value, Boolean, or JSON settings object. Shell-quote JSON objects to preserve their punctuation.
 - `--kind KIND`: filter library results by `all`, `screenshots`, or `recordings`.
-- `--query TEXT`: full-text BM25 query across OCR text, AI titles, keywords, URLs, domains, git repos, apps, and transcripts. Captures that match every word come first. When they number fewer than `--limit`, captures that match any word fill the remaining places.
+- `--query TEXT`: full-text BM25 query across OCR text, AI titles, keywords, visual descriptions, color names, appearance, platforms, interface kinds, image labels, URLs, domains, git repos, apps, and transcripts. Captures that match every word come first. When they number fewer than `--limit`, captures that match any word fill the remaining places.
 - `--domain TEXT`: filter library results by captured website domain or URL substring.
 - `--repo TEXT`: filter library results by git repository name or path substring.
 - `--branch TEXT`: filter library results by git branch substring.
@@ -116,6 +116,8 @@ Before a Cloud upload, Upshot makes a copy with the XMP and Spotlight attributes
 ## Search Index
 
 `library search`, `library list`, and the MCP tools `list_captures` and `search_captures` query the SQLite FTS5 database `Application Support/Upshot/Library Index/search.sqlite`. It covers every History capture and recording session. The database is rebuilt from History and the Library Index before each search. `library sync-markdown` and the MCP tool `sync_markdown_index` write one Markdown file per capture, with YAML frontmatter, recognized text, and transcript, to `Application Support/Upshot/Markdown Index` unless `--output` names another directory.
+
+The Library Index also stores visual fields for each screenshot and recording, and the search database indexes them. Core Image k-means clustering on a 256-pixel copy of the image gives up to eight sRGB colors, each with a hex value, a color name, and its share of the image; colors under 2% of the image are dropped. The appearance is `dark` when at least 60% of the image has luminance under 0.3, `light` when at least 60% has luminance over 0.7, and `mixed` otherwise. Vision image classification adds up to five labels that pass a precision of 0.9 at a recall of 0.1. On macOS 27 and later, when the on-device Foundation Models model offers the vision capability, the model receives the image with its recognized text and returns the platform (`macos`, `ios`, `ipados`, `android`, `web`, or `none`), the interface kind (`full_screen`, `window`, `panel`, `dialog`, `menu`, `notification`, `device_screen`, or `not_interface`), and a one-sentence visual description. The platform is `terminal` when the source app's bundle identifier belongs to a known terminal emulator and the model did not return `none`. Analysis version 3 introduced these fields, so the app reads every earlier capture again in the background after an upgrade.
 
 ## Socket Protocol
 

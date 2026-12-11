@@ -68,7 +68,8 @@ enum AgentTools {
     to visually verify composited edits; pass `times` to sample multiple frames at once) → export_video.
 
     Library & capture workflow: get_status, list_captures, search_captures (BM25 full-text search across OCR, \
-    AI titles, keywords, URLs, domains, git repos, branches, apps, and transcripts), find_similar_captures \
+    AI titles, keywords, visual descriptions, colors, platforms, interface kinds, URLs, domains, git repos, branches, apps, \
+    and transcripts), find_similar_captures \
     (visual similarity via Vision feature prints), get_capture (with optional include_ocr and include_metadata \
     for XMP/Spotlight tags), capture_screen (fullscreen, window/app, area/rect, or text), start_recording / \
     stop_recording, and sync_markdown_index (QMD-ready Markdown sidecars).
@@ -214,7 +215,7 @@ enum AgentTools {
                 description: "Lists recent screenshots and recordings from Upshot history, newest first, with optional metadata filters and BM25 search.",
                 properties: [
                     "kind": ["type": "string", "enum": ["all", "screenshot", "recording"], "description": "Filter by capture type. Defaults to all."],
-                    "query": ["type": "string", "description": "Full-text BM25 query across OCR text, titles, keywords, URLs, repos, apps, and transcripts."],
+                    "query": ["type": "string", "description": "Full-text BM25 query across OCR text, titles, keywords, visual descriptions, colors, platforms, URLs, repos, apps, and transcripts."],
                     "app": ["type": "string", "description": "Filter by application name or bundle ID substring."],
                     "domain": ["type": "string", "description": "Filter by website domain or URL substring (e.g. linear.app, localhost:3000)."],
                     "repo": ["type": "string", "description": "Filter by git repository name or path substring."],
@@ -230,7 +231,7 @@ enum AgentTools {
             tool(
                 "search_captures",
                 title: "Search captures",
-                description: "Full-text SQLite FTS5 (BM25) and structured metadata search across all Upshot screenshots and recordings: OCR text, AI titles, keywords, categories, app names, window titles, browser URLs/domains, git repos/branches, document paths, and recording transcripts.",
+                description: "Full-text SQLite FTS5 (BM25) and structured metadata search across all Upshot screenshots and recordings: OCR text, AI titles, keywords, categories, visual descriptions, dominant color names, light or dark appearance, platform (macOS, iOS, iPadOS, Android, web, terminal), interface kind (window, dialog, menu, device screen, and others), Vision image labels, app names, window titles, browser URLs/domains, git repos/branches, document paths, and recording transcripts.",
                 properties: [
                     "query": ["type": "string", "description": "Full-text BM25 search query. Omit to filter purely by structured metadata."],
                     "kind": ["type": "string", "enum": ["all", "screenshot", "recording"], "description": "Filter by capture type. Defaults to all."],

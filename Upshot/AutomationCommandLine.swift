@@ -277,7 +277,7 @@ nonisolated enum AutomationCommandLine {
       --path FILE       Select an editor file, image to combine, or watermark image.
       --value VALUE     Set an editor style, numeric value, Boolean, or JSON settings.
       --kind KIND       Filter library results: all, screenshots, recordings.
-      --query TEXT      Full-text BM25 query (OCR, AI title, keywords, URL, repo, app, transcript).
+      --query TEXT      Full-text BM25 query (OCR, AI title, keywords, visual description, colors, platform, URL, repo, app, transcript).
       --domain TEXT     Filter by captured website domain or URL substring.
       --repo TEXT       Filter by git repository name or path substring.
       --branch TEXT     Filter by git branch substring.
