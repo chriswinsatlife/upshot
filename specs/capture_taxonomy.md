@@ -54,11 +54,6 @@ Computed by Upshot and discarded today, to be recorded:
 - annotation kinds from the `.upshot` document, such as arrow, text, highlight, and redaction
 - recording facts from the capture manifest and pointer file, such as system audio, microphone, camera, clicks, and keystrokes
 
-To be recorded by the device adapters in [Screenshots and Recordings Taken by Agents](screenshots_and_recordings_taken_by_agents.md):
-
-- `device_os`, the operating system of the device that produced the image, read through `adb shell getprop` for `adb exec-out screencap` and phone-harness, and through `xcrun simctl list devices --json` for `xcrun simctl io` and agent-device
-- capture mode `device_screen`, when the image is the device's own screen buffer
-
 The URL coverage gap is a capture-pipeline defect separate from the taxonomy. Until it is fixed, the taxonomy works from the image, OCR text, app name, and window title.
 
 ## File Format
@@ -102,7 +97,7 @@ The `implies` and `conflicts_with` fields take filter values written `question_i
 
 ### Consistency
 
-Ahead of the model request, Upshot applies every rule, then the implications of every capture fact and rule answer. It leaves each settled question out of the request. From every remaining question, it removes each choice whose `ruled_out_when` condition holds, and each choice that conflicts with a settled answer, directly or through the choice's own implications. A choice that capture facts prove false is therefore never offered to the model. A capture taken through `adb` on an Android device settles `depicted_platform=android` by rule, so a choice that conflicts with `depicted_platform=android` never reaches the model, and the model cannot produce a contradiction with a fact.
+Ahead of the model request, Upshot applies every rule, then the implications of every capture fact and rule answer. It leaves each settled question out of the request. From every remaining question, it removes each choice whose `ruled_out_when` condition holds, and each choice that conflicts with a settled answer, directly or through the choice's own implications. A choice that capture facts prove false is therefore never offered to the model. A window capture of iPhone Mirroring settles `depicted_platform=ios` by rule, so a choice that conflicts with `depicted_platform=ios` never reaches the model, and the model cannot produce a contradiction with a fact.
 
 After the model answers, after every human edit, and after any capture fact changes, Upshot applies implications and then checks conflicts.
 
@@ -172,9 +167,6 @@ questions:
     evidence: [image]
     rules:
       - {id: iphone_mirroring_window, when: "bundle_identifier = com.apple.ScreenContinuity and capture_mode = window", answer: ios}
-      - {id: android_device_capture, when: "device_os = android and capture_mode = device_screen", answer: android}
-      - {id: ios_device_capture, when: "device_os = ios and capture_mode = device_screen", answer: ios}
-      - {id: ipados_device_capture, when: "device_os = ipados and capture_mode = device_screen", answer: ipados}
     choices:
       - {id: macos, definition: "Mac window controls, a Mac menu bar, or Mac sidebars, toolbars, menus or dialogs are visible"}
       - {id: ios, definition: "an iPhone status bar, home indicator, or iPhone screen layout is visible", excludes: "text that mentions iOS is not evidence"}
@@ -192,7 +184,6 @@ questions:
     evidence: [image, capture_mode]
     rules:
       - {id: iphone_mirroring_window, when: "bundle_identifier = com.apple.ScreenContinuity and capture_mode = window", answer: device_screen}
-      - {id: device_screen_capture, when: "capture_mode = device_screen", answer: device_screen}
     choices:
       - {id: window, definition: "the content of an app or browser window, with no overlay in front"}
       - {id: dialog, definition: "an alert, sheet or modal in front of other content"}
