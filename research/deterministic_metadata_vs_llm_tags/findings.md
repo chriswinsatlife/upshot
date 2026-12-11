@@ -244,7 +244,7 @@ The following filterable facets are 100% deterministic from capture metadata, Up
 
 ## Proposed Revisions to Capture Taxonomy Spec
 
-The following concrete revisions to [capture_taxonomy.md](../../specs/capture_taxonomy.md) follow directly from this audit and remain unapproved proposals for the parent session:
+The following concrete revisions to [capture_taxonomy.md](../../specs/capture_taxonomy.md) follow directly from this audit and remain unapproved proposals:
 
 - Codify the Provenance vs. Depicted Boundary in the Spec. Add a section distinguishing deterministic capture/signal fields (Tier 1, stored directly on the capture record and never queried via Foundation Models) from semantic taxonomy questions (Tier 2–4). Explicitly forbid conflating source container metadata (e.g. browser or image viewer) with depicted content (`platform`, `category`, `screen_purpose`).
 - Persist Capture-Time Metadata Before Revising Classification. Extend `ScreenshotHistoryItem`, XMP, and `CaptureSearchRecord` to retain `capture_mode` (`.fullscreen`, `.window`, `.area`, `.element`, `.scrolling`, `.imported`), `capture_bounds` vs. `window_bounds` coverage ratio, `window_layer`, `ax_window_subrole` (when AX is trusted), `annotation_types` from `AnnotationDocument`, and recording manifest flags (`includesSystemAudio`, `includesMicrophone`, `hasCamera`, `hasTranscript`, click/keystroke presence).
