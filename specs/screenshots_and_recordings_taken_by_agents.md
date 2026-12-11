@@ -148,7 +148,7 @@ When none of these conditions can be decided, the tagging model reads the sessio
 
 ### Exclusion Settings
 
-Rules in Upshot settings exclude or include captures by URL pattern, all URLs, application, or development classification. Agents read and change the same rules with the proposed CLI commands `upshot capture rules list`, `upshot capture rules add`, and `upshot capture rules remove`, and the matching MCP tools. A rule naming a specific URL or application overrides a broader rule, so the user can include one development site or exclude one external site. An excluded capture is not copied into the library, and its exclusion is logged with the rule that matched. Exclusion rules also apply to `upshot capture run`, except the development classification, because a capture made through that command was requested.
+Rules in Upshot settings exclude or include captures by URL pattern, all URLs, application, or development classification. The default rule set excludes development captures, so a development capture is stored only when an include rule matches it. Agents read and change the same rules with the proposed CLI commands `upshot capture rules list`, `upshot capture rules add`, and `upshot capture rules remove`, and the matching MCP tools. A rule naming a specific URL or application overrides a broader rule, so the user can include one development site or exclude one external site. An excluded capture is not copied into the library, and its exclusion is logged with the rule that matched. Exclusion rules also apply to `upshot capture run`, except the development classification, because a capture made through that command was requested.
 
 ## Logging
 
@@ -163,7 +163,7 @@ Every item below is shown by running the installed Upshot build on real targets 
 - A capture through `adb exec-out screencap` stores the device model and Android version.
 - A capture through a tool with no adapter stores the file and no live data.
 - A capture command run without `upshot capture run` adds nothing to the library in the initial version.
-- In the automatic version, captures of a `.localhost` site, of a deployed domain from the user's repositories, and of a locally built simulator app are classified as development captures and handled according to the setting, and an include rule for one of them stores it.
+- In the automatic version, captures of a `.localhost` site, of a deployed domain from the user's repositories, and of a locally built simulator app are classified as development captures and excluded with no rules added, and an include rule for one of them stores it.
 - A technology rule added to Upshot's rule file, with no code change, matches existing captures on the next analysis.
 
 ## Phases
