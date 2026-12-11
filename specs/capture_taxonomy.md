@@ -54,6 +54,11 @@ Computed by Upshot and discarded today, to be recorded:
 - annotation kinds from the `.upshot` document, such as arrow, text, highlight, and redaction
 - recording facts from the capture manifest and pointer file, such as system audio, microphone, camera, clicks, and keystrokes
 
+To be recorded by the device adapters in [Screenshots and Recordings Taken by Agents](screenshots_and_recordings_taken_by_agents.md):
+
+- `device_os`, the operating system of the device that produced the image, read through `adb shell getprop` for `adb exec-out screencap` and phone-harness, and through `xcrun simctl list devices --json` for `xcrun simctl io` and agent-device
+- capture mode `device_screen`, when the image is the device's own screen buffer
+
 The URL coverage gap is a capture-pipeline defect separate from the taxonomy. Until it is fixed, the taxonomy works from the image, OCR text, app name, and window title.
 
 ## File Format
@@ -95,12 +100,14 @@ Both fields take filter values written `question_id=choice_id`, or `question_id=
 
 ### Consistency
 
-After every analysis and every human edit, Upshot applies implications and then checks conflicts.
+Ahead of the model request, Upshot applies every rule, then the implications of every capture fact and rule answer. It leaves each settled question out of the request. From every remaining question, it removes each choice that conflicts with a settled answer, directly or through the choice's own implications. A capture taken through `adb` on an Android device settles `depicted_platform=android` by rule, so a choice that conflicts with `depicted_platform=android` never reaches the model, and the model cannot produce a contradiction with a fact.
+
+After the model answers, and after every human edit, Upshot applies implications and then checks conflicts.
 
 - Implications are transitive. Upshot adds each implied value that is missing, with source `implication`, the rank of the answer that implied it, and that answer's filter value. An implied value sets a `multiple_choice` question with an empty list, `unclear`, or `not_applicable` state to `answered`.
 - An implied value that differs from the existing answer to a `single_choice` or `yes_no` question is a conflict.
-- In a conflict between answers of different rank, the lower-ranked answer is removed. A removed `single_choice` or `yes_no` answer becomes `unclear`. A removed `multiple_choice` concept leaves the list, and the list becomes empty when it was the only concept. Upshot records the conflict with both values and the rule that settled it.
-- In a conflict between answers of the same rank, Upshot keeps both, marks each as contradicted, and records the conflict. Contradicted answers stay searchable. The `list_capture_filter_values` MCP tool and the `library filters` command report the number of contradicted captures for each value.
+- In a conflict between answers of different rank, which arises when a human edit contradicts an earlier answer, the lower-ranked answer is removed. A removed `single_choice` or `yes_no` answer becomes `unclear`. A removed `multiple_choice` concept leaves the list, and the list becomes empty when it was the only concept. Upshot records the conflict with both values and the rule that settled it.
+- A conflict between answers of the same rank arises only when no capture fact or rule settles either side, such as a Mac screenshot of a photo of a phone. Upshot keeps both, marks each as contradicted, and records the conflict. Contradicted answers stay searchable. The `list_capture_filter_values` MCP tool and the `library filters` command report the number of contradicted captures for each value.
 
 Import validation rejects a taxonomy file in which implications form a loop, an `implies` or `conflicts_with` value names an unknown question or choice, a choice implies two different values for one `single_choice` or `yes_no` question, or a chain of implications leads to a value that conflicts with its starting choice. Danbooru and Hydrus both reject implication loops.
 
@@ -163,6 +170,9 @@ questions:
     evidence: [image]
     rules:
       - {id: iphone_mirroring_window, when: "bundle_identifier = com.apple.ScreenContinuity and capture_mode = window", answer: ios}
+      - {id: android_device_capture, when: "device_os = android and capture_mode = device_screen", answer: android}
+      - {id: ios_device_capture, when: "device_os = ios and capture_mode = device_screen", answer: ios}
+      - {id: ipados_device_capture, when: "device_os = ipados and capture_mode = device_screen", answer: ipados}
     choices:
       - {id: macos, definition: "Mac window controls, a Mac menu bar, or Mac sidebars, toolbars, menus or dialogs are visible"}
       - {id: ios, definition: "an iPhone status bar, home indicator, or iPhone screen layout is visible", excludes: "text that mentions iOS is not evidence"}
@@ -180,6 +190,7 @@ questions:
     evidence: [image, capture_mode]
     rules:
       - {id: iphone_mirroring_window, when: "bundle_identifier = com.apple.ScreenContinuity and capture_mode = window", answer: device_screen}
+      - {id: device_screen_capture, when: "capture_mode = device_screen", answer: device_screen}
     choices:
       - {id: window, definition: "the content of an app or browser window, with no overlay in front"}
       - {id: dialog, definition: "an alert, sheet or modal in front of other content"}
