@@ -96,20 +96,22 @@ A `multiple_choice` question asks for every listed concept that is clearly visib
 - `implies` lists filter values that are true whenever this choice is true, such as `components=text_field` on a floating label choice. It is optional and is not sent to the model.
 - `conflicts_with` lists filter values that cannot be true together with this choice, such as `depicted_platform=android` on a Dynamic Island choice. It is optional, applies in both directions, and is not sent to the model.
 
-Both fields take filter values written `question_id=choice_id`, or `question_id=yes` and `question_id=no` for a `yes_no` question. Danbooru applies the same implication relationship to post tags, and Hydrus applies it as tag parents. Neither has a conflict relationship. Here, `excludes` is the wording the model reads, and `conflicts_with` is the constraint Upshot checks.
+- `ruled_out_when` is a condition on capture facts, in the syntax of a rule's `when`, under which the choice cannot be true. A `colorful` choice carries `ruled_out_when: "all colors in [black, white, gray]"`, because the measured colors prove the image has no hue. It is optional and is not sent to the model.
+
+The `implies` and `conflicts_with` fields take filter values written `question_id=choice_id`, or `question_id=yes` and `question_id=no` for a `yes_no` question. Danbooru applies the same implication relationship to post tags, and Hydrus applies it as tag parents. Neither has a conflict relationship. Here, `excludes` is the wording the model reads, and `conflicts_with` is the constraint Upshot checks.
 
 ### Consistency
 
-Ahead of the model request, Upshot applies every rule, then the implications of every capture fact and rule answer. It leaves each settled question out of the request. From every remaining question, it removes each choice that conflicts with a settled answer, directly or through the choice's own implications. A capture taken through `adb` on an Android device settles `depicted_platform=android` by rule, so a choice that conflicts with `depicted_platform=android` never reaches the model, and the model cannot produce a contradiction with a fact.
+Ahead of the model request, Upshot applies every rule, then the implications of every capture fact and rule answer. It leaves each settled question out of the request. From every remaining question, it removes each choice whose `ruled_out_when` condition holds, and each choice that conflicts with a settled answer, directly or through the choice's own implications. A choice that capture facts prove false is therefore never offered to the model. A capture taken through `adb` on an Android device settles `depicted_platform=android` by rule, so a choice that conflicts with `depicted_platform=android` never reaches the model, and the model cannot produce a contradiction with a fact.
 
-After the model answers, and after every human edit, Upshot applies implications and then checks conflicts.
+After the model answers, after every human edit, and after any capture fact changes, Upshot applies implications and then checks conflicts.
 
 - Implications are transitive. Upshot adds each implied value that is missing, with source `implication`, the rank of the answer that implied it, and that answer's filter value. An implied value sets a `multiple_choice` question with an empty list, `unclear`, or `not_applicable` state to `answered`.
 - An implied value that differs from the existing answer to a `single_choice` or `yes_no` question is a conflict.
 - In a conflict between answers of different rank, which arises when a human edit contradicts an earlier answer, the lower-ranked answer is removed. A removed `single_choice` or `yes_no` answer becomes `unclear`. A removed `multiple_choice` concept leaves the list, and the list becomes empty when it was the only concept. Upshot records the conflict with both values and the rule that settled it.
 - A conflict between answers of the same rank arises only when no capture fact or rule settles either side, such as a Mac screenshot of a photo of a phone. Upshot keeps both, marks each as contradicted, and records the conflict. Contradicted answers stay searchable. The `list_capture_filter_values` MCP tool and the `library filters` command report the number of contradicted captures for each value.
 
-Import validation rejects a taxonomy file in which implications form a loop, an `implies` or `conflicts_with` value names an unknown question or choice, a choice implies two different values for one `single_choice` or `yes_no` question, or a chain of implications leads to a value that conflicts with its starting choice. Danbooru and Hydrus both reject implication loops.
+Import validation rejects a taxonomy file in which implications form a loop, an `implies` or `conflicts_with` value names an unknown question or choice, a `ruled_out_when` or rule condition names an unknown capture fact, a choice implies two different values for one `single_choice` or `yes_no` question, or a chain of implications leads to a value that conflicts with its starting choice. Danbooru and Hydrus both reject implication loops.
 
 ### Answer States
 
@@ -325,6 +327,7 @@ Measurements:
 - the rate of `unclear`, `not_applicable`, `other`, empty lists, and `failed`, per question
 - for each declared conflict, the rate of same-rank contradictions and the side the reference answer supports
 - for each declared implication, the share of implied answers the reference answers confirm
+- for each `ruled_out_when` condition and each conflict with a settled answer, the number of choices removed before the request, and the share of reference answers that a removed choice would have matched, which must be zero
 - request tokens and time per capture
 - the 50-query search evaluation before and after, with taxonomy answers indexed
 
