@@ -88,6 +88,21 @@ A `multiple_choice` question asks for every listed concept that is clearly visib
 - `definition` states the observable criteria for the concept.
 - `excludes` names the nearest confusable choices and the rule that separates them. It is optional and is sent to the model.
 - `aliases` lists search synonyms. They are added to the full-text index and are not sent to the model.
+- `implies` lists filter values that are true whenever this choice is true, such as `components=text_field` on a floating label choice. It is optional and is not sent to the model.
+- `conflicts_with` lists filter values that cannot be true together with this choice, such as `depicted_platform=android` on a Dynamic Island choice. It is optional, applies in both directions, and is not sent to the model.
+
+Both fields take filter values written `question_id=choice_id`, or `question_id=yes` and `question_id=no` for a `yes_no` question. Danbooru applies the same implication relationship to post tags, and Hydrus applies it as tag parents. Neither has a conflict relationship. Here, `excludes` is the wording the model reads, and `conflicts_with` is the constraint Upshot checks.
+
+### Consistency
+
+After every analysis and every human edit, Upshot applies implications and then checks conflicts.
+
+- Implications are transitive. Upshot adds each implied value that is missing, with source `implication`, the rank of the answer that implied it, and that answer's filter value. An implied value sets a `multiple_choice` question with an empty list, `unclear`, or `not_applicable` state to `answered`.
+- An implied value that differs from the existing answer to a `single_choice` or `yes_no` question is a conflict.
+- In a conflict between answers of different rank, the lower-ranked answer is removed. A removed `single_choice` or `yes_no` answer becomes `unclear`. A removed `multiple_choice` concept leaves the list, and the list becomes empty when it was the only concept. Upshot records the conflict with both values and the rule that settled it.
+- In a conflict between answers of the same rank, Upshot keeps both, marks each as contradicted, and records the conflict. Contradicted answers stay searchable. The `list_capture_filter_values` MCP tool and the `library filters` command report the number of contradicted captures for each value.
+
+Import validation rejects a taxonomy file in which implications form a loop, an `implies` or `conflicts_with` value names an unknown question or choice, a choice implies two different values for one `single_choice` or `yes_no` question, or a chain of implications leads to a value that conflicts with its starting choice. Danbooru and Hydrus both reject implication loops.
 
 ### Answer States
 
@@ -109,8 +124,9 @@ Before accepting a taxonomy, Upshot measures the instructions, the prompt, and t
 ### Storage and Search
 
 - Upshot stores each answer with its state, the taxonomy `id` and `revision`, the time, and its source.
-- Sources rank `human`, `capture_metadata`, `rule`, `model`, and `fallback_rule`, highest first. A lower source never replaces a higher one. Applying a new revision replaces `model` and `fallback_rule` answers, recomputes `rule` answers, and keeps `human` answers.
-- A rule answer stores the rule `id`.
+- Sources rank `human`, `capture_metadata`, `rule`, `model`, and `fallback_rule`, highest first. An `implication` answer takes the rank of the answer that implied it. A lower source never replaces a higher one. Applying a new revision replaces `model` and `fallback_rule` answers, recomputes `rule` and `implication` answers, and keeps `human` answers.
+- A rule answer stores the rule `id`. An implication answer stores the filter value that implied it.
+- A conflict record stores both filter values, their sources, and whether rank settled it or both answers were marked as contradicted.
 - Each choice answer is a filter value written as `question_id=choice_id`, such as `screen_purpose=settings`. The `list_capture_filter_values` MCP tool and the `library filters` command list every value with its capture count, including `unclear` and `failed`.
 - Choice ids, aliases, and `text` answers are added to the full-text index.
 
@@ -170,7 +186,7 @@ questions:
       - {id: popover, definition: "a small floating panel attached to a control"}
       - {id: menu, definition: "a menu, dropdown list, context menu or command palette"}
       - {id: notification, definition: "a notification banner or toast"}
-      - {id: device_screen, definition: "a whole phone or tablet screen"}
+      - {id: device_screen, definition: "a whole phone or tablet screen", conflicts_with: [depicted_platform=macos]}
 
   - id: layout
     question: What is the layout of the primary interface?
@@ -178,7 +194,7 @@ questions:
     evidence: [image]
     choices:
       - {id: single_column, definition: "one main column of content"}
-      - {id: sidebar_and_content, definition: "a navigation sidebar beside one content area"}
+      - {id: sidebar_and_content, definition: "a navigation sidebar beside one content area", implies: [components=sidebar]}
       - {id: list_and_detail, definition: "a list of items beside the selected item's content"}
       - {id: multi_column, definition: "three or more side-by-side panes"}
       - {id: grid, definition: "a grid of cards, tiles or thumbnails"}
@@ -296,6 +312,8 @@ Measurements:
 - accuracy and confusion pairs per `single_choice` question
 - precision and recall per concept for `multiple_choice` questions
 - the rate of `unclear`, `not_applicable`, `other`, empty lists, and `failed`, per question
+- for each declared conflict, the rate of same-rank contradictions and the side the reference answer supports
+- for each declared implication, the share of implied answers the reference answers confirm
 - request tokens and time per capture
 - the 50-query search evaluation before and after, with taxonomy answers indexed
 
@@ -305,3 +323,4 @@ Comparisons:
 - `visual_description` generated first against generated last
 - greedy sampling against the default sampling
 - `recording_task` from one frame against several frames with the transcript
+- marking same-rank contradictions against asking the model once more, with both conflicting values stated, and keeping the second answer
