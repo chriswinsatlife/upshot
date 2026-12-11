@@ -23,6 +23,7 @@ Coding agents take most screenshots and screen recordings, through whichever aut
 - Supplied ontologies, such as Mobbin's or Nicely Done's screen and flow types, can be loaded as taxonomies.
 - The long-term goal is automatic collection from every browser, computer, and device an agent uses, with Upshot deciding what to keep and the user able to override each decision in either direction.
 - Screenshots taken while testing the user's own apps do not appear in Upshot unless the user includes them.
+- Remote sandboxes are the main source of design references. Agents start them on demand, such as cloud agent sandboxes, Amp orbs, NoMac Macs, the rented Mac, and VMPal virtual machines, and they have nothing installed beforehand and are deleted when the work ends. Capture, the live reads, and the context record happen inside the sandbox, and every capture reaches the Upshot library on the user's Mac.
 
 ## Initial Version
 
@@ -47,7 +48,7 @@ The command behaves as follows.
 - A file that is still being written, such as a recording between `record start` and `record stop`, is collected when the command that finishes it runs through `upshot capture run`.
 - When `COMMAND` produced no file and the adapter finds no image in its output, the command prints a warning and stores nothing.
 
-Like every other `upshot` command, it sends its request over the existing agent socket in `AutomationCommandLine.swift` and needs Upshot running or launchable.
+The command runs on the machine where the capture tool runs, which is usually a remote sandbox with no Upshot app. It installs there in one step on macOS and Linux and does not use the agent socket in `AutomationCommandLine.swift`, which exists only where the Upshot app runs.
 
 ### Adapters
 
