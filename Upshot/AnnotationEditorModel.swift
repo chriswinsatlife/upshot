@@ -250,6 +250,7 @@ final class AnnotationEditorModel {
     }
 
     private var savedSnapshot: EditSnapshot?
+    @ObservationIgnored private var lastInteractionPointer: (location: CGPoint, imageFrame: CGRect, boundaryFrame: CGRect)?
 
     private func currentSnapshot() -> EditSnapshot {
         EditSnapshot(
@@ -284,8 +285,7 @@ final class AnnotationEditorModel {
         engine.pageLimits = Box(topLeft.x, topLeft.y, bottomRight.x - topLeft.x, bottomRight.y - topLeft.y)
     }
 
-    private func pointer(at location: CGPoint) -> PointerInfo {
-        let flags = NSEvent.modifierFlags
+    private func pointer(at location: CGPoint, flags: NSEvent.ModifierFlags = NSEvent.modifierFlags) -> PointerInfo {
         let screenPoint = Vec(location)
         return PointerInfo(
             screenPoint: screenPoint,
@@ -313,11 +313,22 @@ final class AnnotationEditorModel {
     func updateInteraction(to location: CGPoint, imageFrame: CGRect, boundaryFrame: CGRect) {
         guard !isCropping else { return }
         updateViewport(imageFrame: imageFrame)
+        lastInteractionPointer = (location, imageFrame, boundaryFrame)
         engine.pointerMove(pointer(at: drawingLocation(location, in: boundaryFrame)))
         selectedTool = engine.tool
     }
 
+    func modifierFlagsChanged(_ flags: NSEvent.ModifierFlags) {
+        engine.updateCreationArrowDirection(optionHeld: flags.contains(.option))
+        guard !isCropping, let last = lastInteractionPointer else { return }
+        if case .idle = engine.interaction { return }
+        updateViewport(imageFrame: last.imageFrame)
+        engine.pointerMove(pointer(at: drawingLocation(last.location, in: last.boundaryFrame), flags: flags))
+        AppLog.event("annotation", "annotation_modifier_reapplied", fields: ["shift": String(describing: flags.contains(.shift)), "tool": engine.tool.rawValue])
+    }
+
     func endInteraction(at location: CGPoint, imageFrame: CGRect, boundaryFrame: CGRect) {
+        lastInteractionPointer = nil
         guard !isCropping else { return }
         updateViewport(imageFrame: imageFrame)
         let releasePointer = pointer(at: drawingLocation(location, in: boundaryFrame))

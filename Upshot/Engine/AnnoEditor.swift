@@ -129,6 +129,7 @@ final class AnnoEditor {
     var onEditingTextChanged: ((AnnoShapeID?) -> Void)?
 
     var pageLimits: Box?
+    var straightStrokeAnchorIndex: Int?
 
     private(set) var interaction: AnnoInteraction = .idle
     private(set) var brush: Box?

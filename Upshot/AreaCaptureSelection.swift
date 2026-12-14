@@ -92,6 +92,8 @@ final class AreaCaptureSelection {
     private(set) var selfTimerArmed = false
     private(set) var textRecognitionArmed = false
     private(set) var aspect: RecordingAreaAspect?
+    private var shiftHeld = false
+    private var squaredByShift = false
 
     var instruction: String {
         if let status { return status }
@@ -466,13 +468,14 @@ final class AreaCaptureSelection {
         guard !completingSelection else { return }
         pointer = point
         if let start {
-            let rect: CGRect
-            if let aspect, mode.drawsArea {
-                rect = RecordingAreaGeometry.drawn(from: start, to: point, ratio: aspect.ratio, fromCenter: false, in: selectionBounds)
+            let ratio = mode.drawsArea ? aspect?.ratio ?? (shiftHeld ? 1 : nil) : nil
+            squaredByShift = ratio != nil && aspect == nil
+            if let ratio {
+                highlightedRect = constrainedRect(from: start, to: point, ratio: ratio)
             } else {
-                rect = CGRect(x: min(start.x, point.x), y: min(start.y, point.y), width: abs(point.x - start.x), height: abs(point.y - start.y))
+                let rect = CGRect(x: min(start.x, point.x), y: min(start.y, point.y), width: abs(point.x - start.x), height: abs(point.y - start.y))
+                highlightedRect = AreaCaptureSnapshot.pixelAlignedRect(rect, snapshots: snapshots)
             }
-            highlightedRect = AreaCaptureSnapshot.pixelAlignedRect(rect, snapshots: snapshots)
         } else {
             switch mode {
             case .element:
@@ -488,6 +491,28 @@ final class AreaCaptureSelection {
         }
         updateWindowStream()
         redraw()
+    }
+
+    private func constrainedRect(from start: CGPoint, to point: CGPoint, ratio: CGFloat) -> CGRect {
+        let scale = max(snapshots.first { $0.frame.contains(start) }?.scale ?? pixelScale(for: CGRect(origin: start, size: CGSize(width: 1, height: 1))), 1)
+        let anchor = CGPoint(x: (start.x * scale).rounded() / scale, y: (start.y * scale).rounded() / scale)
+        let drawn = RecordingAreaGeometry.drawn(from: anchor, to: point, ratio: ratio, fromCenter: false, in: selectionBounds)
+        let pixelWidth = floor(drawn.width * scale + 0.001)
+        let pixelHeight = ratio == 1 ? pixelWidth : floor(pixelWidth / ratio + 0.5)
+        let width = pixelWidth / scale
+        let height = pixelHeight / scale
+        return CGRect(x: point.x >= anchor.x ? anchor.x : anchor.x - width,
+                      y: point.y >= anchor.y ? anchor.y : anchor.y - height,
+                      width: width, height: height)
+    }
+
+    func modifierFlagsChanged(_ flags: NSEvent.ModifierFlags) {
+        let held = flags.contains(.shift)
+        guard held != shiftHeld else { return }
+        shiftHeld = held
+        guard start != nil, mode.drawsArea, aspect == nil, !completingSelection else { return }
+        AppLog.event("capture", "area_selection_square_constraint_changed", fields: ["enabled": String(describing: held)])
+        move(to: pointer)
     }
 
     private func updateWindowStream() {
@@ -527,6 +552,7 @@ final class AreaCaptureSelection {
         move(to: point)
         guard mode.drawsArea else { return }
         start = point
+        squaredByShift = false
         highlightedRect = nil
         if mode == .recording { status = nil }
         redraw()
@@ -633,7 +659,7 @@ final class AreaCaptureSelection {
         }
         let enrichedSource = target.map { CaptureContextProbe.enrich($0.source, pid: $0.processID) }
         var result = AreaCaptureSelectionResult(kind: kind, rect: rect, snapshots: snapshots, frozen: frozen, source: enrichedSource, cursor: captureCursor)
-        result.skipBackgroundPreset = NSEvent.modifierFlags.contains(.shift)
+        result.skipBackgroundPreset = NSEvent.modifierFlags.contains(.shift) && !squaredByShift
         result.selectionTime = eventTime
         result.capturedAt = Date(timeIntervalSinceNow: eventTime - ProcessInfo.processInfo.systemUptime)
         result.windowIncludesShadow = includeWindowShadow
@@ -831,14 +857,25 @@ final class AreaCaptureSelectionView: NSView {
     }
 
     override func keyDown(with event: NSEvent) { selector.keyDown(event) }
-    override func mouseMoved(with event: NSEvent) { selector.move(to: globalPoint(event)) }
-    override func mouseDragged(with event: NSEvent) { selector.move(to: globalPoint(event)) }
+    override func flagsChanged(with event: NSEvent) { selector.modifierFlagsChanged(event.modifierFlags) }
+    override func mouseMoved(with event: NSEvent) {
+        selector.modifierFlagsChanged(event.modifierFlags)
+        selector.move(to: globalPoint(event))
+    }
+    override func mouseDragged(with event: NSEvent) {
+        selector.modifierFlagsChanged(event.modifierFlags)
+        selector.move(to: globalPoint(event))
+    }
     override func mouseDown(with event: NSEvent) {
         window?.makeKey()
         window?.makeFirstResponder(self)
+        selector.modifierFlagsChanged(event.modifierFlags)
         selector.mouseDown(at: globalPoint(event))
     }
-    override func mouseUp(with event: NSEvent) { selector.mouseUp(at: globalPoint(event), eventTime: event.timestamp) }
+    override func mouseUp(with event: NSEvent) {
+        selector.modifierFlagsChanged(event.modifierFlags)
+        selector.mouseUp(at: globalPoint(event), eventTime: event.timestamp)
+    }
     override func rightMouseDown(with event: NSEvent) { selector.cancel(reason: "right_mouse_down") }
 
     override func draw(_ dirtyRect: NSRect) {

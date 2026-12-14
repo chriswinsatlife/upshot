@@ -159,7 +159,7 @@ struct AnnotationCanvas: View {
                     },
                     onPinch: model.updateCanvasPinch,
                     onEndPinch: model.endCanvasPinch,
-                    onOptionChanged: { model.engine.updateCreationArrowDirection(optionHeld: $0) }
+                    onModifierFlagsChanged: model.modifierFlagsChanged
                 )
             )
             .gesture(interactionGesture(

@@ -138,6 +138,7 @@ extension AnnoEditor {
         props.smoothing = UpshotPreferences.annotationDrawingSmoothing
         props.points = [Vec(0, 0, pointer.isPen ? pointer.pressure : 0.5)]
         let shape = AnnoShape(x: pointer.pagePoint.x, y: pointer.pagePoint.y, castsShadow: UpshotPreferences.annotationObjectShadows, kind: .draw(props))
+        straightStrokeAnchorIndex = nil
         document.add(shape)
         setInteraction(.drawing(id: shape.id, origin: pointer.pagePoint))
     }
@@ -341,9 +342,29 @@ extension AnnoEditor {
                 pointer.pagePoint.y - origin.y,
                 pointer.isPen ? pointer.pressure : 0.5
             )
-            if let last = props.points.last, Vec.distMin(last, local, 0.5) { return }
-            props.points.append(local)
+            guard pointer.shift else {
+                straightStrokeAnchorIndex = nil
+                if let last = props.points.last, Vec.distMin(last, local, 0.5) { return }
+                props.points.append(local)
+                shape.kind = .draw(props)
+                return
+            }
+            let anchorIndex = Swift.min(straightStrokeAnchorIndex ?? props.points.count - 1, props.points.count - 1)
+            straightStrokeAnchorIndex = anchorIndex
+            let anchor = props.points[anchorIndex]
+            let end = axisSnapped(from: anchor, to: local)
+            props.points = Array(props.points[...anchorIndex]) + straightStrokePoints(from: anchor, to: Vec(end.x, end.y, local.z), spacing: Swift.max(1, props.strokeWidth / 2))
             shape.kind = .draw(props)
+        }
+    }
+
+    private func straightStrokePoints(from anchor: Vec, to end: Vec, spacing: Double) -> [Vec] {
+        let length = Vec.dist(anchor, end)
+        guard length >= 0.5 else { return [] }
+        let count = Swift.max(1, Int((length / spacing).rounded(.up)))
+        return (1...count).map { step in
+            let t = Double(step) / Double(count)
+            return Vec(anchor.x + (end.x - anchor.x) * t, anchor.y + (end.y - anchor.y) * t, anchor.z + (end.z - anchor.z) * t)
         }
     }
 
@@ -439,18 +460,37 @@ extension AnnoEditor {
 
     private func updateArrowEnd(id: AnnoShapeID, pointer: PointerInfo) {
         updateCreationArrowDirection(optionHeld: pointer.alt)
+        moveArrowTerminal(id: id, terminal: .end, to: pointer.pagePoint, angleSnapped: pointer.shift, precise: pointer.alt)
+    }
+
+    private func moveArrowTerminal(id: AnnoShapeID, terminal: ArrowTerminal, to pagePoint: Vec, angleSnapped: Bool, precise: Bool) {
         guard let shape = document.shape(id) else { return }
-        var local = document.pointInShapeSpace(shape, pointer.pagePoint)
-        if pointer.shift, let props = shape.arrowProps {
-            local = axisSnapped(from: props.start, to: local)
+        var local = document.pointInShapeSpace(shape, pagePoint)
+        if angleSnapped {
+            for _ in 0..<2 {
+                guard let current = document.shape(id) else { return }
+                let terminals = ArrowShared.terminalsInArrowSpace(document, current, document.arrowBindings(id))
+                local = axisSnapped(from: terminal == .end ? terminals.start : terminals.end, to: document.pointInShapeSpace(current, pagePoint))
+                setArrowTerminal(id: id, terminal: terminal, local: local)
+                bindTerminal(arrowId: id, terminal: terminal, at: current.pageTransform.applyToPoint(local), precise: true)
+                guard let bound = document.shape(id) else { return }
+                let placed = ArrowShared.terminalsInArrowSpace(document, bound, document.arrowBindings(id))
+                if !Vec.distMin(terminal == .end ? placed.end : placed.start, local, 0.5) {
+                    document.removeBinding(arrowId: id, terminal: terminal)
+                    setHintedBinding(nil)
+                }
+            }
+            return
         }
+        setArrowTerminal(id: id, terminal: terminal, local: local)
+        bindTerminal(arrowId: id, terminal: terminal, at: pagePoint, precise: precise)
+    }
+
+    private func setArrowTerminal(id: AnnoShapeID, terminal: ArrowTerminal, local: Vec) {
         document.update(id) { shape in
             guard case var .arrow(props) = shape.kind else { return }
-            props.end = local
+            if terminal == .start { props.start = local } else { props.end = local }
             shape.kind = .arrow(props)
-        }
-        if shape.arrowProps?.isMeasurement != true {
-            bindTerminal(arrowId: id, terminal: .end, at: pointer.pagePoint, precise: pointer.alt)
         }
     }
 
@@ -665,19 +705,9 @@ extension AnnoEditor {
 
         switch handle {
         case .arrowStart:
-            document.update(id) { shape in
-                guard case var .arrow(p) = shape.kind else { return }
-                p.start = local
-                shape.kind = .arrow(p)
-            }
-            bindTerminal(arrowId: id, terminal: .start, at: pointer.pagePoint, precise: pointer.alt)
+            moveArrowTerminal(id: id, terminal: .start, to: pointer.pagePoint, angleSnapped: pointer.shift, precise: pointer.alt)
         case .arrowEnd:
-            document.update(id) { shape in
-                guard case var .arrow(p) = shape.kind else { return }
-                p.end = local
-                shape.kind = .arrow(p)
-            }
-            bindTerminal(arrowId: id, terminal: .end, at: pointer.pagePoint, precise: pointer.alt)
+            moveArrowTerminal(id: id, terminal: .end, to: pointer.pagePoint, angleSnapped: pointer.shift, precise: pointer.alt)
         case .arrowMiddle:
             guard shape.arrowProps?.isMeasurement != true else { return }
             let bindings = document.arrowBindings(id)

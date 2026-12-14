@@ -7,7 +7,7 @@ struct AnnotationCanvasInputHandler: NSViewRepresentable {
     let onBeginPinch: (CGPoint) -> Void
     let onPinch: (CGFloat) -> Void
     let onEndPinch: () -> Void
-    let onOptionChanged: (Bool) -> Void
+    let onModifierFlagsChanged: (NSEvent.ModifierFlags) -> Void
 
     func makeNSView(context: Context) -> InputView {
         let view = InputView()
@@ -21,7 +21,7 @@ struct AnnotationCanvasInputHandler: NSViewRepresentable {
         view.onBeginPinch = onBeginPinch
         view.onPinch = onPinch
         view.onEndPinch = onEndPinch
-        view.onOptionChanged = onOptionChanged
+        view.onModifierFlagsChanged = onModifierFlagsChanged
     }
 
     static func dismantleNSView(_ view: InputView, coordinator: ()) { view.detach() }
@@ -32,7 +32,7 @@ struct AnnotationCanvasInputHandler: NSViewRepresentable {
         var onBeginPinch: ((CGPoint) -> Void)?
         var onPinch: ((CGFloat) -> Void)?
         var onEndPinch: (() -> Void)?
-        var onOptionChanged: ((Bool) -> Void)?
+        var onModifierFlagsChanged: ((NSEvent.ModifierFlags) -> Void)?
 
         private lazy var magnifier: NSMagnificationGestureRecognizer = {
             let recognizer = NSMagnificationGestureRecognizer(target: self, action: #selector(magnifyCanvas(_:)))
@@ -54,7 +54,7 @@ struct AnnotationCanvasInputHandler: NSViewRepresentable {
                 guard let self else { return event }
                 if event.type == .flagsChanged {
                     if self.window?.isKeyWindow == true {
-                        self.onOptionChanged?(event.modifierFlags.contains(.option))
+                        self.onModifierFlagsChanged?(event.modifierFlags)
                     }
                     return event
                 }
