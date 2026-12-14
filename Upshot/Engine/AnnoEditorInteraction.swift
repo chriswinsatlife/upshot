@@ -352,7 +352,9 @@ extension AnnoEditor {
             let anchorIndex = Swift.min(straightStrokeAnchorIndex ?? props.points.count - 1, props.points.count - 1)
             straightStrokeAnchorIndex = anchorIndex
             let anchor = props.points[anchorIndex]
-            let end = axisSnapped(from: anchor, to: local)
+            let snapped = axisSnapped(from: anchor, to: local)
+            let fitted = pointWithinPageLimits(from: Vec(origin.x + anchor.x, origin.y + anchor.y), toward: Vec(origin.x + snapped.x, origin.y + snapped.y))
+            let end = Vec(fitted.x - origin.x, fitted.y - origin.y)
             props.points = Array(props.points[...anchorIndex]) + straightStrokePoints(from: anchor, to: Vec(end.x, end.y, local.z), spacing: Swift.max(1, props.strokeWidth / 2))
             shape.kind = .draw(props)
         }
@@ -419,7 +421,12 @@ extension AnnoEditor {
         var h = abs(pointer.pagePoint.y - origin.y)
 
         if pointer.shift {
-            let side = Swift.max(w, h)
+            var side = Swift.max(w, h)
+            if let limits = pageLimits {
+                let availableWidth = pointer.pagePoint.x < origin.x ? origin.x - limits.minX : limits.maxX - origin.x
+                let availableHeight = pointer.pagePoint.y < origin.y ? origin.y - limits.minY : limits.maxY - origin.y
+                side = Swift.max(0, Swift.min(side, availableWidth, availableHeight))
+            }
             minX = pointer.pagePoint.x < origin.x ? origin.x - side : origin.x
             minY = pointer.pagePoint.y < origin.y ? origin.y - side : origin.y
             w = side
@@ -470,7 +477,10 @@ extension AnnoEditor {
             for _ in 0..<2 {
                 guard let current = document.shape(id) else { return }
                 let terminals = ArrowShared.terminalsInArrowSpace(document, current, document.arrowBindings(id))
-                local = axisSnapped(from: terminal == .end ? terminals.start : terminals.end, to: document.pointInShapeSpace(current, pagePoint))
+                let anchor = terminal == .end ? terminals.start : terminals.end
+                let snapped = axisSnapped(from: anchor, to: document.pointInShapeSpace(current, pagePoint))
+                let fitted = pointWithinPageLimits(from: current.pageTransform.applyToPoint(anchor), toward: current.pageTransform.applyToPoint(snapped))
+                local = document.pointInShapeSpace(current, fitted)
                 setArrowTerminal(id: id, terminal: terminal, local: local)
                 bindTerminal(arrowId: id, terminal: terminal, at: current.pageTransform.applyToPoint(local), precise: true)
                 guard let bound = document.shape(id) else { return }
@@ -492,6 +502,19 @@ extension AnnoEditor {
             if terminal == .start { props.start = local } else { props.end = local }
             shape.kind = .arrow(props)
         }
+    }
+
+    private func pointWithinPageLimits(from anchor: Vec, toward point: Vec) -> Vec {
+        guard let limits = pageLimits else { return point }
+        let dx = point.x - anchor.x
+        let dy = point.y - anchor.y
+        var fraction = 1.0
+        if dx > 0, point.x > limits.maxX { fraction = Swift.min(fraction, (limits.maxX - anchor.x) / dx) }
+        if dx < 0, point.x < limits.minX { fraction = Swift.min(fraction, (limits.minX - anchor.x) / dx) }
+        if dy > 0, point.y > limits.maxY { fraction = Swift.min(fraction, (limits.maxY - anchor.y) / dy) }
+        if dy < 0, point.y < limits.minY { fraction = Swift.min(fraction, (limits.minY - anchor.y) / dy) }
+        fraction = Swift.max(0, fraction)
+        return Vec(anchor.x + dx * fraction, anchor.y + dy * fraction, point.z)
     }
 
     private func axisSnapped(from anchor: Vec, to point: Vec) -> Vec {
