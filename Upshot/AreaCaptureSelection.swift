@@ -18,7 +18,6 @@ struct AreaCaptureSelectionResult {
     let frozen: Bool
     let source: CaptureSource?
     var cursor: ScreenshotCursorSnapshot?
-    var skipBackgroundPreset = false
     var capturedAt = Date()
     var composedImage: CGImage?
     var selectionTime: TimeInterval?
@@ -93,7 +92,6 @@ final class AreaCaptureSelection {
     private(set) var textRecognitionArmed = false
     private(set) var aspect: RecordingAreaAspect?
     private var shiftHeld = false
-    private var squaredByShift = false
 
     var instruction: String {
         if let status { return status }
@@ -469,7 +467,6 @@ final class AreaCaptureSelection {
         pointer = point
         if let start {
             let ratio = mode.drawsArea ? aspect?.ratio ?? (shiftHeld ? 1 : nil) : nil
-            squaredByShift = ratio != nil && aspect == nil
             if let ratio {
                 highlightedRect = constrainedRect(from: start, to: point, ratio: ratio)
             } else {
@@ -552,7 +549,6 @@ final class AreaCaptureSelection {
         move(to: point)
         guard mode.drawsArea else { return }
         start = point
-        squaredByShift = false
         highlightedRect = nil
         if mode == .recording { status = nil }
         redraw()
@@ -659,7 +655,6 @@ final class AreaCaptureSelection {
         }
         let enrichedSource = target.map { CaptureContextProbe.enrich($0.source, pid: $0.processID) }
         var result = AreaCaptureSelectionResult(kind: kind, rect: rect, snapshots: snapshots, frozen: frozen, source: enrichedSource, cursor: captureCursor)
-        result.skipBackgroundPreset = NSEvent.modifierFlags.contains(.shift) && !squaredByShift
         result.selectionTime = eventTime
         result.capturedAt = Date(timeIntervalSinceNow: eventTime - ProcessInfo.processInfo.systemUptime)
         result.windowIncludesShadow = includeWindowShadow

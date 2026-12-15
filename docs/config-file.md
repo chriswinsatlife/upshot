@@ -129,7 +129,7 @@ Remembered display geometry must match the attached displays before previous-are
 - `screenshotAskForName`: Boolean, default false.
 - `screenshotClipboardMode`: string, default `both`; values `file`, `image`, and `both`.
 
-Shift at capture confirmation skips the automatic annotation background. With a self-timer, Shift is read at the shutter. Screenshot output changes run before history import, naming, automatic copying, saving, and sharing. Capture Text bypasses screenshot output processing.
+Screenshot output changes run before history import, naming, automatic copying, saving, and sharing. Capture Text bypasses screenshot output processing.
 
 ## Recognition Preferences
 

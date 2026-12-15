@@ -43,7 +43,6 @@ final class ScreenshotManager {
             bounds: window.frame,
             sourceScale: snapshot.scale,
             cursor: nil,
-            skipBackgroundPreset: false,
             capturedAt: Date()
         )
         return try writeAreaImage(snapshot.image, scale: snapshot.scale)
@@ -70,7 +69,6 @@ final class ScreenshotManager {
             bounds: CGRect(origin: topLeft, size: rect.size),
             sourceScale: scale,
             cursor: ScreenshotCursorService.snapshot(),
-            skipBackgroundPreset: false,
             capturedAt: Date()
         )
         return try writeAreaImage(image, scale: scale)
@@ -150,7 +148,7 @@ final class ScreenshotManager {
         default: captureType = .area
         }
         lastCaptureMetadata = ScreenshotCaptureMetadata(captureType: captureType, bounds: bounds, sourceScale: scale,
-                                                        cursor: delayedCursor, skipBackgroundPreset: delaySeconds > 0 ? NSEvent.modifierFlags.contains(.shift) : selection.skipBackgroundPreset,
+                                                        cursor: delayedCursor,
                                                         capturedAt: delaySeconds > 0 ? Date() : selection.capturedAt)
         let outputImage: CGImage
         if case .fullscreen(let displayID) = selection.kind {
@@ -174,7 +172,7 @@ final class ScreenshotManager {
         }
         do {
             let snapshots = try await AreaCaptureSnapshot.captureAll()
-            let selection = AreaCaptureSelectionResult(kind: .area, rect: rect, snapshots: snapshots, frozen: true, source: AreaCaptureSelection.captureSource(in: rect), cursor: ScreenshotCursorService.snapshot(), skipBackgroundPreset: NSEvent.modifierFlags.contains(.shift))
+            let selection = AreaCaptureSelectionResult(kind: .area, rect: rect, snapshots: snapshots, frozen: true, source: AreaCaptureSelection.captureSource(in: rect), cursor: ScreenshotCursorService.snapshot())
             AppLog.event("capture", "previous_screenshot_area_capture_started")
             return try await capture(selection, includeShadow: false, delaySeconds: delaySeconds)
         } catch is CancellationError {

@@ -337,7 +337,7 @@ final class CaptureCoordinator {
             let processedURL = try await ScreenshotOutputService.processCapture(
                 at: url, captureType: metadata.captureType, appName: source?.appName ?? "Upshot",
                 displayID: displayID, captureBounds: metadata.bounds, sourceScale: metadata.sourceScale,
-                cursor: metadata.cursor, skipBackgroundPreset: metadata.skipBackgroundPreset, capturedAt: metadata.capturedAt
+                cursor: metadata.cursor, capturedAt: metadata.capturedAt
             )
             let result = finishCapture(url: processedURL, displayID: displayID, source: source, presentsPreview: presentsPreview)
             AppLog.event("capture", "capture_completed", fields: ["operation_id": operationID, "type": metadata.captureType.rawValue, "outcome": "success", "duration": String(describing: started.duration(to: .now))])
