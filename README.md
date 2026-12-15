@@ -399,7 +399,7 @@ While this setting is enabled, a reminder below the pre-record bar warns that Up
 Requirements:
 
 - macOS 26.4 or newer
-- Xcode 26.4 beta toolchain
+- Xcode 27.2 toolchain
 
 Xcode resolves the Sparkle and DockProgress package dependencies automatically.
 

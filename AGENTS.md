@@ -18,7 +18,7 @@ Run `scripts/linux-check.sh` on the Linux orb before starting a Mac. `.agents/se
 
 - Type checking and building the app with `xcodebuild`, the UyuniLiveState tests (`swift test` in `Packages/UyuniLiveState`), and the other `scripts/check-*` and `scripts/verify-*` programs, which import AppKit, AVFoundation, Metal, or ScreenCaptureKit.
 - Anything that runs the app: capture, recording, Quick Access, the editors, Settings, permission prompts, and screenshots of the interface.
-- `.xcode-version` pins Xcode 26.4, which selects the `macos-27` Mac image. Its default Xcode built `Upshot Dev` cleanly; if a build fails on Xcode 27, retry with its Xcode 26.6 (`DEVELOPER_DIR=/Applications/Xcode_26.6.app/Contents/Developer`, after checking the path with `ls /Applications`), the closest to Xcode 26.4.
+- `.xcode-version` pins Xcode 27.2, the default Xcode on the `macos-27` Mac image. If a build fails on Xcode 27.2, retry with that image's Xcode 26.6 (`DEVELOPER_DIR=/Applications/Xcode_26.6.app/Contents/Developer`, after checking the path with `ls /Applications`).
 - Build `Upshot Dev` with `-derivedDataPath build-dd` and ad hoc signing (`CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO`).
 - For interface iteration, use `scripts/macos_hot_reload.sh build`, `launch`, and `wait` as described in `docs/development.md` instead of rebuilding and relaunching after each method-body edit. Rebuild only after structural edits, then use the normal build for the final check.
 
