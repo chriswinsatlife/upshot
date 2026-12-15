@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+swift_version=6.4.3
+swiftly_home="$HOME/.local/share/swiftly"
+
+echo "== System packages"
+missing=()
+command -v ld.gold >/dev/null || missing+=(binutils-gold)
+command -v gpg >/dev/null || missing+=(gnupg)
+for package in libedit-dev pkg-config zip; do
+    dpkg -s "$package" >/dev/null 2>&1 || missing+=("$package")
+done
+if ((${#missing[@]})); then
+    time sudo apt-get update -q
+    time sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q "${missing[@]}"
+fi
+
+echo "== swiftly"
+if [ ! -x "$swiftly_home/bin/swiftly" ]; then
+    download="$(mktemp -d)"
+    time curl -fsSL --compressed -o "$download/swiftly.tar.gz" "https://download.swift.org/swiftly/linux/swiftly-$(uname -m).tar.gz"
+    tar -xzf "$download/swiftly.tar.gz" -C "$download"
+    "$download/swiftly" init --quiet-shell-followup --assume-yes --skip-install
+    rm -rf "$download"
+fi
+
+echo "== Swift $swift_version"
+set +u
+. "$swiftly_home/env.sh"
+set -u
+if ! "$swiftly_home/bin/swift" --version 2>/dev/null | grep -F "swift-$swift_version-RELEASE" >/dev/null; then
+    (cd "$HOME" && time swiftly install "$swift_version" --use --assume-yes)
+fi
+"$swiftly_home/bin/swift" --version
