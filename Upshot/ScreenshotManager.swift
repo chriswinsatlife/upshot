@@ -17,7 +17,7 @@ final class ScreenshotManager {
 
 
     func captureFullscreen(displayID: CGDirectDisplayID?) async -> URL? {
-        let metadata = ScreenshotCaptureMetadata(captureType: .fullscreen)
+        let metadata = ScreenshotCaptureMetadata(captureType: .fullscreen, skipBackgroundPreset: ScreenshotBackgroundSkipKey.isHeld(ignoringShortcutFor: .fullscreen))
         let displayIndex = Self.screencaptureDisplayIndex(for: displayID)
         guard let url = await runScreencapture(args: ["-D", "\(displayIndex)"] + ScreenshotCursorService.noninteractiveCaptureArguments) else { return nil }
 
@@ -149,6 +149,7 @@ final class ScreenshotManager {
         }
         lastCaptureMetadata = ScreenshotCaptureMetadata(captureType: captureType, bounds: bounds, sourceScale: scale,
                                                         cursor: delayedCursor,
+                                                        skipBackgroundPreset: delaySeconds > 0 ? ScreenshotBackgroundSkipKey.isHeld() : selection.skipBackgroundPreset,
                                                         capturedAt: delaySeconds > 0 ? Date() : selection.capturedAt)
         let outputImage: CGImage
         if case .fullscreen(let displayID) = selection.kind {
@@ -172,7 +173,7 @@ final class ScreenshotManager {
         }
         do {
             let snapshots = try await AreaCaptureSnapshot.captureAll()
-            let selection = AreaCaptureSelectionResult(kind: .area, rect: rect, snapshots: snapshots, frozen: true, source: AreaCaptureSelection.captureSource(in: rect), cursor: ScreenshotCursorService.snapshot())
+            let selection = AreaCaptureSelectionResult(kind: .area, rect: rect, snapshots: snapshots, frozen: true, source: AreaCaptureSelection.captureSource(in: rect), cursor: ScreenshotCursorService.snapshot(), skipBackgroundPreset: ScreenshotBackgroundSkipKey.isHeld(ignoringShortcutFor: .previousArea))
             AppLog.event("capture", "previous_screenshot_area_capture_started")
             return try await capture(selection, includeShadow: false, delaySeconds: delaySeconds)
         } catch is CancellationError {

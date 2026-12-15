@@ -45,9 +45,9 @@ enum StateRenderSource {
             ("enum Kind {", 6),
             ("final class AreaCaptureSelection {", 46),
             ("struct WindowTarget {", 49),
-            ("private final class AreaCaptureSelectionPanel: NSPanel {", 812),
-            ("final class AreaCaptureSelectionView: NSView {", 817),
-            ("private final class AreaCaptureInstructionHostingView: NSHostingView<AreaCaptureInstructionHint> {", 907),
+            ("private final class AreaCaptureSelectionPanel: NSPanel {", 809),
+            ("final class AreaCaptureSelectionView: NSView {", 814),
+            ("private final class AreaCaptureInstructionHostingView: NSHostingView<AreaCaptureInstructionHint> {", 904),
         ],
         "Upshot/AreaSelectionSettingsSection.swift": [
             ("struct AreaSelectionSettingsSection: View {", 3),

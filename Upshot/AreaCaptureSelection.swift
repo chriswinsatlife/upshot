@@ -18,6 +18,7 @@ struct AreaCaptureSelectionResult {
     let frozen: Bool
     let source: CaptureSource?
     var cursor: ScreenshotCursorSnapshot?
+    var skipBackgroundPreset = false
     var capturedAt = Date()
     var composedImage: CGImage?
     var selectionTime: TimeInterval?
@@ -655,6 +656,7 @@ final class AreaCaptureSelection {
         }
         let enrichedSource = target.map { CaptureContextProbe.enrich($0.source, pid: $0.processID) }
         var result = AreaCaptureSelectionResult(kind: kind, rect: rect, snapshots: snapshots, frozen: frozen, source: enrichedSource, cursor: captureCursor)
+        result.skipBackgroundPreset = ScreenshotBackgroundSkipKey.isHeld()
         result.selectionTime = eventTime
         result.capturedAt = Date(timeIntervalSinceNow: eventTime - ProcessInfo.processInfo.systemUptime)
         result.windowIncludesShadow = includeWindowShadow

@@ -2,8 +2,12 @@ import CoreGraphics
 import Foundation
 
 enum ScreenshotBackgroundService {
-    static func presetSettings() throws -> AnnotationBackgroundSettings? {
+    static func presetSettings(skipPreset: Bool) throws -> AnnotationBackgroundSettings? {
         guard UpshotPreferences.screenshotApplyBackgroundPreset else { return nil }
+        guard !skipPreset else {
+            AppLog.event("capture", "screenshot_output_background_preset_skipped", fields: ["key": UpshotPreferences.screenshotBackgroundSkipKey.rawValue])
+            return nil
+        }
         let store = AnnotationBackgroundPresetStore.shared
         let selectedID = UUID(uuidString: UpshotPreferences.screenshotBackgroundPresetID)
         guard let preset = selectedID.flatMap({ store.preset(id: $0) }) ?? (selectedID == nil ? store.activePreset : nil),

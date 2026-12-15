@@ -41,6 +41,7 @@ extension AutomationPreferenceDefinition {
             values[key] = Self(defaultValue: .array([]), arrayKind: .strings)
         }
         values[UpshotPreferences.screenshotBackgroundPresetIDKey] = Self(defaultValue: "")
+        values[UpshotPreferences.screenshotBackgroundSkipKeyKey] = Self(defaultValue: "off", choices: ScreenshotBackgroundSkipKey.allCases.map(\.rawValue))
         values[UpshotPreferences.screenshotWindowBackgroundKey] = Self(defaultValue: "original", choices: WindowScreenshotBackgroundMode.allCases.map(\.rawValue))
         values[UpshotPreferences.screenshotWindowWallpaperPathKey] = Self(defaultValue: "")
         values[UpshotPreferences.screenshotWindowPaddingKey] = Self(defaultValue: 32, range: 0...256)

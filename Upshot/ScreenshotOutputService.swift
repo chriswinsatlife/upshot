@@ -11,6 +11,7 @@ enum ScreenshotOutputService {
         captureBounds: CGRect? = nil,
         sourceScale: CGFloat? = nil,
         cursor: ScreenshotCursorSnapshot? = nil,
+        skipBackgroundPreset: Bool,
         capturedAt: Date = Date()
     ) async throws -> URL {
         let processingURL = url.deletingLastPathComponent().appendingPathComponent("Upshot_processing_\(UUID().uuidString).png")
@@ -21,7 +22,7 @@ enum ScreenshotOutputService {
                 scaleToOneX: UpshotPreferences.screenshotScaleToOneX,
                 addBorder: UpshotPreferences.screenshotBorder
             )
-            let preset = try ScreenshotBackgroundService.presetSettings()
+            let preset = try ScreenshotBackgroundService.presetSettings(skipPreset: skipBackgroundPreset)
             let windowBackground = captureType == .window
                 ? try ScreenshotWindowBackgroundService.configuration(displayID: displayID)
                 : nil

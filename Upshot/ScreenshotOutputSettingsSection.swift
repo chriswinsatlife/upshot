@@ -198,6 +198,7 @@ struct WindowScreenshotSettingsSection: View {
 struct ScreenshotBackgroundPresetSettingsSection: View {
     @AppStorage(UpshotPreferences.screenshotApplyBackgroundPresetKey) private var applyBackgroundPreset = false
     @AppStorage(UpshotPreferences.screenshotBackgroundPresetIDKey) private var backgroundPresetID = ""
+    @AppStorage(UpshotPreferences.screenshotBackgroundSkipKeyKey) private var backgroundSkipKey = ScreenshotBackgroundSkipKey.off.rawValue
     @State private var presetStore = AnnotationBackgroundPresetStore.shared
 
     private var presetSelection: Binding<String?> {
@@ -223,6 +224,13 @@ struct ScreenshotBackgroundPresetSettingsSection: View {
                 ForEach(presetStore.presets) { preset in
                     Text(preset.name).tag(String?.some(preset.id.uuidString))
                         .disabled(preset.hasMissingWallpaper)
+                }
+            }
+            if applyBackgroundPreset {
+                InterfacePickerRow("Hold to skip background", selection: $backgroundSkipKey) {
+                    ForEach(ScreenshotBackgroundSkipKey.allCases) { key in
+                        Text(key.title).tag(key.rawValue)
+                    }
                 }
             }
         }

@@ -8,6 +8,7 @@ extension UpshotPreferences {
     static let screenshotShowCursorKey = "screenshotShowCursor"
     static let screenshotApplyBackgroundPresetKey = "screenshotApplyBackgroundPreset"
     static let screenshotBackgroundPresetIDKey = "screenshotBackgroundPresetID"
+    static let screenshotBackgroundSkipKeyKey = "screenshotBackgroundSkipKey"
     static let screenshotWindowBackgroundKey = "screenshotWindowBackground"
     static let screenshotWindowWallpaperPathKey = "screenshotWindowWallpaperPath"
     static let screenshotWindowPaddingKey = "screenshotWindowPadding"
@@ -43,6 +44,10 @@ extension UpshotPreferences {
 
     static var screenshotBackgroundPresetID: String {
         UpshotStorage.defaults.string(forKey: screenshotBackgroundPresetIDKey) ?? ""
+    }
+
+    static var screenshotBackgroundSkipKey: ScreenshotBackgroundSkipKey {
+        ScreenshotBackgroundSkipKey(rawValue: UpshotStorage.defaults.string(forKey: screenshotBackgroundSkipKeyKey) ?? "") ?? .off
     }
 
     static var screenshotWindowBackground: WindowScreenshotBackgroundMode {

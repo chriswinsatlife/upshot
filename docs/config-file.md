@@ -120,6 +120,7 @@ Remembered display geometry must match the attached displays before previous-are
 - `screenshotShowCursor`: Boolean, default false.
 - `screenshotApplyBackgroundPreset`: Boolean, default false.
 - `screenshotBackgroundPresetID`: string, default empty; empty selects the active annotation background preset, otherwise a saved preset UUID.
+- `screenshotBackgroundSkipKey`: string, default `off`; values `off`, `option`, and `command`. Holding the selected key when a screenshot is taken saves that screenshot without the background preset.
 - `screenshotWindowBackground`: string, default `original`; values `original`, `wallpaper`, `customWallpaper`, and `transparent`.
 - `screenshotWindowWallpaperPath`: string, default empty; the custom wallpaper image path. Home-relative paths expand on import and use `~` on export.
 - `screenshotWindowPadding`: number from zero through 256 points, default 32; applies when window background differs from `original`.
@@ -128,6 +129,8 @@ Remembered display geometry must match the attached displays before previous-are
 - `screenshotFilenameCounter`: nonnegative integer, default zero; increments once during filename generation for each processed screenshot.
 - `screenshotAskForName`: Boolean, default false.
 - `screenshotClipboardMode`: string, default `both`; values `file`, `image`, and `both`.
+
+The skip key is read when a selection is confirmed, or at the shutter with a self-timer. A fullscreen capture, or a previous-area capture without a self-timer, ignores the skip key when that key is part of the capture's own keyboard shortcut. Scrolling captures ignore the skip key.
 
 Screenshot output changes run before history import, naming, automatic copying, saving, and sharing. Capture Text bypasses screenshot output processing.
 

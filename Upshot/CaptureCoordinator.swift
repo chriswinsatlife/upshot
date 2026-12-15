@@ -68,7 +68,7 @@ final class CaptureCoordinator {
     @discardableResult
     func captureScrollingAwaiting(selection: AreaCaptureSelectionResult? = nil) async -> URL? {
         guard let result = await ScrollingCaptureSession.shared.capture(selection: selection) else { return nil }
-        return await processAndFinishCapture(url: result.url, displayID: result.displayID, source: result.source)
+        return await processAndFinishCapture(url: result.url, displayID: result.displayID, source: result.source, skipBackgroundPreset: false)
     }
 
     func captureSmartElement() {
@@ -329,7 +329,7 @@ final class CaptureCoordinator {
 
     @discardableResult
     @MainActor
-    private func processAndFinishCapture(url: URL, displayID: CGDirectDisplayID?, source: CaptureSource?, presentsPreview: Bool = true) async -> URL? {
+    private func processAndFinishCapture(url: URL, displayID: CGDirectDisplayID?, source: CaptureSource?, presentsPreview: Bool = true, skipBackgroundPreset: Bool? = nil) async -> URL? {
         let operationID = UUID().uuidString
         let started = ContinuousClock.now
         let metadata = ScreenshotManager.shared.lastCaptureMetadata
@@ -337,7 +337,7 @@ final class CaptureCoordinator {
             let processedURL = try await ScreenshotOutputService.processCapture(
                 at: url, captureType: metadata.captureType, appName: source?.appName ?? "Upshot",
                 displayID: displayID, captureBounds: metadata.bounds, sourceScale: metadata.sourceScale,
-                cursor: metadata.cursor, capturedAt: metadata.capturedAt
+                cursor: metadata.cursor, skipBackgroundPreset: skipBackgroundPreset ?? metadata.skipBackgroundPreset, capturedAt: metadata.capturedAt
             )
             let result = finishCapture(url: processedURL, displayID: displayID, source: source, presentsPreview: presentsPreview)
             AppLog.event("capture", "capture_completed", fields: ["operation_id": operationID, "type": metadata.captureType.rawValue, "outcome": "success", "duration": String(describing: started.duration(to: .now))])
