@@ -15,8 +15,11 @@ nonisolated enum CaptureContextProbe {
 
     static func enrich(_ source: CaptureSource, pid: pid_t?) -> CaptureSource {
         var enriched = source
-        if let pid, pid > 0, pid != getpid(), AXIsProcessTrusted() {
+        let accessibilityTrusted = AXIsProcessTrusted()
+        var accessibilityWindowFound = false
+        if let pid, pid > 0, pid != getpid(), accessibilityTrusted {
             let ax = readAXContext(pid: pid, source: source)
+            accessibilityWindowFound = ax.windowFound
             if let url = ax.url {
                 enriched.url = url
                 enriched.domain = normalizedDomain(from: url)
@@ -33,6 +36,15 @@ nonisolated enum CaptureContextProbe {
             enriched.repoRoot = git.repoRoot
             enriched.gitBranch = git.branch
         }
+        AppLog.event("capture", "capture_context_probed", fields: [
+            "bundle_id": source.bundleIdentifier ?? "",
+            "accessibility_trusted": String(accessibilityTrusted),
+            "accessibility_window_found": String(accessibilityWindowFound),
+            "is_browser": String(isBrowser(source)),
+            "has_url": String(enriched.url != nil),
+            "has_document_path": String(enriched.documentPath != nil),
+            "has_repo": String(enriched.repoName != nil),
+        ])
         return enriched
     }
 
@@ -136,12 +148,12 @@ nonisolated enum CaptureContextProbe {
         return browserHints.contains { id.contains($0) || name.contains($0) }
     }
 
-    private static func readAXContext(pid: pid_t, source: CaptureSource) -> (url: String?, documentPath: String?) {
+    private static func readAXContext(pid: pid_t, source: CaptureSource) -> (windowFound: Bool, url: String?, documentPath: String?) {
         let appElement = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(appElement, axTimeoutSeconds)
 
         guard let window = targetWindow(of: appElement, expectedTitle: source.windowTitle) else {
-            return (nil, nil)
+            return (false, nil, nil)
         }
         AXUIElementSetMessagingTimeout(window, axTimeoutSeconds)
 
@@ -160,7 +172,7 @@ nonisolated enum CaptureContextProbe {
             foundURL = findBrowserURL(in: window)
         }
 
-        return (foundURL, foundPath)
+        return (true, foundURL, foundPath)
     }
 
     private static func targetWindow(of appElement: AXUIElement, expectedTitle: String?) -> AXUIElement? {
