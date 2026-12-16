@@ -65,4 +65,25 @@ struct LiveStatePrivateBundleTests {
         #expect(replaced.created)
         #expect(FileManager.default.fileExists(atPath: replaced.bundle.appendingPathComponent("Contents/Info.plist").path))
     }
+
+    @Test func aCaptureLaunchConfigurationIsPrivateAndVerifiedOnReuse() throws {
+        defer { cleanUp() }
+        let sourceInfo = source.appendingPathComponent("Contents/Info.plist")
+        let original = try Data(contentsOf: sourceInfo)
+        let launchInfo = try PropertyListSerialization.data(
+            fromPropertyList: ["LSBackgroundOnly": true],
+            format: .xml,
+            options: 0
+        )
+        let first = try LiveStatePrivateBundle.prepareCopy(of: source, in: root, launchInfo: launchInfo)
+        close(first.lockDescriptor)
+        let capturedInfo = first.bundle.appendingPathComponent("Contents/Info.plist")
+        #expect(try Data(contentsOf: capturedInfo) == launchInfo)
+        #expect(try Data(contentsOf: sourceInfo) == original)
+        try original.write(to: capturedInfo, options: .atomic)
+        let replacement = try LiveStatePrivateBundle.prepareCopy(of: source, in: root, launchInfo: launchInfo)
+        defer { close(replacement.lockDescriptor) }
+        #expect(try Data(contentsOf: replacement.bundle.appendingPathComponent("Contents/Info.plist")) == launchInfo)
+        #expect(try Data(contentsOf: sourceInfo) == original)
+    }
 }

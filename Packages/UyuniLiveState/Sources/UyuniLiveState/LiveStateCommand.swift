@@ -5,8 +5,11 @@ enum LiveStateModifier: String, CaseIterable, Sendable {
     case control
 }
 
-enum LiveStateCommand: Equatable, Sendable {
+indirect enum LiveStateCommand: Equatable, Sendable {
     case present(String)
+    case slotPresent(slot: String, state: String)
+    case slotClose(slot: String)
+    case slotInput(slot: String, command: LiveStateCommand)
     case click(x: Double, y: Double)
     case mouseDown(x: Double, y: Double)
     case mouseDragged(x: Double, y: Double)
@@ -16,6 +19,7 @@ enum LiveStateCommand: Equatable, Sendable {
     case scroll(x: Double, y: Double, deltaX: Double, deltaY: Double)
     case key(name: String, modifiers: [LiveStateModifier])
     case type(String)
+    case describe
     case quit
 
     static let functionKeyNames: Set<String> = ["return", "escape", "tab", "delete", "space", "up", "down", "left", "right"]
@@ -23,6 +27,9 @@ enum LiveStateCommand: Equatable, Sendable {
     var word: String {
         switch self {
         case .present: "present"
+        case .slotPresent: "slot_present"
+        case .slotClose: "slot_close"
+        case .slotInput(_, let command): command.word
         case .click: "click"
         case .mouseDown: "mouse_down"
         case .mouseDragged: "mouse_dragged"
@@ -32,6 +39,7 @@ enum LiveStateCommand: Equatable, Sendable {
         case .scroll: "scroll"
         case .key: "key"
         case .type: "type"
+        case .describe: "describe"
         case .quit: "quit"
         }
     }
@@ -58,6 +66,40 @@ extension LiveStateCommand {
         switch word {
         case "quit":
             return arguments.isEmpty ? .command(.quit) : malformed()
+        case "describe":
+            return arguments.isEmpty ? .command(.describe) : malformed()
+        case "slot":
+            guard arguments.count >= 2 else { return malformed() }
+            let slotId = arguments[0]
+            guard !slotId.isEmpty, !slotId.contains(where: \.isWhitespace) else { return malformed() }
+            let subword = arguments[1]
+            if subword == "present" {
+                guard arguments.count == 3 else { return .rejectedPresent(reason: "The slot present command needs exactly one slot id and one state name.") }
+                return .command(.slotPresent(slot: slotId, state: arguments[2]))
+            }
+            if subword == "close" {
+                guard arguments.count == 2 else { return malformed() }
+                return .command(.slotClose(slot: slotId))
+            }
+            // Extract remainder after "slot <slotId> " preserving spaces for `type`.
+            let afterSlotKeyword = line.drop { $0 == " " }.dropFirst(word.count).drop { $0 == " " }
+            let afterSlotId = afterSlotKeyword.dropFirst(slotId.count).dropFirst()
+            guard !afterSlotId.isEmpty else { return malformed() }
+            switch parse(String(afterSlotId)) {
+            case .command(let inner):
+                switch inner {
+                case .present, .slotPresent, .slotClose, .slotInput, .quit:
+                    return malformed()
+                default:
+                    return .command(.slotInput(slot: slotId, command: inner))
+                }
+            case .rejectedPresent(let reason):
+                return .rejectedPresent(reason: reason)
+            case .ignored(let reason):
+                return .ignored(reason: reason)
+            case .empty:
+                return malformed()
+            }
         case "present":
             guard arguments.count == 1 else { return .rejectedPresent(reason: "The present command needs exactly one state name.") }
             return .command(.present(arguments[0]))

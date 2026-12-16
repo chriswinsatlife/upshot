@@ -28,6 +28,14 @@ open class LiveStatePanel: NSPanel {
 @MainActor
 enum LiveStateWindowPlacement {
     nonisolated static let desktopLevel = Int(CGWindowLevelForKey(.desktopWindow))
+    nonisolated static let dedicatedDisplayEnvironmentKey = "UYUNI_LIVE_STATE_DEDICATED_DISPLAY"
+    nonisolated static let dedicatedDisplay: Bool = {
+        #if DEBUG
+        return ProcessInfo.processInfo.environment[dedicatedDisplayEnvironmentKey] == "1"
+        #else
+        return false
+        #endif
+    }()
     static var belowDesktopLevel: NSWindow.Level { NSWindow.Level(rawValue: desktopLevel - 1) }
     private static var installedGuards: [String] = []
 
@@ -105,6 +113,13 @@ enum LiveStateWindowPlacement {
     }
 
     static func prepare(_ window: NSWindow, appearance: LiveStateAppearance) throws {
+        if dedicatedDisplay {
+            window.isReleasedWhenClosed = false
+            window.animationBehavior = .none
+            window.hidesOnDeactivate = false
+            window.appearance = NSAppearance(named: appearance.appearanceName)
+            return
+        }
         if window.isVisible, window.level.rawValue >= desktopLevel {
             throw LiveStateFailure("Window \(window.windowNumber) of class \(type(of: window)) was already ordered in at level \(window.level.rawValue) when the app handed it to the live state package; build windows without ordering them in.")
         }
@@ -122,7 +137,7 @@ enum LiveStateWindowPlacement {
     static func orderIn(_ stack: [NSWindow]) {
         for (index, window) in stack.enumerated() {
             if index == 0 {
-                window.orderBack(nil)
+                if dedicatedDisplay { window.orderFrontRegardless() } else { window.orderBack(nil) }
             } else {
                 window.order(.above, relativeTo: stack[index - 1].windowNumber)
             }
@@ -149,14 +164,14 @@ enum LiveStateWindowPlacement {
     }
 
     static let orderedInWaitSeconds = 2
-    static let orderedInPollMilliseconds = 10
+    static let orderedInPollMilliseconds = 2
 
     static func requireOrderedInBelowDesktop(_ window: NSWindow) async throws -> Double {
         let begun = ContinuousClock.now
         let deadline = begun + .seconds(orderedInWaitSeconds)
         while true {
             if let record = serverRecord(for: window), record.isOnscreen {
-                guard record.layer < desktopLevel else {
+                guard record.layer < desktopLevel || dedicatedDisplay else {
                     throw LiveStateFailure("Window \(window.windowNumber) is at window-server layer \(record.layer), which is not below the desktop layer \(desktopLevel).")
                 }
                 return LiveStateLog.milliseconds(since: begun)

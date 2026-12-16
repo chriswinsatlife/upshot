@@ -1,4 +1,6 @@
 import AppKit
+import QuartzCore
+import UyuniLiveStateElements
 
 @MainActor
 struct PresentedLiveState {
@@ -10,7 +12,7 @@ struct PresentedLiveState {
     let frontWindow: NSWindow
     let menuWindow: NSWindow?
 
-    var inputWindows: [NSWindow] { presentation.windows.reversed().filter(\.isVisible) }
+    var inputWindows: [NSWindow] { presentation.windows.reversed().filter(\.isVisible).flatMap(Self.frontAttachedFirst) }
     var visibleStack: [NSWindow] { stack.filter(\.isVisible) }
     var modalWindow: NSWindow? { presentation.modalWindow.flatMap { $0.isVisible ? $0 : nil } }
     var frame: CGRect { regionFrame ?? frontWindow.frame }
@@ -26,6 +28,15 @@ struct PresentedLiveState {
 
     func window(at point: CGPoint) -> NSWindow? {
         inputWindows.first { $0.frame.contains(point) }
+    }
+
+    static func frontAttachedFirst(_ window: NSWindow) -> [NSWindow] {
+        (window.childWindows ?? []).reversed().filter(\.isVisible).flatMap(frontAttachedFirst) + [window]
+    }
+
+    static func keyDestination(_ window: NSWindow) -> NSWindow {
+        guard let child = (window.childWindows ?? []).last(where: { $0.isVisible && $0.canBecomeKey }) else { return window }
+        return keyDestination(child)
     }
 }
 
@@ -43,17 +54,31 @@ struct LiveStateCommandRecord {
 
 @MainActor
 final class LiveStateSession {
+    private static let capabilities = ["multi_slot", LiveStateElementReport.capability]
     private let application: any LiveStateApplication
     private let request: LiveStateLaunchRequest
     private let started = ContinuousClock.now
     private var catalog = LiveStateCatalog(states: [])
     private var statesByName: [String: LiveStateDescription] = [:]
     private var unsupportedReasons: [String: String] = [:]
-    fileprivate var presented: PresentedLiveState?
+    private var slots: [String: PresentedLiveState] = [:]
+    private var activeSlotId: String = "default"
+    private var currentOutputSlot: String?
+    fileprivate var presented: PresentedLiveState? {
+        get { slots[activeSlotId] }
+        set { slots[activeSlotId] = newValue }
+    }
+    private var allPresentedWindows: [NSWindow] { slots.values.flatMap(\.stack) }
+    private static let settleOverrideMilliseconds: Int? = {
+        guard let raw = ProcessInfo.processInfo.environment["UYUNI_LIVE_STATE_SETTLE_MILLISECONDS"],
+              let value = Int(raw), value >= 0 else { return nil }
+        return value
+    }()
     private var activity: NSObjectProtocol?
     private var safetyTimer: Timer?
     private var isFinishing = false
     fileprivate var isPresenting = false
+    private var isDescribing = false
     private var queuedLines: [String] = []
     private var isDispatchingMouseDown = false
     private var pendingMouseDown: LiveStateCommandRecord?
@@ -86,10 +111,11 @@ final class LiveStateSession {
     func start() {
         LiveStateMenuPresenter.shared.menuWindowProvider = { [self] in buildingMenuWindow ?? presented?.menuWindow }
         LiveStateInteractionGuards.stageWindows = { [self] in
-            Set(((presented?.stack ?? []) + buildingStack).map(ObjectIdentifier.init))
+            Set((allPresentedWindows + buildingStack).map(ObjectIdentifier.init))
         }
-        sheetPresenter.stageContains = { [self] window in ((presented?.stack ?? []) + buildingStack).contains { $0 === window } }
+        sheetPresenter.stageContains = { [self] window in (allPresentedWindows + buildingStack).contains { $0 === window } }
         sheetPresenter.modalHostProvider = { [self] in keyTarget.flatMap { $0.isVisible ? $0 : nil } ?? presented?.frontWindow }
+        reportAnimations()
         startPresentWatch()
         activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .latencyCritical], reason: "Present a live state for the Uyuni canvas")
         LiveStateLog.event("latency_critical_activity_begun", ["options": ["userInitiated", "latencyCritical"]])
@@ -131,7 +157,7 @@ final class LiveStateSession {
             ["name": $0.name, "baseState": $0.baseState, "appearance": $0.appearance.rawValue, "sourceFile": $0.sourceFile, "sourceLine": $0.sourceLine]
         }
         let unsupported: [[String: Any]] = catalog.unsupported.map { ["name": $0.name, "reason": $0.reason] }
-        LiveStateOutput.write(["event": "live_states", "states": states, "unsupported": unsupported])
+        LiveStateOutput.write(["event": "live_states", "states": states, "unsupported": unsupported, "capabilities": Self.capabilities])
     }
 
     private func resolve(_ name: String) throws -> LiveStateDescription {
@@ -181,20 +207,30 @@ final class LiveStateSession {
             }
             presentWatch.enter("prepare_windows", generation: generation)
             for window in stack { try LiveStateWindowPlacement.prepare(window, appearance: description.appearance) }
+            LiveStateWebRendering.maintain(in: stack)
             presentWatch.enter("order_in_windows", generation: generation)
             LiveStateWindowPlacement.orderIn(stack)
             for window in stack {
                 window.contentView?.layoutSubtreeIfNeeded()
                 window.displayIfNeeded()
             }
+            CATransaction.flush()
             presentWatch.enter("settle", generation: generation)
-            try await Task.sleep(for: presentation.settleDuration)
+            let effectiveSettle: Duration = if let overrideMs = Self.settleOverrideMilliseconds, presentation.settleDuration == .milliseconds(100) {
+                .milliseconds(overrideMs)
+            } else {
+                presentation.settleDuration
+            }
+            if effectiveSettle > .zero {
+                try await Task.sleep(for: effectiveSettle)
+            }
             try requireCurrent(generation, description)
             for window in stack {
                 window.contentView?.layoutSubtreeIfNeeded()
                 window.displayIfNeeded()
                 if window.hasShadow { window.invalidateShadow() }
             }
+            CATransaction.flush()
             var onscreenMilliseconds: [Double] = []
             for window in stack {
                 presentWatch.enter("require_ordered_in_below_desktop window \(window.windowNumber)", generation: generation)
@@ -241,12 +277,14 @@ final class LiveStateSession {
         }
     }
 
-    private func announce(_ state: PresentedLiveState, milliseconds: Double) {
+    private func announce(_ state: PresentedLiveState, milliseconds: Double, slot: String? = nil) {
         let front = state.frontWindow
         var fields: [String: Any] = [
             "event": "live_state_ready", "state": state.description.name, "windowNumber": front.windowNumber,
             "windowWidth": Double(state.size.width), "windowHeight": Double(state.size.height), "backingScale": Double(front.backingScaleFactor),
+            "capabilities": Self.capabilities,
         ]
+        if let slot { fields["slot"] = slot }
         if state.regionFrame != nil {
             fields["regionWindowNumbers"] = state.stack.map(\.windowNumber)
             fields["regionX"] = Double(state.regionOrigin.x)
@@ -261,6 +299,61 @@ final class LiveStateSession {
         logged.removeValue(forKey: "event")
         logged["milliseconds"] = milliseconds
         LiveStateLog.event("live_state_presented", logged)
+    }
+
+    private func presentSlot(slot: String, name: String, record: LiveStateCommandRecord, generation: Int) async {
+        var record = record
+        record.fields["slot"] = slot
+        record.fields["state"] = name
+        let description: LiveStateDescription
+        do {
+            description = try resolve(name)
+        } catch {
+            reject(error.localizedDescription, record: record, slot: slot)
+            return
+        }
+        let previousSlot = activeSlotId
+        activeSlotId = slot
+        let previous = slots[slot]
+        let previousAppearance = NSApp.appearance
+        do {
+            let next = try await build(description, generation: generation)
+            if abandonedGenerations.contains(generation) {
+                LiveStateWindowPlacement.tearDown(next.stack)
+                next.presentation.tearDown?()
+                activeSlotId = previousSlot
+                return
+            }
+            if let previous {
+                if let host = menuPresenter.hostWindow, previous.stack.contains(where: { $0 === host }) { menuPresenter.close(reason: "slot_present") }
+                if let sheet = sheetPresenter.active, previous.stack.contains(where: { $0 === sheet.host }) { sheetPresenter.close(reason: "slot_present") }
+                LiveStateWindowPlacement.tearDown(previous.stack)
+                previous.presentation.tearDown?()
+            }
+            slots[slot] = next
+            announce(next, milliseconds: LiveStateLog.milliseconds(since: record.received), slot: slot)
+            if let previous { record.fields["previousState"] = previous.description.name }
+            finishCommand(record, outcome: "presented")
+        } catch {
+            if !abandonedGenerations.contains(generation) {
+                NSApp.appearance = previousAppearance
+                reject(error.localizedDescription, record: record, slot: slot)
+            }
+        }
+        activeSlotId = previousSlot
+    }
+
+    private func closeSlot(slot: String, record: LiveStateCommandRecord) {
+        var record = record
+        record.fields["slot"] = slot
+        if let existing = slots.removeValue(forKey: slot) {
+            if let host = menuPresenter.hostWindow, existing.stack.contains(where: { $0 === host }) { menuPresenter.close(reason: "slot_close") }
+            if let sheet = sheetPresenter.active, existing.stack.contains(where: { $0 === sheet.host }) { sheetPresenter.close(reason: "slot_close") }
+            LiveStateWindowPlacement.tearDown(existing.stack)
+            existing.presentation.tearDown?()
+        }
+        LiveStateOutput.write(["event": "slot_closed", "slot": slot])
+        finishCommand(record, outcome: "closed")
     }
 
     private func replace(with name: String, record: LiveStateCommandRecord, generation: Int) async {
@@ -312,8 +405,10 @@ final class LiveStateSession {
         }
     }
 
-    fileprivate func reject(_ reason: String, record: LiveStateCommandRecord) {
-        LiveStateOutput.write(["event": "live_state_failed", "reason": reason])
+    fileprivate func reject(_ reason: String, record: LiveStateCommandRecord, slot: String? = nil) {
+        var payload: [String: Any] = ["event": "live_state_failed", "reason": reason]
+        if let slot { payload["slot"] = slot }
+        LiveStateOutput.write(payload)
         var record = record
         record.fields["reason"] = reason
         finishCommand(record, outcome: "rejected")
@@ -331,7 +426,7 @@ final class LiveStateSession {
 
     private func receive(_ line: String) {
         guard !isFinishing else { return }
-        if isPresenting {
+        if isPresenting || isDescribing {
             queuedLines.append(line)
             return
         }
@@ -344,7 +439,7 @@ final class LiveStateSession {
     }
 
     fileprivate func drainQueuedLines() {
-        while !isPresenting, !isFinishing, !queuedLines.isEmpty {
+        while !isPresenting, !isDescribing, !isFinishing, !queuedLines.isEmpty {
             perform(queuedLines.removeFirst())
         }
     }
@@ -363,7 +458,9 @@ final class LiveStateSession {
             record.fields["line"] = line
             reject(reason, record: record)
         case .command(let command):
-            LiveStateOutput.write(["event": "input_handled", "command": command.word, "handledUptime": ProcessInfo.processInfo.systemUptime])
+            var handled: [String: Any] = ["event": "input_handled", "command": command.word, "handledUptime": ProcessInfo.processInfo.systemUptime]
+            if case .slotInput(let slot, _) = command { handled["slot"] = slot }
+            LiveStateOutput.write(handled)
             execute(command, record: LiveStateCommandRecord(word: command.word))
         }
     }
@@ -384,6 +481,28 @@ final class LiveStateSession {
                 isPresenting = false
                 drainQueuedLines()
             }
+        case .slotPresent(let slot, let name):
+            isPresenting = true
+            let generation = presentWatch.begin(name)
+            presentRecords[generation] = record
+            Task { @MainActor in
+                await presentSlot(slot: slot, name: name, record: record, generation: generation)
+                presentWatch.end(generation)
+                presentRecords.removeValue(forKey: generation)
+                guard !abandonedGenerations.contains(generation) else { return }
+                isPresenting = false
+                drainQueuedLines()
+            }
+        case .slotClose(let slot):
+            closeSlot(slot: slot, record: record)
+        case .slotInput(let slot, let inner):
+            let previousSlot = activeSlotId
+            let previousOutputSlot = currentOutputSlot
+            activeSlotId = slot
+            currentOutputSlot = slot
+            execute(inner, record: record)
+            activeSlotId = previousSlot
+            currentOutputSlot = previousOutputSlot
         case .click(let x, let y):
             click(x: x, y: y, record: record)
         case .mouseDown(let x, let y):
@@ -402,6 +521,63 @@ final class LiveStateSession {
             key(name, modifiers: modifiers, record: record)
         case .type(let text):
             typeText(text, record: record)
+        case .describe:
+            describe(record: record)
+        }
+    }
+
+    private func describe(record: LiveStateCommandRecord) {
+        guard let state = presented else {
+            let reason = "No live state is presented\(currentOutputSlot.map { " in the slot \($0)" } ?? "")."
+            LiveStateOutput.write(LiveStateElementReport.failureRecord(reason: reason, slot: currentOutputSlot))
+            return ignore(record, reason: reason)
+        }
+        LiveStateSwiftUIElements.request()
+        guard !LiveStateSwiftUIElements.areReady(in: state.inputWindows) else { return writeElements(of: state, record: record) }
+        isDescribing = true
+        let slot = activeSlotId
+        let outputSlot = currentOutputSlot
+        var remainingReads = 20
+        let timer = Timer(timeInterval: 0.05, repeats: true) { [self] timer in
+            let isOver = MainActor.assumeIsolated {
+                remainingReads -= 1
+                guard isFinishing || remainingReads <= 0 || LiveStateSwiftUIElements.areReady(in: state.inputWindows) else { return false }
+                isDescribing = false
+                guard !isFinishing else { return true }
+                let previous = (activeSlotId, currentOutputSlot)
+                (activeSlotId, currentOutputSlot) = (slot, outputSlot)
+                writeElements(of: state, record: record)
+                (activeSlotId, currentOutputSlot) = previous
+                drainQueuedLines()
+                return true
+            }
+            if isOver { timer.invalidate() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    private func writeElements(of state: PresentedLiveState, record: LiveStateCommandRecord) {
+        let elements = LiveStateElementReading.elements(of: state, menus: menuPresenter, sheet: sheetPresenter.active)
+        LiveStateOutput.write(LiveStateElementReport.elementsRecord(state: state.description.name, size: state.size, elements: elements, slot: currentOutputSlot))
+        var record = record
+        record.fields["elements"] = elements.count
+        finishCommand(record, outcome: "described")
+    }
+
+    private func reportAnimations() {
+        LiveStateAnimationReports.begin { [self] report, view in
+            guard let window = view?.window else { return LiveStateOutput.write(report.fields) }
+            guard let (slot, state) = slots.first(where: { _, state in state.inputWindows.contains { $0 === window } }) else { return }
+            var fields = report.fields
+            if slot != "default" { fields["slot"] = slot }
+            if let view {
+                let frame = window.convertToScreen(view.convert(view.bounds, to: nil))
+                fields["x"] = Double(frame.minX - state.frame.minX)
+                fields["y"] = Double(state.frame.maxY - frame.maxY)
+                fields["width"] = Double(frame.width)
+                fields["height"] = Double(frame.height)
+            }
+            LiveStateOutput.write(fields)
         }
     }
 
@@ -417,7 +593,9 @@ final class LiveStateSession {
 
     private func acknowledge(_ record: LiveStateCommandRecord) {
         keepStageOrder()
-        LiveStateOutput.write(["event": "input_replayed", "command": record.word])
+        var payload: [String: Any] = ["event": "input_replayed", "command": record.word]
+        if let slot = currentOutputSlot { payload["slot"] = slot }
+        LiveStateOutput.write(payload)
         finishCommand(record, outcome: "replayed")
         checkSafety()
     }
@@ -722,7 +900,7 @@ final class LiveStateSession {
     }
 
     private func send(_ stroke: LiveStateKeyStroke, record: inout LiveStateCommandRecord) -> Bool {
-        guard let state = presented, let window = sheetPresenter.keyWindow() ?? state.modalWindow ?? keyTarget.flatMap({ $0.isVisible ? $0 : nil }) ?? state.inputWindows.first else {
+        guard let state = presented, let window = sheetPresenter.keyWindow() ?? state.modalWindow ?? (keyTarget.flatMap({ $0.isVisible ? $0 : nil }) ?? state.inputWindows.first).map(PresentedLiveState.keyDestination) else {
             ignore(record, reason: "No window is presented.")
             return false
         }
@@ -768,13 +946,14 @@ final class LiveStateSession {
             LiveStateLog.event("display_safety", fields)
         }
         let failures = safety.failures
-        guard failures.isEmpty else {
+        guard failures.isEmpty || LiveStateWindowPlacement.dedicatedDisplay else {
             throw LiveStateFailure("The display safety check failed: \(failures.joined(separator: "; ")).")
         }
     }
 
     private func checkSafety() {
         guard !isFinishing else { return }
+        LiveStateWebRendering.maintain(in: NSApp.windows)
         keepStageOrder()
         do {
             try verifyDisplaySafety()
@@ -800,11 +979,11 @@ final class LiveStateSession {
         isFinishing = true
         menuPresenter.close(reason: "quit")
         safetyTimer?.invalidate()
-        if let state = presented {
+        for state in slots.values {
             LiveStateWindowPlacement.tearDown(state.stack)
             state.presentation.tearDown?()
         }
-        presented = nil
+        slots.removeAll()
         for window in NSApp.windows where window.isVisible { window.orderOut(nil) }
         LiveStateLog.event("display_safety_checks", safetySummary.fields)
         if isIsolationBegun {

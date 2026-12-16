@@ -44,6 +44,11 @@ enum LiveStateMenuMetrics {
     static let popUpTitleInset: CGFloat = 9
     static let submenuOverlap: CGFloat = 4
     static let minimumWidth: CGFloat = 120
+    static let paletteHeight: CGFloat = 30
+    static let paletteInset: CGFloat = 12
+    static let paletteCellWidth: CGFloat = 36.5
+    static let paletteSelectionSize = CGSize(width: 34, height: 28)
+    static let paletteSelectionRadius: CGFloat = 7
     static let shadowBlurRadius: CGFloat = 24
     static let shadowOffsetY: CGFloat = -8
     static let shadowInsets = NSEdgeInsets(top: shadowBlurRadius + shadowOffsetY, left: shadowBlurRadius, bottom: shadowBlurRadius - shadowOffsetY, right: shadowBlurRadius)
@@ -54,13 +59,21 @@ enum LiveStateMenuMetrics {
 }
 
 struct LiveStateMenuRow {
-    enum Kind { case item, separator, header }
+    enum Kind { case item, separator, header, palette, view }
     let kind: Kind
     let item: NSMenuItem
     let top: CGFloat
     let height: CGFloat
 
     var isSelectable: Bool { kind == .item && item.isEnabled }
+    var paletteItems: [NSMenuItem] { kind == .palette ? (item.submenu?.items ?? []).filter { !$0.isHidden && !$0.isSeparatorItem } : [] }
+
+    func paletteCell(atX x: CGFloat) -> NSMenuItem? {
+        let index = Int(((x - LiveStateMenuMetrics.paletteInset) / LiveStateMenuMetrics.paletteCellWidth).rounded(.down))
+        let items = paletteItems
+        guard x >= LiveStateMenuMetrics.paletteInset, items.indices.contains(index) else { return nil }
+        return items[index]
+    }
     var bottom: CGFloat { top + height }
 }
 
@@ -76,18 +89,29 @@ struct LiveStateMenuLayout {
             items.append(item)
         }
         while items.last?.isSeparatorItem == true { items.removeLast() }
-        let hasImages = items.contains { !$0.isSeparatorItem && $0.image != nil }
+        let hasImages = items.contains { !$0.isSeparatorItem && !Self.isPalette($0) && $0.image != nil }
         titleX = LiveStateMenuMetrics.titleX + (hasImages ? LiveStateMenuMetrics.imageWidth + LiveStateMenuMetrics.imageGap : 0)
         var rows: [LiveStateMenuRow] = []
         var y = LiveStateMenuMetrics.verticalPadding
         var width = max(minimumWidth, LiveStateMenuMetrics.minimumWidth)
         for item in items {
-            let kind: LiveStateMenuRow.Kind = item.isSeparatorItem ? .separator : item.isSectionHeader ? .header : .item
-            var height = kind == .separator ? LiveStateMenuMetrics.separatorHeight : kind == .header ? LiveStateMenuMetrics.headerHeight : LiveStateMenuMetrics.rowHeight
+            if let view = item.view {
+                rows.append(LiveStateMenuRow(kind: .view, item: item, top: y, height: view.frame.height))
+                y += view.frame.height
+                width = max(width, ceil(view.frame.width))
+                continue
+            }
+            let kind: LiveStateMenuRow.Kind = item.isSeparatorItem ? .separator : item.isSectionHeader ? .header : Self.isPalette(item) ? .palette : .item
+            var height = kind == .separator ? LiveStateMenuMetrics.separatorHeight : kind == .header ? LiveStateMenuMetrics.headerHeight : kind == .palette ? LiveStateMenuMetrics.paletteHeight : LiveStateMenuMetrics.rowHeight
             if kind == .item, let image = item.image { height = max(height, image.size.height + 6) }
             rows.append(LiveStateMenuRow(kind: kind, item: item, top: y, height: height))
             y += height
             guard kind != .separator else { continue }
+            if kind == .palette {
+                let count = CGFloat(rows.last?.paletteItems.count ?? 0)
+                width = max(width, ceil(LiveStateMenuMetrics.paletteInset * 2 + count * LiveStateMenuMetrics.paletteCellWidth))
+                continue
+            }
             let font = kind == .header ? LiveStateMenuMetrics.headerFont : (item.menu?.font ?? LiveStateMenuMetrics.font)
             let titleWidth = Self.title(of: item, font: font, color: .labelColor).size().width
             var rowWidth = titleX + CGFloat(item.indentationLevel) * LiveStateMenuMetrics.indentationStep + ceil(titleWidth) + LiveStateMenuMetrics.trailingPadding
@@ -100,6 +124,10 @@ struct LiveStateMenuLayout {
         }
         self.rows = rows
         size = CGSize(width: ceil(width), height: y + LiveStateMenuMetrics.verticalPadding)
+    }
+
+    static func isPalette(_ item: NSMenuItem) -> Bool {
+        item.submenu?.presentationStyle == .palette
     }
 
     func rowIndex(atY y: CGFloat) -> Int? {
@@ -140,12 +168,35 @@ final class LiveStateMenuRowsView: NSView {
     let presentedMenu: NSMenu
     let layout: LiveStateMenuLayout
     var highlightedRow: Int? { didSet { if highlightedRow != oldValue { needsDisplay = true } } }
-    var scrollOffset: CGFloat = 0 { didSet { if scrollOffset != oldValue { needsDisplay = true } } }
+    var scrollOffset: CGFloat = 0 {
+        didSet {
+            guard scrollOffset != oldValue else { return }
+            needsDisplay = true
+            placeItemViews()
+        }
+    }
+
+    private var itemViewHosts: [(row: LiveStateMenuRow, host: NSView, view: NSView)] = []
 
     init(menu: NSMenu, layout: LiveStateMenuLayout, frame: NSRect) {
         presentedMenu = menu
         self.layout = layout
         super.init(frame: frame)
+        for row in layout.rows where row.kind == .view {
+            guard let view = row.item.view else { continue }
+            let host = NSView()
+            host.addSubview(view)
+            addSubview(host)
+            itemViewHosts.append((row, host, view))
+        }
+        placeItemViews()
+    }
+
+    private func placeItemViews() {
+        for entry in itemViewHosts {
+            entry.host.frame = NSRect(x: 0, y: entry.row.top - scrollOffset, width: bounds.width, height: entry.row.height)
+            entry.view.frame = entry.host.bounds
+        }
     }
 
     @available(*, unavailable)
@@ -154,12 +205,18 @@ final class LiveStateMenuRowsView: NSView {
     override var isFlipped: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
+    override func resizeSubviews(withOldSize oldSize: NSSize) {
+        placeItemViews()
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         let font = LiveStateMenuMetrics.font
         for (index, row) in layout.rows.enumerated() {
             let top = row.top - scrollOffset
             guard top + row.height > 0, top < bounds.height else { continue }
             switch row.kind {
+            case .view:
+                continue
             case .separator:
                 NSColor.separatorColor.setFill()
                 NSRect(x: layout.titleX, y: (top + row.height / 2).rounded(.down), width: bounds.width - layout.titleX - LiveStateMenuMetrics.trailingPadding, height: 1).fill()
@@ -167,6 +224,25 @@ final class LiveStateMenuRowsView: NSView {
                 let title = LiveStateMenuLayout.title(of: row.item, font: LiveStateMenuMetrics.headerFont, color: .tertiaryLabelColor)
                 let size = title.size()
                 title.draw(at: NSPoint(x: layout.titleX, y: top + (row.height - size.height) / 2))
+            case .palette:
+                for (cell, item) in row.paletteItems.enumerated() {
+                    let centerX = LiveStateMenuMetrics.paletteInset + (CGFloat(cell) + 0.5) * LiveStateMenuMetrics.paletteCellWidth
+                    let centerY = top + row.height / 2
+                    if item.state == .on {
+                        let selection = LiveStateMenuMetrics.paletteSelectionSize
+                        NSColor.quaternaryLabelColor.setFill()
+                        NSBezierPath(roundedRect: NSRect(x: centerX - selection.width / 2, y: centerY - selection.height / 2, width: selection.width, height: selection.height),
+                                     xRadius: LiveStateMenuMetrics.paletteSelectionRadius, yRadius: LiveStateMenuMetrics.paletteSelectionRadius).fill()
+                    }
+                    guard let image = item.image else { continue }
+                    let size = Self.fitted(image.size, maximum: LiveStateMenuMetrics.imageWidth)
+                    let rect = NSRect(x: centerX - size.width / 2, y: centerY - size.height / 2, width: size.width, height: size.height)
+                    if image.isTemplate {
+                        draw(image, in: rect, color: item.isEnabled ? .labelColor : .tertiaryLabelColor)
+                    } else {
+                        image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: item.isEnabled ? 1 : Self.disabledImageFraction, respectFlipped: true, hints: nil)
+                    }
+                }
             case .item:
                 let item = row.item
                 let highlighted = index == highlightedRow && row.isSelectable
@@ -218,19 +294,22 @@ final class LiveStateMenuRowsView: NSView {
         return CGSize(width: size.width * scale, height: size.height * scale)
     }
 
+    static let disabledImageFraction: CGFloat = 0.3
+
     private func draw(_ image: NSImage, in rect: NSRect, color: NSColor) {
         guard image.isTemplate else {
             image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
             return
         }
         let resolved = color.usingColorSpace(.sRGB) ?? color
+        let opaque = resolved.withAlphaComponent(1)
         let tinted = NSImage(size: rect.size, flipped: false) { bounds in
             image.draw(in: bounds)
-            resolved.set()
+            opaque.set()
             bounds.fill(using: .sourceAtop)
             return true
         }
-        tinted.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+        tinted.draw(in: rect, from: .zero, operation: .sourceOver, fraction: resolved.alphaComponent, respectFlipped: true, hints: nil)
     }
 }
 
@@ -551,6 +630,21 @@ final class LiveStateMenuPresenter {
         }
     }
 
+    func openSubmenu(titled title: String) -> Bool {
+        guard let panel = panels.last else { return false }
+        let rows = panel.rowsView.layout.rows
+        guard let row = rows.firstIndex(where: { $0.isSelectable && $0.item.hasSubmenu && $0.item.title == title }) else {
+            LiveStateLog.event("menu_submenu_unavailable", ["source": source, "title": title])
+            return false
+        }
+        panel.rowsView.highlightedRow = row
+        panel.scrollToShow(row)
+        openSubmenu(of: panels.count - 1, row: row)
+        window?.displayIfNeeded()
+        LiveStateLog.event("menu_submenu_opened", ["source": source, "title": title, "panels": panels.count])
+        return true
+    }
+
     func typeSelect(_ text: String) -> String {
         guard let panel = panels.last else { return "none" }
         let rows = panel.rowsView.layout.rows
@@ -564,6 +658,11 @@ final class LiveStateMenuPresenter {
         let panel = panels[panelIndex]
         guard let row = panel.row(atWindowPoint: point) else { return .insideMenu }
         let layoutRow = panel.rowsView.layout.rows[row]
+        if layoutRow.kind == .palette {
+            guard let cell = layoutRow.paletteCell(atX: point.x - panel.frameInWindow.minX), cell.isEnabled else { return .insideMenu }
+            choose(cell)
+            return .chose
+        }
         guard layoutRow.isSelectable else { return .insideMenu }
         if layoutRow.item.hasSubmenu {
             if panels.count == panelIndex + 1 { openSubmenu(of: panelIndex, row: row) }

@@ -30,6 +30,17 @@ struct LiveStateContractParsingTests {
         }
     }
 
+    @Test func multiSlotCommandsParseCleanly() {
+        #expect(LiveStateCommand.parse("slot s1 present counter") == .command(.slotPresent(slot: "s1", state: "counter")))
+        #expect(LiveStateCommand.parse("slot s1 close") == .command(.slotClose(slot: "s1")))
+        #expect(LiveStateCommand.parse("slot s1 click 10 20") == .command(.slotInput(slot: "s1", command: .click(x: 10, y: 20))))
+        #expect(LiveStateCommand.parse("slot s1 type  two spaces") == .command(.slotInput(slot: "s1", command: .type(" two spaces"))))
+        #expect(LiveStateCommand.parse("slot s1 key return command") == .command(.slotInput(slot: "s1", command: .key(name: "return", modifiers: [.command]))))
+        if case .rejectedPresent = LiveStateCommand.parse("slot s1 present") {} else {
+            Issue.record("Malformed slot present was not rejected.")
+        }
+    }
+
     @Test func typedCharactersCarryUSLayoutKeyCodesAndShift() {
         let upper = LiveStateKeyStroke.typed("U")
         #expect(upper.keyCode == 32)

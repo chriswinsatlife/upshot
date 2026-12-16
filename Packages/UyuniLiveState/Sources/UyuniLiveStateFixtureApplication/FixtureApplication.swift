@@ -65,7 +65,7 @@ final class FixtureApplication: LiveStateApplication {
             LiveStateDescription(name: name, baseState: name, appearance: .light, sourceFile: Self.interactionSourceFile, sourceLine: interactionLines[name] ?? 0)
         } + ["popup-button", "menu-picker", "hosted-settings", "hosted-form", "grouped-form-menu", "capsule-panel", "sheet-actions", "swiftui-sheets"].map { name in
             LiveStateDescription(name: name + "-dark", baseState: name, appearance: .dark, sourceFile: Self.interactionSourceFile, sourceLine: interactionLines[name] ?? 0)
-        } + [LiveStateDescription(name: "popup-button-menu-open", baseState: "popup-button", appearance: .light, sourceFile: Self.interactionSourceFile, sourceLine: PopUpButtonContentView.sourceLine)]
+        } + [LiveStateDescription(name: "element-report", baseState: "element-report", appearance: .light, sourceFile: ElementReportView.sourceFile, sourceLine: ElementReportView.sourceLine)] + [LiveStateDescription(name: "popup-button-menu-open", baseState: "popup-button", appearance: .light, sourceFile: Self.interactionSourceFile, sourceLine: PopUpButtonContentView.sourceLine)]
         return LiveStateCatalog(states: states)
     }
 
@@ -191,6 +191,8 @@ final class FixtureApplication: LiveStateApplication {
             let window = makeWindow(size: ActivationActionsContentView.contentSize) { _ in AnyView(EmptyView()) }
             window.contentView = ActivationActionsContentView(frame: NSRect(origin: .zero, size: ActivationActionsContentView.contentSize))
             presentation = LiveStatePresentation(window: window)
+        case "element-report":
+            presentation = LiveStatePresentation(window: makeWindow(size: ElementReportView.contentSize) { _ in AnyView(ElementReportView()) })
         case "alert-alone":
             presentation = LiveStatePresentation(alert: FixtureAlert.make()) { response in
                 FixtureLog.event("fixture_alert_button_response", ["response": response.rawValue])

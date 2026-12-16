@@ -46,6 +46,7 @@ struct LiveStateDisplaySafety: Equatable, Sendable {
     let activationPolicy: Int
     let policyRereads: Int
     let isActive: Bool
+    let activationRequested: Bool
     let windows: [LiveStateWindowSafety]
 
     @MainActor
@@ -61,21 +62,22 @@ struct LiveStateDisplaySafety: Equatable, Sendable {
         activationPolicy = policy
         policyRereads = rereads
         isActive = NSApp.isActive
+        activationRequested = LiveStateInteractionGuards.activationRequested
         windows = NSApp.windows.map(LiveStateWindowSafety.init)
     }
 
     var failures: [String] {
         var failures: [String] = []
-        if activationPolicy != Self.prohibitedPolicy {
+        if activationPolicy != Self.prohibitedPolicy, !activationRequested {
             failures.append("the activation policy is \(activationPolicy) after \(policyRereads) rereads and was \(cachedActivationPolicy) in NSApp, which is not prohibited \(Self.prohibitedPolicy)")
         }
-        if isActive { failures.append("the app is active") }
+        if isActive, !activationRequested { failures.append("the app is active") }
         return failures + windows.flatMap(\.failures)
     }
 
     var fields: [String: Any] {
         ["policy": activationPolicy, "cachedPolicy": cachedActivationPolicy, "policyRereads": policyRereads,
-         "active": isActive, "windows": windows.map(\.fields)]
+         "active": isActive, "activationRequested": activationRequested, "windows": windows.map(\.fields)]
     }
 }
 
