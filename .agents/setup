@@ -12,8 +12,8 @@ for package in libedit-dev pkg-config zip; do
     dpkg -s "$package" >/dev/null 2>&1 || missing+=("$package")
 done
 if ((${#missing[@]})); then
-    time sudo apt-get update -q
-    time sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q "${missing[@]}"
+    time sudo DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=120 update -q
+    time sudo DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=120 install -y -q "${missing[@]}"
 fi
 
 echo "== swiftly"
