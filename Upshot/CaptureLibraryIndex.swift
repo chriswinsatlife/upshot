@@ -384,8 +384,8 @@ actor CaptureLibraryIndexStore {
                 save(repaired, featurePrint: nil)
             case .deferred(var record):
                 if record.deferredAnalysis?.historicalSearch == nil,
-                   let (identity, text) = previousText[record.id], identity == record.deferredAnalysis?.identity {
-                    record.deferredAnalysis?.historicalSearch = CaptureHistoricalSearch(text: text, state: .pending)
+                   let (identity, text, state) = previousText[record.id], identity == record.deferredAnalysis?.identity {
+                    record.deferredAnalysis?.historicalSearch = CaptureHistoricalSearch(text: text, state: state)
                 }
                 if record.deferredAnalysis?.historicalSearch?.state == .running {
                     record.deferredAnalysis?.historicalSearch?.state = .failed

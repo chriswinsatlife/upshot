@@ -803,7 +803,11 @@ actor CaptureSearchDatabase {
         );
         """)
         for column in ["historical_search_text", "historical_search_state"] where !hasCaptureColumn(column) {
-            guard exec("ALTER TABLE captures ADD COLUMN \(column) TEXT;") else { return false }
+            guard exec("ALTER TABLE captures ADD COLUMN \(column) TEXT;") else {
+                db = nil
+                sqlite3_close(handle)
+                return false
+            }
         }
         exec("PRAGMA user_version = \(Self.schemaVersion);")
         return true
