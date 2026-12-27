@@ -196,7 +196,18 @@ final class CaptureLibraryIndex {
             await request.value
             return true
         }
-        guard deferredAnalyses[id] != nil else { return false }
+        guard let record = deferredAnalyses[id] else { return false }
+        guard let deferred = record.deferredAnalysis,
+              let separator = record.fingerprint.lastIndex(of: ":"),
+              let owner = ScreenshotHistoryStore.shared.items.first(where: { $0.id.uuidString == id }),
+              owner.url.standardizedFileURL == URL(fileURLWithPath: String(record.fingerprint[..<separator])).standardizedFileURL,
+              ScreenshotFileIdentity.read(owner.url) == deferred.identity else {
+            deferredAnalyses[id] = nil
+            revision &+= 1
+            CaptureSearchCoordinator.scheduleSync()
+            CaptureLibraryModel.shared.refresh()
+            return false
+        }
         let request = Task {
             defer { deferredRequests[id] = nil }
             if latestItems == nil { await CaptureLibraryModel.shared.ensureItemsLoaded() }
