@@ -67,6 +67,7 @@ extension AgentTools {
             }
             if includeOCR {
                 if let cached = CaptureLibraryIndex.shared.analyses[item.id.uuidString],
+                   cached.matchesSource(at: item.url),
                    cached.textRecognitionNeedsRetry != true,
                    cached.textRecognitionNeedsRetry != nil || !cached.lines.isEmpty {
                     summary["ocrText"] = .string(cached.text)

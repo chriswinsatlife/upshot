@@ -37,6 +37,7 @@ nonisolated enum CaptureLibraryAnalyzer {
         for (index, frame) in frames.enumerated() {
             guard !Task.isCancelled else { return nil }
             guard frame.width > 2, frame.height > 2 else {
+                needsTextRecognitionRetry = true
                 AppLog.event("library", "capture_library_text_recognition_skipped_image_too_small", fields: [
                     "frame": String(index), "height": String(frame.height),
                     "id": AppLog.identifier(item.id), "width": String(frame.width)

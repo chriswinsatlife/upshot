@@ -88,7 +88,11 @@ final class CaptureLibraryIndex {
             defer { loadTask = nil }
             do {
             let loaded = try await store.loadAll()
-            analyses = loaded.current
+            analyses = loaded.current.filter { _, analysis in
+                guard analysis.sourceIdentity != nil || analysis.metadataRepair != nil,
+                      let separator = analysis.fingerprint.lastIndex(of: ":") else { return true }
+                return analysis.matchesSource(at: URL(fileURLWithPath: String(analysis.fingerprint[..<separator])))
+            }
             deferredAnalyses = loaded.deferred
             auditedIdentities = loaded.cohort
             isLoaded = true
@@ -245,7 +249,9 @@ final class CaptureLibraryIndex {
         deferredAnalyses[id] = record
         revision &+= 1
         CaptureLibraryModel.shared.indexDidChange(changed: [id])
-        CaptureSearchCoordinator.scheduleSync()
+        if let state = record.deferredAnalysis?.historicalSearch?.state {
+            _ = await CaptureSearchDatabase.shared.updateHistoricalState(id: id, state: state)
+        }
     }
 
     private func drain() async {

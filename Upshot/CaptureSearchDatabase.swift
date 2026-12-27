@@ -183,6 +183,15 @@ nonisolated struct CaptureSearchHit: Sendable {
 }
 
 actor CaptureSearchDatabase {
+    func updateHistoricalState(id: String, state: CaptureHistoricalSearch.State) -> Bool {
+        guard ensureOpen() else { return false }
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(db, "UPDATE captures SET historical_search_state = ? WHERE library_id = ? AND historical_search_text IS NOT NULL", -1, &statement, nil) == SQLITE_OK else { return false }
+        defer { sqlite3_finalize(statement) }
+        bindText(statement, 1, state == .failed ? "unverified_failed" : "unverified_pending")
+        bindText(statement, 2, id)
+        return sqlite3_step(statement) == SQLITE_DONE
+    }
     static let shared = CaptureSearchDatabase(
         url: UpshotStorage.applicationSupportDirectory
             .appendingPathComponent("Library Index", isDirectory: true)
@@ -887,7 +896,7 @@ enum CaptureSearchCoordinator {
                 recordingID = nil
                 packagePath = nil
             }
-            let analysis = analyses[libraryID]
+            let analysis = analyses[libraryID].flatMap { item.isVideo || $0.matchesSource(at: item.url) ? $0 : nil }
             let source = item.source
             records.append(CaptureSearchRecord(
                 id: item.id.uuidString,
