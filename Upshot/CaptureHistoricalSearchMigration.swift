@@ -12,6 +12,7 @@ nonisolated enum CaptureHistoricalSearchMigration {
         var hasEdits: Bool
         var text: String
         var state: CaptureHistoricalSearch.State
+        var requiresAnalysis: Bool
     }
 
     static func cohort(in directory: URL) throws -> CaptureHistoricalSearchCohort? {
@@ -46,7 +47,9 @@ nonisolated enum CaptureHistoricalSearchMigration {
         var statement: OpaquePointer?
         let text = columns.contains("historical_search_text") ? "COALESCE(NULLIF(ocr_text, ''), historical_search_text, '')" : "COALESCE(ocr_text, '')"
         let state = columns.contains("historical_search_state") ? "historical_search_state" : "NULL"
-        guard sqlite3_prepare_v2(database, "SELECT id, library_id, path, has_edits, \(text), \(state) FROM captures WHERE kind = 'screenshot'", -1, &statement, nil) == SQLITE_OK else { throw Failure.unreadableSearch }
+        let derivedColumns = ["ocr_text", "historical_search_text", "ai_title", "keywords", "category", "visual_description", "platform", "interface_kind", "appearance", "colors", "image_labels"].filter { columns.contains($0) }
+        let requiresAnalysis = derivedColumns.map { "length(COALESCE(\($0), '')) > \(["colors", "image_labels"].contains($0) ? 2 : 0)" }.joined(separator: " OR ")
+        guard sqlite3_prepare_v2(database, "SELECT id, library_id, path, has_edits, \(text), \(state), (\(requiresAnalysis)) FROM captures WHERE kind = 'screenshot'", -1, &statement, nil) == SQLITE_OK else { throw Failure.unreadableSearch }
         defer { sqlite3_finalize(statement) }
         var result: [String: PriorSearchRow] = [:]
         while true {
@@ -58,7 +61,8 @@ nonisolated enum CaptureHistoricalSearchMigration {
             let failed = sqlite3_column_text(statement, 5).map { String(cString: $0) == "unverified_failed" }
                 ?? (columns.contains("historical_search_text") && !columns.contains("historical_search_state"))
             result[String(cString: libraryID)] = PriorSearchRow(id: String(cString: id), path: String(cString: path),
-                hasEdits: sqlite3_column_int(statement, 3) != 0, text: String(cString: text), state: failed ? .failed : .pending)
+                hasEdits: sqlite3_column_int(statement, 3) != 0, text: String(cString: text), state: failed ? .failed : .pending,
+                requiresAnalysis: sqlite3_column_int(statement, 6) != 0)
         }
         return result
     }

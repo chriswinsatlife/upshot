@@ -399,7 +399,7 @@ actor CaptureLibraryIndexStore {
             .filter { $0.lastPathComponent.range(of: #"^[a-f0-9]{32}\.json$"#, options: .regularExpression) != nil }
         let priorRows = try CaptureHistoricalSearchMigration.previousRows(directory: directory)
         if files.isEmpty {
-            guard !priorRows.values.contains(where: { manager.fileExists(atPath: $0.path) }) else {
+            guard !priorRows.values.contains(where: { $0.requiresAnalysis && manager.fileExists(atPath: $0.path) }) else {
                 throw CaptureHistoricalSearchMigration.Failure.incompleteImport
             }
             return ([:], [:], [:])
@@ -461,7 +461,7 @@ actor CaptureLibraryIndexStore {
                 }
             }
         }
-        for (id, prior) in priorRows where manager.fileExists(atPath: prior.path) {
+        for (id, prior) in priorRows where prior.requiresAnalysis && manager.fileExists(atPath: prior.path) {
             guard repair.history[id] != nil,
                   result[id] != nil || deferred[id] != nil || recognizedIDs.contains(id) else {
                 throw CaptureHistoricalSearchMigration.Failure.incompleteImport
