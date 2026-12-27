@@ -29,7 +29,7 @@ Original exports retain embedded metadata, and explicit metadata requests return
 
 ## Pending Execution
 
-Linux execution passed the full source syntax parse, transactional screenshot save scenarios, 361 editor camera assertions, and render-state source regeneration parity.
+Linux execution passed the full source syntax parse, transactional screenshot save scenarios, 361 editor camera assertions, and render-state source regeneration parity. This run includes the Library identity validation and search-availability correction. The later actor-cleanup declaration and three files containing render-fixture additions are covered by a separately queued run.
 
 The earlier read-only native audit of 1,858 present screenshots exited successfully. It classified 1,817 for inferred reuse and 38 for targeted recognition. The remaining three were deferred and all three currently have searchable text. No records were already current. The audit returned aggregate numbers without screenshot text or filenames; Operations Lead verified that the index was unchanged. That audit counted nonempty OCR fields rather than comparing searchable terms. The corrected candidate requires a new term comparison for every group, separating known invalidation from unexplained loss.
 
@@ -38,3 +38,5 @@ Generated-image execution on the earlier candidate passed twelve scenarios, incl
 The first staging verification stopped during compilation because its command omitted the existing visual-traits dependency. The corrected command reached a database-actor cleanup error under Swift concurrency enforcement. Database cleanup now runs on its actor executor; native verification and term-audit compilation are queued again. The term comparison uses a copy of the live search database and does not modify the live index or screenshots.
 
 The final runtime sequence covers disabled analysis, overlapping explicit requests, failed retries, durable interruption, successful empty recognition, skipped recognition, replacement with the same modification date, removal, reassignment, and repeated starts. This sequence remains pending execution. Source changes also validate analysis before Library text, category filters, highlights, and inspector fields are used, and invalidate search availability after a failed provenance-state update.
+
+Generated Library render states now cover historical search pending and failed, with the inspector visible, plus the recoverable search-unavailable alert. Their native build is queued. Capture uses the existing approved capture application on the rented Mac; no desktop-driver installation or personal-library input is required.
