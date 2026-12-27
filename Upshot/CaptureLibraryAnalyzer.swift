@@ -235,8 +235,39 @@ nonisolated enum CaptureLibraryAnalyzer {
             return
         }
         let seenImage = visionCapable ? image : nil
-        var insight = await respond(analysis: analysis, item: item, image: seenImage)
-        if insight == nil, seenImage != nil { insight = await respond(analysis: analysis, item: item, image: nil) }
+        var insight: Classification?
+        var imageError: String?
+        var retryOutcome = "not_needed"
+        do {
+            do {
+                insight = try await respond(analysis: analysis, item: item, image: seenImage)
+            } catch {
+                guard seenImage != nil else { throw error }
+                imageError = AppLog.error(error)
+                guard !Task.isCancelled else { throw CancellationError() }
+                guard !isSafetyRefusal(error) else {
+                    retryOutcome = "skipped_safety_refusal"
+                    throw error
+                }
+                retryOutcome = "failed"
+                insight = try await respond(analysis: analysis, item: item, image: nil)
+                retryOutcome = "succeeded"
+            }
+        } catch is CancellationError {
+            return
+        } catch {
+            guard !Task.isCancelled else { return }
+            AppLog.event("library", "capture_library_classification_failed", fields: [
+                "error": AppLog.error(error), "id": AppLog.identifier(item.id),
+                "with_image": String(seenImage != nil), "text_retry_outcome": retryOutcome
+            ])
+        }
+        if let imageError {
+            AppLog.event("library", "capture_library_image_classification_fallback", fields: [
+                "error": imageError, "id": AppLog.identifier(item.id),
+                "text_retry_outcome": retryOutcome, "classification_outcome": insight == nil ? "failed" : "succeeded"
+            ])
+        }
         if let insight {
             analysis.category = CaptureCategory(rawValue: insight.category) ?? rules
             let title = insight.title.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
@@ -248,6 +279,7 @@ nonisolated enum CaptureLibraryAnalyzer {
             let description = insight.visualDescription?.trimmingCharacters(in: .whitespacesAndNewlines)
             analysis.visualDescription = description?.isEmpty == false ? description : nil
             analysis.classifier = .model
+            analysis.modelDeclined = false
         } else {
             analysis.category = rules
             analysis.classifier = .rules
@@ -276,34 +308,43 @@ nonisolated enum CaptureLibraryAnalyzer {
         return parts.joined(separator: "\n\n")
     }
 
-    private static func respond(analysis: CaptureAnalysis, item: CaptureLibraryItem, image: CGImage?) async -> Classification? {
+    private static func respond(analysis: CaptureAnalysis, item: CaptureLibraryItem, image: CGImage?) async throws -> Classification {
         let session = LanguageModelSession(instructions: instructions)
         let options = GenerationOptions(temperature: 0.2)
-        do {
-            if #available(macOS 27.0, *), let image {
-                let prompt = promptText(analysis: analysis, item: item, describesImage: true)
-                let insight = try await session.respond(generating: ImageInsight.self, options: options) {
-                    prompt
-                    Attachment(image).label("The capture")
-                }.content
-                return Classification(
-                    category: String(describing: insight.category),
-                    title: insight.title,
-                    keywords: insight.keywords,
-                    platform: CapturePlatform.modelChoices.first { "\($0)" == String(describing: insight.platform) },
-                    interfaceKind: CaptureInterfaceKind.allCases.first { "\($0)" == String(describing: insight.interfaceKind) },
-                    visualDescription: insight.visualDescription
-                )
-            }
-            let prompt = promptText(analysis: analysis, item: item, describesImage: false)
-            let insight = try await session.respond(to: prompt, generating: Insight.self, options: options).content
-            return Classification(category: String(describing: insight.category), title: insight.title, keywords: insight.keywords)
-        } catch {
-            AppLog.event("library", "capture_library_classification_failed", fields: [
-                "error": AppLog.error(error), "id": AppLog.identifier(item.id), "with_image": String(image != nil)
-            ])
-            return nil
+        if #available(macOS 27.0, *), let image {
+            let prompt = promptText(analysis: analysis, item: item, describesImage: true)
+            let insight = try await session.respond(generating: ImageInsight.self, options: options) {
+                prompt
+                Attachment(image).label("The capture")
+            }.content
+            return Classification(
+                category: String(describing: insight.category),
+                title: insight.title,
+                keywords: insight.keywords,
+                platform: CapturePlatform.modelChoices.first { "\($0)" == String(describing: insight.platform) },
+                interfaceKind: CaptureInterfaceKind.allCases.first { "\($0)" == String(describing: insight.interfaceKind) },
+                visualDescription: insight.visualDescription
+            )
         }
+        let prompt = promptText(analysis: analysis, item: item, describesImage: false)
+        let insight = try await session.respond(to: prompt, generating: Insight.self, options: options).content
+        return Classification(category: String(describing: insight.category), title: insight.title, keywords: insight.keywords)
+    }
+
+    private static func isSafetyRefusal(_ error: Error) -> Bool {
+        if #available(macOS 27.0, *), let error = error as? LanguageModelError {
+            switch error {
+            case .guardrailViolation, .refusal: return true
+            default: break
+            }
+        }
+        if let error = error as? LanguageModelSession.GenerationError {
+            switch error {
+            case .guardrailViolation, .refusal: return true
+            default: break
+            }
+        }
+        return false
     }
 
     private static var visionCapable: Bool {
