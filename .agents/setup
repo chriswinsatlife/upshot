@@ -8,7 +8,7 @@ echo "== System packages"
 missing=()
 command -v ld.gold >/dev/null || missing+=(binutils-gold)
 command -v gpg >/dev/null || missing+=(gnupg)
-for package in libedit-dev pkg-config zip; do
+for package in libedit-dev libcurl4-openssl-dev pkg-config zip; do
     dpkg -s "$package" >/dev/null 2>&1 || missing+=("$package")
 done
 if ((${#missing[@]})); then
