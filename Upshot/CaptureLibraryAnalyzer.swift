@@ -242,6 +242,8 @@ nonisolated enum CaptureLibraryAnalyzer {
         do {
             do {
                 insight = try await respond(analysis: analysis, item: item, image: seenImage)
+            } catch is CancellationError {
+                return
             } catch {
                 guard seenImage != nil else { throw error }
                 imageError = AppLog.error(error)
