@@ -35,4 +35,6 @@ The earlier read-only native audit of 1,858 present screenshots exited successfu
 
 Generated-image execution on the earlier candidate passed twelve scenarios, including preserved modification dates and concurrent edit protection, and its complete development-app build succeeded. The runtime sequence then failed in the process-inspection script before completing application verification; recovery subsequently stopped the owned app and restored its original preferences.
 
-An isolated development-app run will exercise explicit recognition requests and confirm that refreshes and a second start do not repeat completed work, with final execution results and installation evidence still pending.
+The first staging verification stopped during compilation because its command omitted the existing visual-traits dependency. The corrected run is queued. Separate queued compilation prepares the counts-only comparison of actual indexed terms using a copy of the live search database; it does not modify the live index or screenshots.
+
+The final runtime sequence covers disabled analysis, overlapping explicit requests, failed retries, durable interruption, successful empty recognition, skipped recognition, replacement with the same modification date, removal, reassignment, and repeated starts. This sequence remains pending execution. Source changes also validate analysis before Library text, category filters, highlights, and inspector fields are used, and invalidate search availability after a failed provenance-state update.

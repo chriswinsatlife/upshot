@@ -5,7 +5,7 @@ approval_status: task authorized; document not individually reviewed
 
 # Library Classification Verification
 
-Environment report 1791 is resolved in the implementation. Verification finished on December 27, 2026, at 9:22 a.m. EST.
+Environment report 1791 remains open. Controlled execution and permission verification passed, while classification evidence from the installed application's log remains pending with the metadata repair.
 
 ## Behavior
 
