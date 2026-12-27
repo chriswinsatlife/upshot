@@ -227,7 +227,7 @@ actor CaptureSearchDatabase {
         self.url = url
     }
 
-    deinit {
+    isolated deinit {
         if let db { sqlite3_close(db) }
     }
 
