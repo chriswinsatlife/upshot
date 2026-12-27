@@ -60,7 +60,9 @@ nonisolated enum CaptureHistoricalSearchMigration {
                   let path = sqlite3_column_text(statement, 2), let text = sqlite3_column_text(statement, 4) else { throw Failure.unreadableSearch }
             let failed = sqlite3_column_text(statement, 5).map { String(cString: $0) == "unverified_failed" }
                 ?? (columns.contains("historical_search_text") && !columns.contains("historical_search_state"))
-            result[String(cString: libraryID)] = PriorSearchRow(id: String(cString: id), path: String(cString: path),
+            let key = String(cString: libraryID)
+            guard result[key] == nil else { throw Failure.unreadableSearch }
+            result[key] = PriorSearchRow(id: String(cString: id), path: String(cString: path),
                 hasEdits: sqlite3_column_int(statement, 3) != 0, text: String(cString: text), state: failed ? .failed : .pending,
                 requiresAnalysis: sqlite3_column_int(statement, 6) != 0)
         }

@@ -451,9 +451,12 @@ actor CaptureSearchDatabase {
 
         var dateRange: [String: JSONValue] = [:]
         var stmt: OpaquePointer?
-        if sqlite3_prepare_v2(db, "SELECT MIN(created_at), MAX(created_at) FROM captures;", -1, &stmt, nil) == SQLITE_OK,
-           sqlite3_step(stmt) == SQLITE_ROW,
-           sqlite3_column_type(stmt, 0) != SQLITE_NULL {
+        guard sqlite3_prepare_v2(db, "SELECT MIN(created_at), MAX(created_at) FROM captures;", -1, &stmt, nil) == SQLITE_OK,
+              sqlite3_step(stmt) == SQLITE_ROW else {
+            sqlite3_finalize(stmt)
+            throw Failure.unavailable
+        }
+        if sqlite3_column_type(stmt, 0) != SQLITE_NULL {
             dateRange["oldest"] = .string(iso.string(from: Date(timeIntervalSince1970: sqlite3_column_double(stmt, 0))))
             dateRange["newest"] = .string(iso.string(from: Date(timeIntervalSince1970: sqlite3_column_double(stmt, 1))))
         }
@@ -698,7 +701,7 @@ actor CaptureSearchDatabase {
                 interfaceKind: colOptionalString(stmt, 32),
                 visualDescription: colOptionalString(stmt, 33),
                 appearance: colOptionalString(stmt, 34),
-                colors: Self.decodedColors(colOptionalString(stmt, 35)),
+                colors: decodedColors(colOptionalString(stmt, 35)),
                 imageLabels: (colOptionalString(stmt, 36) ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
             )
             let score = sqlite3_column_type(stmt, 29) == SQLITE_NULL ? nil : sqlite3_column_double(stmt, 29)
@@ -748,8 +751,9 @@ actor CaptureSearchDatabase {
         return String(data: data, encoding: .utf8)
     }
 
-    private static func decodedColors(_ json: String?) -> [CaptureColor] {
-        guard let data = json?.data(using: .utf8),
+    private func decodedColors(_ json: String?) -> [CaptureColor] {
+        guard let json else { return [] }
+        guard let data = json.data(using: .utf8),
               let colors = try? JSONDecoder().decode([CaptureColor].self, from: data) else { queryFailed = true; return [] }
         return colors
     }
