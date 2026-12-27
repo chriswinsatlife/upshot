@@ -43,4 +43,6 @@ The installed app completed a bounded capture without a Quick Access overlay. It
 
 Library analysis is paused in the installed app while environment report 1828 is repaired. The separate scheduled classification observation is paused. Classification log evidence remains pending and will be recorded with the metadata repair verification.
 
+Read-only inspection of the retained application logs found two sessions identifying installed build 1798383853 and no image-fallback events in those sessions. That observation supplies no installed fallback proof. The report remains open while installation and analysis are paused.
+
 The controlled generation cases establish classification orchestration and event behavior; they do not represent new classification requests against the five existing captures.
