@@ -31,7 +31,7 @@ extension AgentTools {
     }
 
     static func syncMarkdownIndex(_ arguments: AgentArguments) async throws -> [JSONValue] {
-        await CaptureSearchCoordinator.syncNow()
+        guard await CaptureSearchCoordinator.syncNow() else { throw AgentToolError.message("Library search is temporarily unavailable. Retry when saved data is available.") }
         let records = CaptureSearchCoordinator.snapshotRecords()
         let directory: URL
         if let custom = arguments.optionalString("output_directory"), !custom.isEmpty {
@@ -51,6 +51,7 @@ extension AgentTools {
         let maxSize = arguments.raw["max_size"]?.intValue ?? 1280
 
         await CaptureLibraryIndex.shared.ensureLoaded()
+        guard CaptureLibraryIndex.shared.isLoaded else { throw AgentToolError.message("Saved capture analysis is temporarily unavailable. Retry when saved data is available.") }
         let item = try AgentResources.findCapture(identifier: identifier)
         let requestedDeferred = (includeOCR || includeImage)
             ? await CaptureLibraryIndex.shared.analyzeDeferredCapture(item.id.uuidString) : false

@@ -298,7 +298,7 @@ enum AgentResources {
 
     static func searchCapturePayload(arguments: JSONValue, includeOCR: Bool) async throws -> JSONValue {
         let query = try captureSearchQuery(from: arguments)
-        await CaptureSearchCoordinator.syncNow()
+        guard await CaptureSearchCoordinator.syncNow() else { throw AgentToolError.message("Library search is temporarily unavailable. Retry when saved data is available.") }
         let page = await CaptureSearchDatabase.shared.search(query)
         AppLog.event("library", "capture_search_completed", fields: [
             "filters": String(describing: [
