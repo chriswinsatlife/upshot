@@ -194,15 +194,6 @@ nonisolated enum ScreenshotMetadataWriter {
         ]
     }
 
-    private static func fileIdentity(at url: URL) -> [FileAttributeKey: AnyHashable]? {
-        guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path) else { return nil }
-        var identity: [FileAttributeKey: AnyHashable] = [:]
-        for key in [FileAttributeKey.systemFileNumber, .size, .modificationDate] {
-            if let value = attributes[key] as? AnyHashable { identity[key] = value }
-        }
-        return identity
-    }
-
     static func fingerprint(at url: URL) -> String? {
         guard let modified = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate else { return nil }
         return "\(url.path):\(modified.timeIntervalSince1970)"
@@ -226,7 +217,8 @@ nonisolated enum ScreenshotMetadataWriter {
     }
 
     private static func writeXMP(_ payload: CaptureFileMetadataPayload, to url: URL) -> String? {
-        let originalIdentity = fileIdentity(at: url)
+        guard let originalIdentity = ScreenshotFileIdentity.read(url),
+              let originalDate = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate else { return nil }
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               let type = CGImageSourceGetType(source) else {
             return nil
@@ -339,15 +331,14 @@ nonisolated enum ScreenshotMetadataWriter {
         var coordinationError: NSError?
         var replacementSucceeded = false
         NSFileCoordinator().coordinate(writingItemAt: url, options: .forReplacing, error: &coordinationError) { destinationURL in
-            guard originalIdentity != nil, fileIdentity(at: destinationURL) == originalIdentity else {
+            guard ScreenshotFileIdentity.read(destinationURL) == originalIdentity else {
                 AppLog.event("library", "screenshot_xmp_write_skipped", fields: [
                     "file": url.lastPathComponent, "method": method, "reason": "file_changed_during_metadata_write"
                 ])
                 return
             }
             do {
-                guard let modified = originalIdentity?[.modificationDate] as? Date else { return }
-                try FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: stagingURL.path)
+                try FileManager.default.setAttributes([.modificationDate: originalDate], ofItemAtPath: stagingURL.path)
                 _ = try FileManager.default.replaceItemAt(destinationURL, withItemAt: stagingURL)
                 replacementSucceeded = true
             } catch {
