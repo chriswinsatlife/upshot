@@ -322,7 +322,7 @@ actor CaptureLibraryIndexStore {
 
     func loadAll() -> (current: [String: CaptureAnalysis], deferred: [String: CaptureAnalysis]) {
         let repair = CaptureAnalysisRepair(historyURL: repairHistoryURL, historyDirectory: repairHistoryDirectory, logsDirectory: repairLogsDirectory)
-        let previousText = CaptureHistoricalSearchMigration.previousSearchText(directory: directory, history: repair.history)
+        let previousText = CaptureHistoricalSearchMigration.previousSearchText(directory: directory, historyDirectory: repairHistoryDirectory, history: repair.history)
         let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
         let decoder = JSONDecoder()
         var result: [String: CaptureAnalysis] = [:]

@@ -39,6 +39,15 @@ nonisolated struct CaptureSearchRecord: Sendable {
     var appearance: String?
     var colors: [CaptureColor] = []
     var imageLabels: [String] = []
+    var historicalSearchText: String?
+    var historicalSearchState: String?
+
+    func addingHistoricalSearch(_ historical: CaptureHistoricalSearch?) -> Self {
+        var record = self
+        record.historicalSearchText = historical?.text
+        record.historicalSearchState = historical.map { "unverified_\($0.state == .failed ? "failed" : "pending")" }
+        return record
+    }
 
     func addingVisualTraits(from analysis: CaptureAnalysis?) -> CaptureSearchRecord {
         guard let analysis else { return self }
@@ -163,7 +172,8 @@ nonisolated struct CaptureSearchHit: Sendable {
         if let v = record.gitBranch, !v.isEmpty { source["gitBranch"] = .string(v) }
         if !source.isEmpty { obj["source"] = .object(source) }
 
-        if let snippet, !snippet.isEmpty { obj["snippet"] = .string(snippet) }
+        if let state = record.historicalSearchState { obj["historicalSearchProvenance"] = .string(state) }
+        if record.historicalSearchState == nil, let snippet, !snippet.isEmpty { obj["snippet"] = .string(snippet) }
         if let score { obj["bm25Score"] = .number((score * 1000).rounded() / 1000) }
         if let wordMatch { obj["queryMatch"] = .string(wordMatch.resultValue) }
         if includeOCR, let ocr = record.ocrText, !ocr.isEmpty { obj["ocrText"] = .string(ocr) }
@@ -191,10 +201,10 @@ actor CaptureSearchDatabase {
     }
 
     func sync(records: [CaptureSearchRecord]) {
-        guard ensureOpen() else { return }
-        exec("BEGIN IMMEDIATE;")
-        exec("DELETE FROM captures;")
-        exec("DELETE FROM captures_fts;")
+        guard ensureOpen(), exec("BEGIN IMMEDIATE;") else { return }
+        var committed = false
+        defer { if !committed { exec("ROLLBACK;") } }
+        guard exec("DELETE FROM captures;"), exec("DELETE FROM captures_fts;") else { return }
 
         let insertSQL = """
         INSERT OR REPLACE INTO captures (
@@ -203,14 +213,15 @@ actor CaptureSearchDatabase {
             url, domain, document_path, repo_name, repo_root, git_branch,
             category, ai_title, keywords, ocr_text, transcript,
             cloud_url, has_edits, recording_id, package_path,
-            platform, interface_kind, visual_description, appearance, colors, image_labels
+            platform, interface_kind, visual_description, appearance, colors, image_labels,
+            historical_search_text, historical_search_state
         ) VALUES (
             ?, ?, ?, ?, ?, ?, ?, ?,
             ?, ?, ?, ?, ?, ?,
             ?, ?, ?, ?, ?, ?,
             ?, ?, ?, ?, ?,
             ?, ?, ?, ?,
-            ?, ?, ?, ?, ?, ?
+            ?, ?, ?, ?, ?, ?, ?, ?
         );
         """
         let ftsSQL = """
@@ -228,7 +239,6 @@ actor CaptureSearchDatabase {
               sqlite3_prepare_v2(db, ftsSQL, -1, &ftsStmt, nil) == SQLITE_OK else {
             if let insertStmt { sqlite3_finalize(insertStmt) }
             if let ftsStmt { sqlite3_finalize(ftsStmt) }
-            exec("ROLLBACK;")
             return
         }
         defer {
@@ -276,7 +286,9 @@ actor CaptureSearchDatabase {
             bindOptionalText(insertStmt, 33, record.appearance)
             bindOptionalText(insertStmt, 34, Self.encodedColors(record.colors))
             bindOptionalText(insertStmt, 35, record.imageLabels.isEmpty ? nil : record.imageLabels.joined(separator: ", "))
-            _ = sqlite3_step(insertStmt)
+            bindOptionalText(insertStmt, 36, record.historicalSearchText)
+            bindOptionalText(insertStmt, 37, record.historicalSearchState)
+            guard sqlite3_step(insertStmt) == SQLITE_DONE else { return }
 
             sqlite3_reset(ftsStmt)
             sqlite3_clear_bindings(ftsStmt)
@@ -292,7 +304,7 @@ actor CaptureSearchDatabase {
             bindText(ftsStmt, 10, record.category ?? "")
             bindText(ftsStmt, 11, record.aiTitle ?? "")
             bindText(ftsStmt, 12, keywordsJoined)
-            bindText(ftsStmt, 13, record.ocrText ?? "")
+            bindText(ftsStmt, 13, [record.ocrText, record.historicalSearchText].compactMap { $0 }.joined(separator: "\n"))
             bindText(ftsStmt, 14, record.transcript ?? "")
             let visualText = record.visualSearchText
             bindText(ftsStmt, 15, record.visualDescription ?? "")
@@ -301,10 +313,10 @@ actor CaptureSearchDatabase {
             bindText(ftsStmt, 18, visualText.appearance)
             bindText(ftsStmt, 19, visualText.colors)
             bindText(ftsStmt, 20, visualText.imageLabels)
-            _ = sqlite3_step(ftsStmt)
+            guard sqlite3_step(ftsStmt) == SQLITE_DONE else { return }
         }
 
-        exec("COMMIT;")
+        committed = exec("COMMIT;")
     }
 
     func search(_ query: CaptureSearchQuery) -> CaptureSearchPage {
@@ -568,7 +580,8 @@ actor CaptureSearchDatabase {
                 c.cloud_url, c.has_edits, c.recording_id, c.package_path,
                 bm25(captures_fts, 0.0, 4.0, 3.0, 3.0, 3.0, 3.0, 3.0, 2.0, 2.0, 2.0, 4.0, 3.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 1.0, 1.0) AS rank_score,
                 snippet(captures_fts, -1, '', '', '…', 20) AS hit_snippet,
-                c.platform, c.interface_kind, c.visual_description, c.appearance, c.colors, c.image_labels
+                c.platform, c.interface_kind, c.visual_description, c.appearance, c.colors, c.image_labels,
+                c.historical_search_text, c.historical_search_state
             FROM captures_fts
             JOIN captures c ON c.id = captures_fts.capture_id
             \(whereSQL)
@@ -585,7 +598,8 @@ actor CaptureSearchDatabase {
                 c.cloud_url, c.has_edits, c.recording_id, c.package_path,
                 NULL AS rank_score,
                 NULL AS hit_snippet,
-                c.platform, c.interface_kind, c.visual_description, c.appearance, c.colors, c.image_labels
+                c.platform, c.interface_kind, c.visual_description, c.appearance, c.colors, c.image_labels,
+                c.historical_search_text, c.historical_search_state
             FROM captures c
             \(whereSQL)
             ORDER BY \(orderSQL)
@@ -604,7 +618,7 @@ actor CaptureSearchDatabase {
         while sqlite3_step(stmt) == SQLITE_ROW {
             let keywordsRaw = colOptionalString(stmt, 22) ?? ""
             let keywords = keywordsRaw.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-            let record = CaptureSearchRecord(
+            var record = CaptureSearchRecord(
                 id: colString(stmt, 0),
                 libraryID: colString(stmt, 1),
                 kind: colString(stmt, 2),
@@ -642,6 +656,8 @@ actor CaptureSearchDatabase {
                 imageLabels: (colOptionalString(stmt, 36) ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
             )
             let score = sqlite3_column_type(stmt, 29) == SQLITE_NULL ? nil : sqlite3_column_double(stmt, 29)
+            record.historicalSearchText = colOptionalString(stmt, 37)
+            record.historicalSearchState = colOptionalString(stmt, 38)
             let snippet = colOptionalString(stmt, 30)
             hits.append(CaptureSearchHit(record: record, score: score, snippet: snippet, wordMatch: wordMatch))
         }
@@ -786,13 +802,27 @@ actor CaptureSearchDatabase {
             tokenize='unicode61 remove_diacritics 2'
         );
         """)
+        for column in ["historical_search_text", "historical_search_state"] where !hasCaptureColumn(column) {
+            guard exec("ALTER TABLE captures ADD COLUMN \(column) TEXT;") else { return false }
+        }
         exec("PRAGMA user_version = \(Self.schemaVersion);")
         return true
     }
 
-    private func exec(_ sql: String) {
-        guard let db else { return }
-        sqlite3_exec(db, sql, nil, nil, nil)
+    @discardableResult
+    private func exec(_ sql: String) -> Bool {
+        guard let db else { return false }
+        return sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK
+    }
+
+    private func hasCaptureColumn(_ column: String) -> Bool {
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(db, "PRAGMA table_info(captures);", -1, &statement, nil) == SQLITE_OK else { return false }
+        defer { sqlite3_finalize(statement) }
+        while sqlite3_step(statement) == SQLITE_ROW {
+            if colString(statement, 1) == column { return true }
+        }
+        return false
     }
 
     private func bindText(_ stmt: OpaquePointer?, _ index: Int32, _ value: String) {
@@ -832,6 +862,7 @@ enum CaptureSearchCoordinator {
     static func snapshotRecords() -> [CaptureSearchRecord] {
         ScreenshotHistoryStore.shared.reload()
         let analyses = CaptureLibraryIndex.shared.analyses
+        let historical = CaptureLibraryIndex.shared.historicalSearch
         var records: [CaptureSearchRecord] = []
         var seenRecordingPaths = Set<String>()
 
@@ -882,7 +913,7 @@ enum CaptureSearchCoordinator {
                 hasEdits: item.hasEdits,
                 recordingID: recordingID,
                 packagePath: packagePath
-            ).addingVisualTraits(from: analysis))
+            ).addingVisualTraits(from: analysis).addingHistoricalSearch(historical[libraryID]))
         }
 
         for session in RecordingSessionStore.allSessions() {
@@ -926,7 +957,7 @@ enum CaptureSearchCoordinator {
                 hasEdits: session.hasSavedProject || session.hasUnsavedDraft,
                 recordingID: recID,
                 packagePath: session.directoryURL.path
-            ).addingVisualTraits(from: analysis))
+            ).addingVisualTraits(from: analysis).addingHistoricalSearch(historical[libraryID]))
         }
 
         return records

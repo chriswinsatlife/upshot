@@ -4,7 +4,7 @@ import SQLite3
 nonisolated enum CaptureHistoricalSearchMigration {
     static let fileName = "Historical Search Migration.json"
 
-    static func previousSearchText(directory: URL, history: [String: CaptureAnalysisRepair.HistoryEntry]) -> [String: (ScreenshotFileIdentity, String)] {
+    static func previousSearchText(directory: URL, historyDirectory: URL, history: [String: CaptureAnalysisRepair.HistoryEntry]) -> [String: (ScreenshotFileIdentity, String)] {
         guard let data = try? Data(contentsOf: directory.appendingPathComponent(fileName)),
               let cohort = try? JSONDecoder().decode(CaptureHistoricalSearchCohort.self, from: data) else { return [:] }
         var database: OpaquePointer?
@@ -21,7 +21,7 @@ nonisolated enum CaptureHistoricalSearchMigration {
         var result: [String: (ScreenshotFileIdentity, String)] = [:]
         for (id, identity) in cohort.identities {
             guard let row = history[id], row.hasEdits != true,
-                  ScreenshotFileIdentity.read(directory.deletingLastPathComponent().appendingPathComponent("History").appendingPathComponent(row.fileName)) == identity else { continue }
+                  ScreenshotFileIdentity.read(historyDirectory.appendingPathComponent(row.fileName)) == identity else { continue }
             sqlite3_reset(statement)
             sqlite3_clear_bindings(statement)
             let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
