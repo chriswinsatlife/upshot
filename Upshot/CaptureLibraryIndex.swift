@@ -273,6 +273,12 @@ final class CaptureLibraryIndex {
                 continue
             }
             let previous = analyses[item.id] ?? unpublished[item.id]
+            if !isReading, let previous, !previous.matchesSource(at: item.fileURL) {
+                analyses[item.id] = nil
+                unpublished[item.id] = nil
+                CaptureLibraryModel.shared.refresh()
+                continue
+            }
             let work = Task.detached(priority: .background) { () -> CaptureLibraryAnalyzer.Result? in
                 if !isReading, let previous {
                     return .init(analysis: await CaptureLibraryAnalyzer.sort(previous, item: item), featurePrint: nil)
@@ -462,8 +468,14 @@ actor CaptureLibraryIndexStore {
             }
         }
         for (id, prior) in priorRows where prior.requiresAnalysis && manager.fileExists(atPath: prior.path) {
-            guard repair.history[id] != nil,
-                  result[id] != nil || deferred[id] != nil || recognizedIDs.contains(id) else {
+            if repair.history[id] == nil {
+                let owners = repair.history.values.filter {
+                    $0.id != id && repairHistoryDirectory.appendingPathComponent($0.fileName).standardizedFileURL == URL(fileURLWithPath: prior.path).standardizedFileURL
+                }
+                if owners.count == 1 { continue }
+                throw CaptureHistoricalSearchMigration.Failure.incompleteImport
+            }
+            guard result[id] != nil || deferred[id] != nil || recognizedIDs.contains(id) else {
                 throw CaptureHistoricalSearchMigration.Failure.incompleteImport
             }
         }

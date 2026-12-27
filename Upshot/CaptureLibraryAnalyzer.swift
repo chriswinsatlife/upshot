@@ -16,6 +16,7 @@ nonisolated enum CaptureLibraryAnalyzer {
 
     static func read(_ item: CaptureLibraryItem, previous: CaptureAnalysis?) async -> Result? {
         let identity = ScreenshotFileIdentity.read(item.fileURL)
+        let canReusePrevious = previous?.fingerprint == item.thumbnailKey && (item.isVideo || previous?.matchesSource(at: item.fileURL) == true)
         let frames: [CGImage]
         do {
             frames = try await readFrames(item)
@@ -66,10 +67,10 @@ nonisolated enum CaptureLibraryAnalyzer {
 
         let featurePrint = try? makeFeaturePrint(of: primary)
         var analysis = CaptureAnalysis(id: item.id, fingerprint: item.thumbnailKey)
-        analysis.modelDeclined = previous?.fingerprint == analysis.fingerprint && previous?.modelDeclined == true
+        analysis.modelDeclined = canReusePrevious && previous?.modelDeclined == true
         analysis.lines = CaptureTextLines(lines)
         analysis.textRecognitionNeedsRetry = needsTextRecognitionRetry
-        if needsTextRecognitionRetry, lines.isEmpty, let previous, previous.fingerprint == item.thumbnailKey {
+        if needsTextRecognitionRetry, lines.isEmpty, let previous, canReusePrevious {
             analysis.lines = previous.lines
         }
         analysis.transcript = item.session.flatMap(transcript)
@@ -78,7 +79,7 @@ nonisolated enum CaptureLibraryAnalyzer {
         analysis.appearance = traits.appearance
         analysis.colors = traits.colors
         analysis.imageLabels = traits.imageLabels
-        if let previous, previous.classifier == .model, previous.fingerprint == item.thumbnailKey {
+        if let previous, previous.classifier == .model, canReusePrevious {
             analysis.category = previous.category
             analysis.title = previous.title
             analysis.keywords = previous.keywords
