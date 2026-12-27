@@ -65,8 +65,10 @@ extension AgentTools {
                 summary["previewHeight"] = .number(Double(Int(size.height)))
             }
             if includeOCR {
-                if let cached = CaptureLibraryIndex.shared.analyses[item.id.uuidString]?.text, !cached.isEmpty {
-                    summary["ocrText"] = .string(cached)
+                if let cached = CaptureLibraryIndex.shared.analyses[item.id.uuidString],
+                   cached.textRecognitionNeedsRetry != true,
+                   cached.textRecognitionNeedsRetry != nil || !cached.lines.isEmpty {
+                    summary["ocrText"] = .string(cached.text)
                 } else if !requestedDeferred {
                     let recognized = try await ImageTextRecognizer.recognizeCaptureText(at: item.url)
                     summary["ocrText"] = .string(recognized)

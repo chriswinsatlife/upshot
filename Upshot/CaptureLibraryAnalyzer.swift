@@ -67,7 +67,7 @@ nonisolated enum CaptureLibraryAnalyzer {
         analysis.modelDeclined = previous?.fingerprint == analysis.fingerprint && previous?.modelDeclined == true
         analysis.lines = CaptureTextLines(lines)
         analysis.textRecognitionNeedsRetry = needsTextRecognitionRetry
-        if needsTextRecognitionRetry, lines.isEmpty, let previous {
+        if needsTextRecognitionRetry, lines.isEmpty, let previous, previous.fingerprint == item.thumbnailKey {
             analysis.lines = previous.lines
         }
         analysis.transcript = item.session.flatMap(transcript)
