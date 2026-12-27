@@ -9,8 +9,8 @@ nonisolated enum CaptureHistoricalSearchMigration {
         return try? JSONDecoder().decode(CaptureHistoricalSearchCohort.self, from: data)
     }
 
-    static func previousSearchText(directory: URL, historyDirectory: URL, history: [String: CaptureAnalysisRepair.HistoryEntry]) -> [String: (ScreenshotFileIdentity, String, CaptureHistoricalSearch.State)] {
-        guard let cohort = cohort(in: directory) else { return [:] }
+    static func previousSearchText(directory: URL, historyDirectory: URL, history: [String: CaptureAnalysisRepair.HistoryEntry], cohortOverride: CaptureHistoricalSearchCohort? = nil) -> [String: (ScreenshotFileIdentity, String, CaptureHistoricalSearch.State)] {
+        guard let cohort = cohortOverride ?? cohort(in: directory) else { return [:] }
         var database: OpaquePointer?
         guard sqlite3_open_v2(directory.appendingPathComponent("search.sqlite").path, &database, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else {
             sqlite3_close(database)
