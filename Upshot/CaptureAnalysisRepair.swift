@@ -59,6 +59,15 @@ nonisolated struct CaptureAnalysisRepair {
             }
             return identity == deferred.identity ? .deferred(analysis) : .needsRecognition
         }
+        if let expected = analysis.sourceIdentity ?? analysis.metadataRepair?.inferredIdentity, expected != identity {
+            guard let pixelFingerprint = analysis.pixelFingerprint,
+                  CaptureImageFingerprint.pixels(at: imageURL) == pixelFingerprint,
+                  ScreenshotFileIdentity.read(imageURL) == identity else { return .needsRecognition }
+            var updated = analysis
+            updated.sourceIdentity = identity
+            updated.fingerprint = fingerprint
+            return .inferred(updated)
+        }
         if analysis.fingerprint == fingerprint { return .valid(analysis) }
         guard ["png", "jpg", "jpeg", "heic", "tiff", "tif"].contains(imageURL.pathExtension.lowercased()) else {
             return .valid(analysis)
@@ -119,6 +128,7 @@ nonisolated struct CaptureAnalysisRepair {
         repaired.fingerprint = fingerprint
         return .inferred(repaired)
     }
+
 
     private func deferAnalysis(_ analysis: CaptureAnalysis, identity: ScreenshotFileIdentity, savedAt: Date, reason: String) -> Resolution {
         var deferred = analysis

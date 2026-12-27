@@ -138,6 +138,8 @@ nonisolated struct CaptureAnalysis: Codable, Sendable, Equatable {
     var hasFeaturePrint = false
     var deferredAnalysis: CaptureDeferredAnalysis?
     var metadataRepair: CaptureMetadataRepairProvenance?
+    var sourceIdentity: ScreenshotFileIdentity?
+    var pixelFingerprint: String?
 
     var text: String { lines.text }
 
@@ -170,6 +172,8 @@ nonisolated extension CaptureAnalysis {
         hasFeaturePrint = try container.decodeIfPresent(Bool.self, forKey: .hasFeaturePrint) ?? false
         deferredAnalysis = try container.decodeIfPresent(CaptureDeferredAnalysis.self, forKey: .deferredAnalysis)
         metadataRepair = try container.decodeIfPresent(CaptureMetadataRepairProvenance.self, forKey: .metadataRepair)
+        sourceIdentity = try container.decodeIfPresent(ScreenshotFileIdentity.self, forKey: .sourceIdentity)
+        pixelFingerprint = try container.decodeIfPresent(String.self, forKey: .pixelFingerprint)
     }
 }
 

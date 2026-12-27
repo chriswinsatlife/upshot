@@ -15,6 +15,7 @@ nonisolated enum CaptureLibraryAnalyzer {
     private static let promptTranscriptLimit = 600
 
     static func read(_ item: CaptureLibraryItem, previous: CaptureAnalysis?) async -> Result? {
+        let identity = ScreenshotFileIdentity.read(item.fileURL)
         let frames: [CGImage]
         do {
             frames = try await readFrames(item)
@@ -87,6 +88,11 @@ nonisolated enum CaptureLibraryAnalyzer {
         } else {
             analysis.category = CaptureCategoryRules.category(source: item.source, text: analysis.text, isVideo: item.isVideo)
             analysis.classifier = .rules
+        }
+        if !item.isVideo {
+            analysis.pixelFingerprint = CaptureImageFingerprint.pixels(at: item.fileURL)
+            guard let identity, ScreenshotFileIdentity.read(item.fileURL) == identity else { return nil }
+            analysis.sourceIdentity = identity
         }
         return Result(analysis: analysis, featurePrint: featurePrint)
     }
