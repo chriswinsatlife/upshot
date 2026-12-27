@@ -408,6 +408,7 @@ actor CaptureLibraryIndexStore {
         var deferred: [String: CaptureAnalysis] = [:]
         var inferredCount = 0
         var recognitionCount = 0
+        var recognizedIDs: Set<String> = []
         for file in files where file.pathExtension == "json" {
             let analysis = try decoder.decode(CaptureAnalysis.self, from: Data(contentsOf: file))
             let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
@@ -419,8 +420,11 @@ actor CaptureLibraryIndexStore {
                 inferredCount += 1
                 guard save(repaired, featurePrint: nil) else { throw CaptureHistoricalSearchMigration.Failure.incompleteImport }
             case .deferred(var record):
+                if record.deferredAnalysis?.historicalSearch != nil || record.deferredAnalysis?.automaticRecognitionState != nil {
+                    guard cohort != nil else { throw CaptureHistoricalSearchMigration.Failure.incompleteImport }
+                }
                 if record.deferredAnalysis?.historicalSearch == nil, let prior = priorRows[record.id],
-                   prior.id == record.id, !prior.hasEdits,
+                   !prior.text.isEmpty, prior.id == record.id, !prior.hasEdits,
                    let row = repair.history[record.id], row.hasEdits != true,
                    URL(fileURLWithPath: prior.path).standardizedFileURL == repairHistoryDirectory.appendingPathComponent(row.fileName).standardizedFileURL {
                     guard previousText[record.id] != nil else { throw CaptureHistoricalSearchMigration.Failure.incompleteImport }
@@ -441,6 +445,7 @@ actor CaptureLibraryIndexStore {
                 deferred[record.id] = record
             case .needsRecognition:
                 recognitionCount += 1
+                recognizedIDs.insert(analysis.id)
                 if let identity = cohort?.identities[analysis.id], let row = repair.history[analysis.id],
                    ScreenshotFileIdentity.read(repairHistoryDirectory.appendingPathComponent(row.fileName)) == identity {
                     var record = analysis
@@ -449,6 +454,11 @@ actor CaptureLibraryIndexStore {
                     guard save(record, featurePrint: nil) else { throw CaptureHistoricalSearchMigration.Failure.incompleteImport }
                     deferred[record.id] = record
                 }
+            }
+        }
+        for (id, prior) in priorRows where manager.fileExists(atPath: prior.path) {
+            guard result[id] != nil || deferred[id] != nil || recognizedIDs.contains(id) || repair.history[id] == nil else {
+                throw CaptureHistoricalSearchMigration.Failure.incompleteImport
             }
         }
         AppLog.event("library", "capture_library_index_reconciled", fields: [

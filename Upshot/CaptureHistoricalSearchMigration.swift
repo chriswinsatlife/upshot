@@ -29,14 +29,24 @@ nonisolated enum CaptureHistoricalSearchMigration {
             throw Failure.unreadableSearch
         }
         defer { sqlite3_close(database) }
-        var statement: OpaquePointer?
-        let condition = "FROM captures WHERE kind = 'screenshot' AND "
-        let historicalSQL = "SELECT id, library_id, path, has_edits, COALESCE(NULLIF(ocr_text, ''), historical_search_text), historical_search_state " + condition + "(length(ocr_text) > 0 OR length(historical_search_text) > 0)"
-        if sqlite3_prepare_v2(database, historicalSQL, -1, &statement, nil) != SQLITE_OK {
-            sqlite3_finalize(statement)
-            statement = nil
-            guard sqlite3_prepare_v2(database, "SELECT id, library_id, path, has_edits, ocr_text, NULL " + condition + "length(ocr_text) > 0", -1, &statement, nil) == SQLITE_OK else { throw Failure.unreadableSearch }
+        var schema: OpaquePointer?
+        guard sqlite3_prepare_v2(database, "PRAGMA table_info(captures)", -1, &schema, nil) == SQLITE_OK else { throw Failure.unreadableSearch }
+        var columns: Set<String> = []
+        while true {
+            let status = sqlite3_step(schema)
+            if status == SQLITE_DONE { break }
+            guard status == SQLITE_ROW, let name = sqlite3_column_text(schema, 1) else {
+                sqlite3_finalize(schema)
+                throw Failure.unreadableSearch
+            }
+            columns.insert(String(cString: name))
         }
+        sqlite3_finalize(schema)
+        guard columns.contains("ocr_text") else { throw Failure.unreadableSearch }
+        var statement: OpaquePointer?
+        let text = columns.contains("historical_search_text") ? "COALESCE(NULLIF(ocr_text, ''), historical_search_text, '')" : "COALESCE(ocr_text, '')"
+        let state = columns.contains("historical_search_state") ? "historical_search_state" : "NULL"
+        guard sqlite3_prepare_v2(database, "SELECT id, library_id, path, has_edits, \(text), \(state) FROM captures WHERE kind = 'screenshot'", -1, &statement, nil) == SQLITE_OK else { throw Failure.unreadableSearch }
         defer { sqlite3_finalize(statement) }
         var result: [String: PriorSearchRow] = [:]
         while true {
@@ -45,7 +55,8 @@ nonisolated enum CaptureHistoricalSearchMigration {
             guard status == SQLITE_ROW,
                   let id = sqlite3_column_text(statement, 0), let libraryID = sqlite3_column_text(statement, 1),
                   let path = sqlite3_column_text(statement, 2), let text = sqlite3_column_text(statement, 4) else { throw Failure.unreadableSearch }
-            let failed = sqlite3_column_text(statement, 5).map { String(cString: $0) == "unverified_failed" } ?? false
+            let failed = sqlite3_column_text(statement, 5).map { String(cString: $0) == "unverified_failed" }
+                ?? (columns.contains("historical_search_text") && !columns.contains("historical_search_state"))
             result[String(cString: libraryID)] = PriorSearchRow(id: String(cString: id), path: String(cString: path),
                 hasEdits: sqlite3_column_int(statement, 3) != 0, text: String(cString: text), state: failed ? .failed : .pending)
         }
@@ -57,7 +68,7 @@ nonisolated enum CaptureHistoricalSearchMigration {
         let rows = try previousRows(directory: directory)
         var result: [String: (ScreenshotFileIdentity, String, CaptureHistoricalSearch.State)] = [:]
         for (id, entry) in rows {
-            guard let row = history[id], row.hasEdits != true, !entry.hasEdits, entry.id == id,
+            guard !entry.text.isEmpty, let row = history[id], row.hasEdits != true, !entry.hasEdits, entry.id == id,
                   URL(fileURLWithPath: entry.path).standardizedFileURL == historyDirectory.appendingPathComponent(row.fileName).standardizedFileURL else { continue }
             guard let identity = cohort?.identities[id],
                   ScreenshotFileIdentity.read(historyDirectory.appendingPathComponent(row.fileName)) == identity else { continue }
