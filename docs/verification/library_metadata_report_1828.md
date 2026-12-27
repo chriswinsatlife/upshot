@@ -9,6 +9,8 @@ Environment report 1828 remains open, with installation paused until native veri
 
 Following rejection of the earlier decision under the human timing requirement, Astra's reassessment permits implementation and isolated verification to resume; the revised code remains unverified and uninstalled.
 
+Astra's subsequent assessment rejects the 45 deferred losses and requires preserving every prior indexed field separately until that field has a source-validated, durably saved replacement. Withdrawal for targeted captures is acceptable only with substantiated source invalidation; the edit flag alone does not establish when editing occurred. The revised implementation separates indexed fields and Library display forms, tracks authoritative replacements, retains outstanding history alongside current OCR, and guards stale queued reads. It records concrete recognition reasons without treating uncertain timing as proof of a later edit. These additions require new native execution, a revised counts-only audit, and application verification. Installation remains paused.
+
 ## Preserved Data
 
 Backup at `~/Library/Application Support/Upshot/Library Index Backups/report_1828_20261227_1528/Library Index` contains 3,740 files and 1,868 valid analysis records; migration evidence uses original live analysis-file dates rather than backup-copy dates.
