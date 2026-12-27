@@ -29,6 +29,8 @@ The final output contained:
 - `PASS safety`
 - `PASS cancel`
 
+Additional native execution of the current classification flow passed eight controlled cases: image success, successful empty image output, text success, text fallback after an image error, unsuccessful classification, safety refusal, cancellation, and unavailable model. The generated analyses retained historical image fields after text-only results and retained all outstanding history after failure, refusal, cancellation, or model unavailability. Successful image output retired its corresponding historical fields. The refusal used a FoundationModels guardrail error and made one image request without a text retry. Generation responses were supplied at the model boundary.
+
 Both macOS verification runs exited successfully. The complete Upshot Dev build also exited successfully and emitted `BUILD SUCCEEDED`. The build used the development bundle identifier with ad hoc signing.
 
 Linux verification parsed the modified Swift files, passed screenshot save transaction scenarios, passed 361 editor camera assertions, and confirmed that regenerating render-state source locations preserved the existing file exactly. The Linux setup now installs the Swift dependency `libcurl4-openssl-dev`.
