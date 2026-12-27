@@ -15,11 +15,12 @@ final class CaptureLibraryIndex {
         var result: [String: CaptureHistoricalSearch] = [:]
         for (id, analysis) in deferredAnalyses {
             if let latestItems, !latestItems.contains(where: { $0.id == id }) { continue }
-            guard let deferred = analysis.deferredAnalysis, let historical = deferred.historicalSearch,
+            guard let deferred = analysis.deferredAnalysis, var historical = deferred.historicalSearch,
                   let separator = analysis.fingerprint.lastIndex(of: ":"),
                   let owner = ScreenshotHistoryStore.shared.items.first(where: { $0.id.uuidString == id }), !owner.hasEdits,
                   owner.url.standardizedFileURL == URL(fileURLWithPath: String(analysis.fingerprint[..<separator])).standardizedFileURL,
                   ScreenshotFileIdentity.read(URL(fileURLWithPath: String(analysis.fingerprint[..<separator]))) == deferred.identity else { continue }
+            historical.observedIdentity = deferred.identity
             result[id] = historical
         }
         return result

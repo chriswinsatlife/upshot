@@ -37,6 +37,7 @@ nonisolated struct CaptureHistoricalSearch: Codable, Sendable, Equatable {
     }
     var text: String
     var state: State
+    var observedIdentity: ScreenshotFileIdentity?
 }
 
 nonisolated struct CaptureHistoricalSearchCohort: Codable, Sendable {

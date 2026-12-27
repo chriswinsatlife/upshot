@@ -507,6 +507,9 @@ nonisolated enum AutomationCommandLine {
                         item["source"]?["appName"]?.stringValue,
                         item["source"]?["domain"]?.stringValue,
                         item["source"]?["repoName"]?.stringValue,
+                        item["historicalSearchProvenance"]?.stringValue.map {
+                            $0 == "unverified_failed" ? "Unverified historical text · recognition failed" : "Unverified historical text · recognition pending"
+                        },
                     ].compactMap { $0 }.joined(separator: " · ")
                     let path = item["path"]?.stringValue ?? ""
                     print("\(kind)\t\(id)\t\(name)\t\(context)\t\(path)")

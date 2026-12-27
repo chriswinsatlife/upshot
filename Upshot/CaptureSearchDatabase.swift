@@ -41,11 +41,13 @@ nonisolated struct CaptureSearchRecord: Sendable {
     var imageLabels: [String] = []
     var historicalSearchText: String?
     var historicalSearchState: String?
+    var validationIdentity: ScreenshotFileIdentity?
 
     func addingHistoricalSearch(_ historical: CaptureHistoricalSearch?) -> Self {
         var record = self
         record.historicalSearchText = historical?.text
         record.historicalSearchState = historical.map { "unverified_\($0.state == .failed ? "failed" : "pending")" }
+        if let historical { record.validationIdentity = historical.observedIdentity }
         return record
     }
 
@@ -58,6 +60,7 @@ nonisolated struct CaptureSearchRecord: Sendable {
         record.appearance = analysis.appearance?.rawValue
         record.colors = analysis.colors
         record.imageLabels = analysis.imageLabels
+        record.validationIdentity = analysis.sourceIdentity ?? analysis.metadataRepair?.inferredIdentity
         return record
     }
 
@@ -183,6 +186,18 @@ nonisolated struct CaptureSearchHit: Sendable {
 }
 
 actor CaptureSearchDatabase {
+    enum Failure: LocalizedError {
+        case unavailable
+        var errorDescription: String? { "Library search is temporarily unavailable. Retry to rebuild it from saved analysis." }
+    }
+
+    private var currentViewReady = false
+    private var queryFailed = false
+    private var validatedFiles: [String: ScreenshotFileIdentity] = [:]
+
+    private var filesUnchanged: Bool {
+        validatedFiles.allSatisfy { ScreenshotFileIdentity.read(URL(fileURLWithPath: $0.key)) == $0.value }
+    }
     func updateHistoricalState(id: String, state: CaptureHistoricalSearch.State) -> Bool {
         guard ensureOpen() else { return false }
         var statement: OpaquePointer?
@@ -211,6 +226,7 @@ actor CaptureSearchDatabase {
 
     @discardableResult
     func sync(records: [CaptureSearchRecord]) -> Bool {
+        currentViewReady = false
         guard ensureOpen(), exec("BEGIN IMMEDIATE;") else { return false }
         var committed = false
         defer { if !committed { exec("ROLLBACK;") } }
@@ -326,14 +342,21 @@ actor CaptureSearchDatabase {
             guard sqlite3_step(ftsStmt) == SQLITE_DONE else { return false }
         }
 
+        let expected = records.compactMap { record in record.validationIdentity.map { (record.path, $0) } }
+        guard expected.allSatisfy({ ScreenshotFileIdentity.read(URL(fileURLWithPath: $0.0)) == $0.1 }) else { return false }
         committed = exec("COMMIT;")
+        if committed {
+            validatedFiles = Dictionary(expected, uniquingKeysWith: { first, _ in first })
+            currentViewReady = true
+        }
         return committed
     }
 
-    func search(_ query: CaptureSearchQuery) -> CaptureSearchPage {
+    func search(_ query: CaptureSearchQuery) throws -> CaptureSearchPage {
         let allWordsMatch = Self.ftsExpression(from: query.query, wordMatch: .allWords)
         let sort: CaptureSearchSort = query.sort == .relevance && allWordsMatch == nil ? .newest : query.sort
-        guard ensureOpen() else { return .empty(sort: sort) }
+        guard ensureOpen(), currentViewReady, filesUnchanged else { throw Failure.unavailable }
+        queryFailed = false
         let limit = max(1, min(query.limit, CaptureSearchQuery.maximumLimit))
         let offset = max(0, min(query.offset, CaptureSearchQuery.maximumOffset))
         let window = offset + limit + 1
@@ -347,6 +370,7 @@ actor CaptureSearchDatabase {
         }
         let total = countRows(query, ftsMatch: anyWordMatch ?? allWordsMatch)
         let pageEnd = offset + limit
+        guard !queryFailed, filesUnchanged else { throw Failure.unavailable }
         return CaptureSearchPage(
             hits: Array(hits.dropFirst(offset).prefix(limit)),
             total: max(total, hits.count),
@@ -356,17 +380,21 @@ actor CaptureSearchDatabase {
         )
     }
 
-    func filterValues(valueLimit: Int) -> JSONValue {
-        guard ensureOpen() else { return ["captureCount": 0, "filters": [:]] }
+    func filterValues(valueLimit: Int) throws -> JSONValue {
+        guard ensureOpen(), currentViewReady, filesUnchanged else { throw Failure.unavailable }
+        queryFailed = false
         let iso = ISO8601DateFormatter()
         let captureCount = scalarInt("SELECT COUNT(*) FROM captures;")
 
         func counts(_ sql: String) -> [(value: String, extra: String?, count: Int)] {
             var stmt: OpaquePointer?
-            guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
+            guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { queryFailed = true; return [] }
             defer { sqlite3_finalize(stmt) }
             var rows: [(value: String, extra: String?, count: Int)] = []
-            while sqlite3_step(stmt) == SQLITE_ROW {
+            while true {
+                let status = sqlite3_step(stmt)
+                if status == SQLITE_DONE { break }
+                guard status == SQLITE_ROW else { queryFailed = true; break }
                 guard let value = colOptionalString(stmt, 0) else { continue }
                 let extra = sqlite3_column_count(stmt) > 2 ? colOptionalString(stmt, 2) : nil
                 rows.append((value: value, extra: extra, count: Int(sqlite3_column_int64(stmt, 1))))
@@ -433,7 +461,7 @@ actor CaptureSearchDatabase {
 
         let kindCounts = Dictionary(counts("SELECT kind, COUNT(*) FROM captures GROUP BY kind;").map { ($0.value, $0.count) }, uniquingKeysWith: +)
 
-        return [
+        let response: JSONValue = [
             "captureCount": .number(Double(captureCount)),
             "filters": [
                 "kind": ["values": .array(["screenshot", "recording"].map { kind -> JSONValue in
@@ -451,13 +479,16 @@ actor CaptureSearchDatabase {
                 "date": .object(dateRange),
             ],
         ]
+        guard !queryFailed, filesUnchanged else { throw Failure.unavailable }
+        return response
     }
 
     private func scalarInt(_ sql: String) -> Int {
         var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return 0 }
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { queryFailed = true; return 0 }
         defer { sqlite3_finalize(stmt) }
-        return sqlite3_step(stmt) == SQLITE_ROW ? Int(sqlite3_column_int64(stmt, 0)) : 0
+        guard sqlite3_step(stmt) == SQLITE_ROW else { queryFailed = true; return 0 }
+        return Int(sqlite3_column_int64(stmt, 0))
     }
 
     private func filterClauses(_ query: CaptureSearchQuery, ftsMatch: String?) -> (whereSQL: String, bindings: [BindingValue]) {
@@ -565,10 +596,11 @@ actor CaptureSearchDatabase {
             ? "SELECT COUNT(*) FROM captures c \(whereSQL);"
             : "SELECT COUNT(*) FROM captures_fts JOIN captures c ON c.id = captures_fts.capture_id \(whereSQL);"
         var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return 0 }
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { queryFailed = true; return 0 }
         defer { sqlite3_finalize(stmt) }
         bind(bindings, to: stmt)
-        return sqlite3_step(stmt) == SQLITE_ROW ? Int(sqlite3_column_int64(stmt, 0)) : 0
+        guard sqlite3_step(stmt) == SQLITE_ROW else { queryFailed = true; return 0 }
+        return Int(sqlite3_column_int64(stmt, 0))
     }
 
     private func searchRows(
@@ -619,14 +651,17 @@ actor CaptureSearchDatabase {
         }
 
         var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { queryFailed = true; return [] }
         defer { sqlite3_finalize(stmt) }
 
         bind(bindings, to: stmt)
         sqlite3_bind_int(stmt, Int32(bindings.count + 1), Int32(limit))
 
         var hits: [CaptureSearchHit] = []
-        while sqlite3_step(stmt) == SQLITE_ROW {
+        while true {
+                let status = sqlite3_step(stmt)
+                if status == SQLITE_DONE { break }
+                guard status == SQLITE_ROW else { queryFailed = true; break }
             let keywordsRaw = colOptionalString(stmt, 22) ?? ""
             let keywords = keywordsRaw.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
             var record = CaptureSearchRecord(
@@ -715,17 +750,17 @@ actor CaptureSearchDatabase {
 
     private static func decodedColors(_ json: String?) -> [CaptureColor] {
         guard let data = json?.data(using: .utf8),
-              let colors = try? JSONDecoder().decode([CaptureColor].self, from: data) else { return [] }
+              let colors = try? JSONDecoder().decode([CaptureColor].self, from: data) else { queryFailed = true; return [] }
         return colors
     }
 
     private static let schemaVersion: Int32 = 2
 
-    private func storedSchemaVersion() -> Int32 {
+    private func storedSchemaVersion() -> Int32? {
         var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, "PRAGMA user_version;", -1, &stmt, nil) == SQLITE_OK else { return 0 }
+        guard sqlite3_prepare_v2(db, "PRAGMA user_version;", -1, &stmt, nil) == SQLITE_OK else { return nil }
         defer { sqlite3_finalize(stmt) }
-        return sqlite3_step(stmt) == SQLITE_ROW ? sqlite3_column_int(stmt, 0) : 0
+        return sqlite3_step(stmt) == SQLITE_ROW ? sqlite3_column_int(stmt, 0) : nil
     }
 
     private enum BindingValue {
@@ -745,7 +780,12 @@ actor CaptureSearchDatabase {
         db = handle
         exec("PRAGMA journal_mode=WAL;")
         exec("PRAGMA synchronous=NORMAL;")
-        if storedSchemaVersion() < Self.schemaVersion {
+        guard let storedVersion = storedSchemaVersion() else {
+            db = nil
+            sqlite3_close(handle)
+            return false
+        }
+        if storedVersion < Self.schemaVersion {
             exec("DROP TABLE IF EXISTS captures;")
             exec("DROP TABLE IF EXISTS captures_fts;")
         }
