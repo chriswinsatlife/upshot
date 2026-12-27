@@ -45,4 +45,6 @@ Controlled native classification passed eight image, empty-result, text, fallbac
 
 Fault-injected native measurement execution passed all four combinations of color and label success or failure. Failed measurements retained the corresponding historical fields, while successful measurements replaced them. The same execution retained historical OCR and category when recognition required retry. The measurement implementation and authority block were extracted from production source, with faults supplied at the framework boundary.
 
+The generated edited-query run stopped during its redacted scenario. The edited and cropped fixture caches had reached fresh-result storage, while the redacted cache still held deferred data. The assertion utility reported only its own source location. Its rerun now reports caller locations and scenario stages, preserving every assertion. No complete pass is claimed for these query cases.
+
 Remaining acceptance includes both search interfaces, unchanged exports, revised native render fixtures, and installed-app classification and permission evidence. Capture uses the existing approved capture application on the rented Mac with generated data. Installation remains paused, and environment reports 1791 and 1828 remain open.
