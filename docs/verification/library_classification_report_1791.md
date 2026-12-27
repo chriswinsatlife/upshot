@@ -35,4 +35,8 @@ Linux verification parsed the modified Swift files, passed screenshot save trans
 
 The five library entries associated with the reported image refusals were inspected read-only. All five retained model classification, titles, and keywords, with no recorded model decline. Their missing image-only fields were preserved without resubmission.
 
-The installed regular Upshot application was not replaced. The controlled generation cases establish classification orchestration and event behavior; they do not represent new classification requests against the five existing captures.
+The regular Upshot application was updated locally to build 1798383853, notarized, and launched successfully. Its designated signing requirement and parsed entitlements match the previous installation. A verified copy of the previous app remains in the Application Backups directory inside Upshot application support data. Nothing was published.
+
+The installed app completed a bounded capture without a Quick Access overlay. Its log recorded `capture_context_probed` with `accessibility_trusted="true"` and `accessibility_window_found="true"`. The installed capture operation succeeded without a permission dialog. The installed app is processing recognition work before its queued model classifications; final classification log evidence is pending.
+
+The controlled generation cases establish classification orchestration and event behavior; they do not represent new classification requests against the five existing captures.
