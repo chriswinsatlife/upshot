@@ -4,9 +4,13 @@ import SQLite3
 nonisolated enum CaptureHistoricalSearchMigration {
     static let fileName = "Historical Search Migration.json"
 
+    static func cohort(in directory: URL) -> CaptureHistoricalSearchCohort? {
+        guard let data = try? Data(contentsOf: directory.appendingPathComponent(fileName)) else { return nil }
+        return try? JSONDecoder().decode(CaptureHistoricalSearchCohort.self, from: data)
+    }
+
     static func previousSearchText(directory: URL, historyDirectory: URL, history: [String: CaptureAnalysisRepair.HistoryEntry]) -> [String: (ScreenshotFileIdentity, String)] {
-        guard let data = try? Data(contentsOf: directory.appendingPathComponent(fileName)),
-              let cohort = try? JSONDecoder().decode(CaptureHistoricalSearchCohort.self, from: data) else { return [:] }
+        guard let cohort = cohort(in: directory) else { return [:] }
         var database: OpaquePointer?
         guard sqlite3_open_v2(directory.appendingPathComponent("search.sqlite").path, &database, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else {
             sqlite3_close(database)

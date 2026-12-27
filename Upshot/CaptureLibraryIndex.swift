@@ -14,6 +14,7 @@ final class CaptureLibraryIndex {
     var historicalSearch: [String: CaptureHistoricalSearch] {
         var result: [String: CaptureHistoricalSearch] = [:]
         for (id, analysis) in deferredAnalyses {
+            if let latestItems, !latestItems.contains(where: { $0.id == id }) { continue }
             guard let deferred = analysis.deferredAnalysis, let historical = deferred.historicalSearch,
                   let separator = analysis.fingerprint.lastIndex(of: ":"),
                   ScreenshotFileIdentity.read(URL(fileURLWithPath: String(analysis.fingerprint[..<separator]))) == deferred.identity else { continue }
@@ -134,7 +135,7 @@ final class CaptureLibraryIndex {
             if deferredRequests[item.id] != nil { continue }
             if let deferred = deferredAnalyses[item.id]?.deferredAnalysis {
                 if ScreenshotFileIdentity.read(item.fileURL) == deferred.identity {
-                    if deferred.historicalSearch?.state == .pending { reads.append(item) }
+                    if (deferred.automaticRecognitionState ?? deferred.historicalSearch?.state) == .pending { reads.append(item) }
                     continue
                 }
                 deferredAnalyses[item.id] = nil
@@ -182,9 +183,10 @@ final class CaptureLibraryIndex {
             guard let item = latestItems?.first(where: { $0.id == id }),
                   let expectedIdentity = deferredAnalyses[id]?.deferredAnalysis?.identity,
                   ScreenshotFileIdentity.read(item.fileURL) == expectedIdentity else { return }
-            if deferredAnalyses[id]?.deferredAnalysis?.historicalSearch != nil {
+            if deferredAnalyses[id]?.deferredAnalysis?.historicalSearch != nil || deferredAnalyses[id]?.deferredAnalysis?.automaticRecognitionState != nil {
                 await updateHistoricalAttempt(id, state: .running)
-                guard deferredAnalyses[id]?.deferredAnalysis?.historicalSearch?.state == .running else { return }
+                let deferred = deferredAnalyses[id]?.deferredAnalysis
+                guard (deferred?.automaticRecognitionState ?? deferred?.historicalSearch?.state) == .running else { return }
             }
             let work = Task.detached(priority: .userInitiated) {
                 await CaptureLibraryAnalyzer.read(item, previous: nil)
@@ -223,10 +225,13 @@ final class CaptureLibraryIndex {
     }
 
     private func updateHistoricalAttempt(_ id: String, state: CaptureHistoricalSearch.State) async {
-        guard var record = deferredAnalyses[id], record.deferredAnalysis?.historicalSearch != nil else { return }
+        guard var record = deferredAnalyses[id],
+              record.deferredAnalysis?.historicalSearch != nil || record.deferredAnalysis?.automaticRecognitionState != nil else { return }
         record.deferredAnalysis?.historicalSearch?.state = state
+        if record.deferredAnalysis?.automaticRecognitionState != nil { record.deferredAnalysis?.automaticRecognitionState = state }
         if !(await store.save(record, featurePrint: nil)) {
             record.deferredAnalysis?.historicalSearch?.state = .failed
+            if record.deferredAnalysis?.automaticRecognitionState != nil { record.deferredAnalysis?.automaticRecognitionState = .failed }
         }
         deferredAnalyses[id] = record
         revision &+= 1
@@ -247,7 +252,7 @@ final class CaptureLibraryIndex {
             if isReading { readQueue.removeFirst() } else { sortQueue.removeFirst() }
             inFlight = item
             defer { inFlight = nil }
-            if deferredAnalyses[item.id]?.deferredAnalysis?.historicalSearch != nil {
+            if deferredAnalyses[item.id]?.deferredAnalysis?.historicalSearch != nil || deferredAnalyses[item.id]?.deferredAnalysis?.automaticRecognitionState != nil {
                 await analyzeDeferredCapture(item.id)
                 updateCounts()
                 continue
@@ -359,6 +364,7 @@ actor CaptureLibraryIndexStore {
     func loadAll() -> (current: [String: CaptureAnalysis], deferred: [String: CaptureAnalysis]) {
         let repair = CaptureAnalysisRepair(historyURL: repairHistoryURL, historyDirectory: repairHistoryDirectory, logsDirectory: repairLogsDirectory)
         let previousText = CaptureHistoricalSearchMigration.previousSearchText(directory: directory, historyDirectory: repairHistoryDirectory, history: repair.history)
+        let cohort = CaptureHistoricalSearchMigration.cohort(in: directory)
         let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
         let decoder = JSONDecoder()
         var result: [String: CaptureAnalysis] = [:]
@@ -384,12 +390,23 @@ actor CaptureLibraryIndexStore {
                 if record.deferredAnalysis?.historicalSearch?.state == .running {
                     record.deferredAnalysis?.historicalSearch?.state = .failed
                 }
+                if record.deferredAnalysis?.automaticRecognitionState == .running {
+                    record.deferredAnalysis?.automaticRecognitionState = .failed
+                }
                 if record != analysis, !save(record, featurePrint: nil) {
                     record.deferredAnalysis?.historicalSearch?.state = .failed
                 }
                 deferred[record.id] = record
             case .needsRecognition:
                 recognitionCount += 1
+                if let identity = cohort?.identities[analysis.id], let row = repair.history[analysis.id],
+                   ScreenshotFileIdentity.read(repairHistoryDirectory.appendingPathComponent(row.fileName)) == identity {
+                    var record = analysis
+                    record.deferredAnalysis = CaptureDeferredAnalysis(identity: identity, originalIndexSaveTime: savedAt,
+                        reason: "audited_targeted_recognition", automaticRecognitionState: .pending)
+                    if !save(record, featurePrint: nil) { record.deferredAnalysis?.automaticRecognitionState = .failed }
+                    deferred[record.id] = record
+                }
             }
         }
         AppLog.event("library", "capture_library_index_reconciled", fields: [

@@ -51,6 +51,12 @@ nonisolated struct CaptureAnalysisRepair {
         guard let identity = ScreenshotFileIdentity.read(imageURL),
               let fingerprint = ScreenshotMetadataWriter.fingerprint(at: imageURL) else { return .needsRecognition }
         if let deferred = analysis.deferredAnalysis {
+            if deferred.historicalSearch != nil {
+                guard let row = history[analysis.id], row.hasEdits != true,
+                      historyDirectory.appendingPathComponent(row.fileName).standardizedFileURL == imageURL.standardizedFileURL else {
+                    return .needsRecognition
+                }
+            }
             return identity == deferred.identity ? .deferred(analysis) : .needsRecognition
         }
         if analysis.fingerprint == fingerprint { return .valid(analysis) }

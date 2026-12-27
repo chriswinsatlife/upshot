@@ -28,6 +28,7 @@ nonisolated struct CaptureDeferredAnalysis: Codable, Sendable, Equatable {
     var originalIndexSaveTime: Date
     var reason: String
     var historicalSearch: CaptureHistoricalSearch?
+    var automaticRecognitionState: CaptureHistoricalSearch.State?
 }
 
 nonisolated struct CaptureHistoricalSearch: Codable, Sendable, Equatable {
