@@ -537,6 +537,12 @@ nonisolated enum AutomationCommandLine {
             guard let path = result["path"]?.stringValue else {
                 throw AutomationError.message("No matching capture found in library.")
             }
+            if let provenance = result["item"]?["historicalSearchProvenance"]?.stringValue {
+                let message = provenance == "unverified_failed"
+                    ? "Unverified historical text · recognition failed"
+                    : "Unverified historical text · recognition pending"
+                FileHandle.standardError.write(Data((message + "\n").utf8))
+            }
             print(path)
             return
         }
