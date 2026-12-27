@@ -349,7 +349,12 @@ final class CaptureLibraryIndex {
         publishTask = nil
         guard !unpublished.isEmpty else { return }
         let changed = Set(unpublished.keys)
-        analyses.merge(unpublished) { _, new in new }
+        let validated = unpublished.filter { _, analysis in
+            guard analysis.sourceIdentity != nil || analysis.metadataRepair != nil,
+                  let separator = analysis.fingerprint.lastIndex(of: ":") else { return true }
+            return analysis.matchesSource(at: URL(fileURLWithPath: String(analysis.fingerprint[..<separator])))
+        }
+        analyses.merge(validated) { _, new in new }
         unpublished = [:]
         revision &+= 1
         CaptureLibraryModel.shared.indexDidChange(changed: changed)
@@ -457,7 +462,8 @@ actor CaptureLibraryIndexStore {
             }
         }
         for (id, prior) in priorRows where manager.fileExists(atPath: prior.path) {
-            guard result[id] != nil || deferred[id] != nil || recognizedIDs.contains(id) || repair.history[id] == nil else {
+            guard repair.history[id] != nil,
+                  result[id] != nil || deferred[id] != nil || recognizedIDs.contains(id) else {
                 throw CaptureHistoricalSearchMigration.Failure.incompleteImport
             }
         }

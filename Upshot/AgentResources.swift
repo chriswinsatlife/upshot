@@ -493,7 +493,7 @@ enum AgentResources {
         } else {
             item.id.uuidString
         }
-        if let analysis = CaptureLibraryIndex.shared.analyses[libraryID] {
+        if let analysis = CaptureLibraryIndex.shared.analyses[libraryID], item.isVideo || analysis.matchesSource(at: item.url) {
             if let category = analysis.category { obj["category"] = .string(category.rawValue) }
             if let title = analysis.title { obj["aiTitle"] = .string(title) }
             if !analysis.keywords.isEmpty { obj["keywords"] = .array(analysis.keywords.map { .string($0) }) }

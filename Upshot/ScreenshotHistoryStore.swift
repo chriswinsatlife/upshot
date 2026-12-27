@@ -171,7 +171,8 @@ final class ScreenshotHistoryStore {
                 captureID: item.id.uuidString,
                 title: item.displayName ?? source?.windowTitle,
                 source: source,
-                expectedFingerprint: ScreenshotMetadataWriter.fingerprint(at: destinationURL)
+                expectedFingerprint: ScreenshotMetadataWriter.fingerprint(at: destinationURL),
+                expectedIdentity: ScreenshotFileIdentity.read(destinationURL)
             )
             Task.detached(priority: .utility) {
                 ScreenshotMetadataWriter.write(metadataPayload, to: destinationURL)
