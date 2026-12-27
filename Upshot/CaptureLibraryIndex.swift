@@ -10,6 +10,8 @@ final class CaptureLibraryIndex {
     static let shared = CaptureLibraryIndex()
 
     private(set) var analyses: [String: CaptureAnalysis] = [:]
+    private var deferredAnalyses: [String: CaptureAnalysis] = [:]
+    private var requestedDeferredAnalyses: Set<String> = []
 
     private(set) var revision = 0
 
@@ -73,10 +75,11 @@ final class CaptureLibraryIndex {
         loadTask = Task {
             let loaded = await store.loadAll()
             loadTask = nil
-            analyses = loaded
+            analyses = loaded.current
+            deferredAnalyses = loaded.deferred
             isLoaded = true
             revision &+= 1
-            CaptureLibraryModel.shared.indexDidChange(changed: Set(loaded.keys))
+            CaptureLibraryModel.shared.indexDidChange(changed: Set(loaded.current.keys))
             CaptureSearchCoordinator.scheduleSync()
             if let latestItems { sync(latestItems) } else { CaptureLibraryModel.shared.refresh() }
         }
@@ -118,6 +121,10 @@ final class CaptureLibraryIndex {
         var sorts: [CaptureLibraryItem] = []
         var unsortedExisting = 0
         for item in items where item != inFlight && !unreadable.contains(item.thumbnailKey) {
+            if let deferred = deferredAnalyses[item.id]?.deferredAnalysis {
+                if ScreenshotFileIdentity.read(item.fileURL) == deferred.identity { continue }
+                deferredAnalyses[item.id] = nil
+            }
             let analysis = analyses[item.id] ?? unpublished[item.id]
             guard let analysis,
                   analysis.version == CaptureAnalysis.currentVersion,
@@ -145,6 +152,33 @@ final class CaptureLibraryIndex {
         guard analyses[id]?.hasFeaturePrint == true else { return [] }
         let withPrints = candidates.filter { $0 != id && analyses[$0]?.hasFeaturePrint == true }
         return await store.nearest(to: id, among: withPrints, limit: limit)
+    }
+
+    @discardableResult
+    func analyzeDeferredCapture(_ id: String) async -> Bool {
+        await ensureLoaded()
+        guard deferredAnalyses[id] != nil else { return false }
+        if requestedDeferredAnalyses.contains(id) { return true }
+        if latestItems == nil { await CaptureLibraryModel.shared.ensureItemsLoaded() }
+        guard let item = latestItems?.first(where: { $0.id == id }) else { return true }
+        requestedDeferredAnalyses.insert(id)
+        let work = Task.detached(priority: .userInitiated) {
+            await CaptureLibraryAnalyzer.read(item, previous: nil)
+        }
+        guard let result = await work.value else { return true }
+        await store.save(result.analysis, featurePrint: result.featurePrint)
+        deferredAnalyses[id] = nil
+        analyses[id] = result.analysis
+        revision &+= 1
+        CaptureLibraryModel.shared.indexDidChange(changed: [id])
+        CaptureSearchCoordinator.scheduleSync()
+        if result.analysis.classifier != .model, !result.analysis.modelDeclined,
+           CaptureLibraryAnalyzer.isModelAvailable, isDueForSorting(item) {
+            sortQueue.append(item)
+            updateCounts()
+            if runner == nil { runner = Task { await drain() } }
+        }
+        return true
     }
 
     private func drain() async {
@@ -176,7 +210,8 @@ final class CaptureLibraryIndex {
                         ocrText: result.analysis.text,
                         category: result.analysis.category?.rawValue,
                         keywords: result.analysis.keywords,
-                        source: item.source
+                        source: item.source,
+                        expectedFingerprint: result.analysis.fingerprint
                     )
                     let fileURL = item.fileURL
                     Task.detached(priority: .utility) {
@@ -247,25 +282,53 @@ final class CaptureLibraryIndex {
 
 actor CaptureLibraryIndexStore {
     private let directory: URL
+    private let repairHistoryURL: URL
+    private let repairHistoryDirectory: URL
+    private let repairLogsDirectory: URL
     private var pack: CaptureFeaturePrintPack
 
     private var unpackable: Set<CaptureFeaturePrintPack.Key> = []
 
-    init(directory: URL) {
+    init(directory: URL, historyURL: URL? = nil, historyDirectory: URL? = nil, logsDirectory: URL? = nil) {
         self.directory = directory
         pack = CaptureFeaturePrintPack(url: directory.appendingPathComponent("Feature Prints.pack"))
+        let support = directory.deletingLastPathComponent()
+        repairHistoryURL = historyURL ?? support.appendingPathComponent("history.json")
+        repairHistoryDirectory = historyDirectory ?? support.appendingPathComponent("History")
+        repairLogsDirectory = logsDirectory ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Upshot")
     }
 
-    func loadAll() -> [String: CaptureAnalysis] {
+    func loadAll() -> (current: [String: CaptureAnalysis], deferred: [String: CaptureAnalysis]) {
+        let repair = CaptureAnalysisRepair(historyURL: repairHistoryURL, historyDirectory: repairHistoryDirectory, logsDirectory: repairLogsDirectory)
         let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
         let decoder = JSONDecoder()
         var result: [String: CaptureAnalysis] = [:]
+        var deferred: [String: CaptureAnalysis] = [:]
+        var inferredCount = 0
+        var recognitionCount = 0
         for file in files where file.pathExtension == "json" {
             guard let data = try? Data(contentsOf: file),
-                  let analysis = try? decoder.decode(CaptureAnalysis.self, from: data) else { continue }
-            result[analysis.id] = analysis
+                  let analysis = try? decoder.decode(CaptureAnalysis.self, from: data),
+                  let attributes = try? FileManager.default.attributesOfItem(atPath: file.path),
+                  let savedAt = attributes[.modificationDate] as? Date else { continue }
+            switch repair.resolve(analysis, savedAt: savedAt) {
+            case .valid(let current): result[current.id] = current
+            case .inferred(let repaired):
+                result[repaired.id] = repaired
+                inferredCount += 1
+                save(repaired, featurePrint: nil)
+            case .deferred(let record):
+                deferred[record.id] = record
+                if record != analysis { save(record, featurePrint: nil) }
+            case .needsRecognition:
+                recognitionCount += 1
+            }
         }
-        return result
+        AppLog.event("library", "capture_library_index_reconciled", fields: [
+            "current": String(result.count), "inferred_metadata_only": String(inferredCount),
+            "deferred": String(deferred.count), "targeted_recognition": String(recognitionCount)
+        ])
+        return (result, deferred)
     }
 
     func save(_ analysis: CaptureAnalysis, featurePrint: Data?) {

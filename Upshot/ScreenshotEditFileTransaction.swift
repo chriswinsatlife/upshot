@@ -1,9 +1,17 @@
 import Foundation
 
-/// Stage every file before changing the editable screenshot. Keep backups until
-/// the image, base, and document have all been installed successfully.
 nonisolated enum ScreenshotEditFileTransaction {
+    private static let imageAccessLock = NSRecursiveLock()
+
+    static func withImageAccess<T>(_ operation: () throws -> T) rethrows -> T {
+        try imageAccessLock.withLock(operation)
+    }
+
     static func apply(replacements: [(source: URL, destination: URL)], removing: [URL] = []) throws {
+        try withImageAccess { try perform(replacements: replacements, removing: removing) }
+    }
+
+    private static func perform(replacements: [(source: URL, destination: URL)], removing: [URL]) throws {
         let manager = FileManager.default
         guard let directory = (replacements.first?.destination ?? removing.first)?.deletingLastPathComponent() else { return }
         let staging = directory.appendingPathComponent(".upshot-save-\(UUID().uuidString)", isDirectory: true)

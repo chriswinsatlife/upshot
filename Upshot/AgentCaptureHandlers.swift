@@ -52,6 +52,8 @@ extension AgentTools {
 
         await CaptureLibraryIndex.shared.ensureLoaded()
         let item = try AgentResources.findCapture(identifier: identifier)
+        let requestedDeferred = (includeOCR || includeImage)
+            ? await CaptureLibraryIndex.shared.analyzeDeferredCapture(item.id.uuidString) : false
         var summary = AgentResources.captureSummary(for: item).objectValue ?? [:]
         var content: [JSONValue] = []
 
@@ -65,7 +67,7 @@ extension AgentTools {
             if includeOCR {
                 if let cached = CaptureLibraryIndex.shared.analyses[item.id.uuidString]?.text, !cached.isEmpty {
                     summary["ocrText"] = .string(cached)
-                } else {
+                } else if !requestedDeferred {
                     let recognized = try await ImageTextRecognizer.recognizeCaptureText(at: item.url)
                     summary["ocrText"] = .string(recognized)
                 }

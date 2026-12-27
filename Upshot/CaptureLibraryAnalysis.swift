@@ -136,6 +136,8 @@ nonisolated struct CaptureAnalysis: Codable, Sendable, Equatable {
     var classifier: Classifier?
     var modelDeclined = false
     var hasFeaturePrint = false
+    var deferredAnalysis: CaptureDeferredAnalysis?
+    var metadataRepair: CaptureMetadataRepairProvenance?
 
     var text: String { lines.text }
 
@@ -166,6 +168,8 @@ nonisolated extension CaptureAnalysis {
         classifier = try container.decodeIfPresent(Classifier.self, forKey: .classifier)
         modelDeclined = try container.decodeIfPresent(Bool.self, forKey: .modelDeclined) ?? false
         hasFeaturePrint = try container.decodeIfPresent(Bool.self, forKey: .hasFeaturePrint) ?? false
+        deferredAnalysis = try container.decodeIfPresent(CaptureDeferredAnalysis.self, forKey: .deferredAnalysis)
+        metadataRepair = try container.decodeIfPresent(CaptureMetadataRepairProvenance.self, forKey: .metadataRepair)
     }
 }
 

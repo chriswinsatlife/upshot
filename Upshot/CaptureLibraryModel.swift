@@ -216,6 +216,11 @@ final class CaptureLibraryModel {
         }
     }
 
+    func ensureItemsLoaded() async {
+        if items.isEmpty && !isLoading { refresh() }
+        if let refreshTask { await refreshTask.value }
+    }
+
     func refresh() {
         refreshTask?.cancel()
         let history = ScreenshotHistoryStore.shared.items.map(CaptureLibraryHistorySnapshot.init)

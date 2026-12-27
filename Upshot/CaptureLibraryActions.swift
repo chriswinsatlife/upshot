@@ -8,8 +8,6 @@ extension CaptureLibraryModel {
         guard !selected.isEmpty else { return }
         switch action {
         case .open:
-            // Previewing a video renders its export first, so opening one
-            // goes to the editor instead.
             perform(selected.count == 1 && selected.first?.isVideo == true ? .edit : .preview)
         case .preview:
             guard selected.count == 1, let item = selected.first else { return }
@@ -19,6 +17,7 @@ extension CaptureLibraryModel {
                 if isSameCapture { QuickLookPreviewPresenter.dismiss(); return }
             }
             run("Preparing preview…") {
+                await CaptureLibraryIndex.shared.analyzeDeferredCapture(item.id)
                 StudioProjectRegistry.shared.flushDrafts()
                 let url = item.isVideo ? try await RecordingDeliverable.resolve(for: item.fileURL) : item.fileURL
                 QuickLookPreviewPresenter.show(url: url)
@@ -27,7 +26,10 @@ extension CaptureLibraryModel {
             guard selected.count == 1, let item = selected.first else { return }
             QuickLookPreviewPresenter.dismiss()
             if item.isVideo { CaptureShelfPresenter.shared.onEditVideo?(item.session?.directoryURL ?? item.fileURL) }
-            else { CaptureShelfPresenter.shared.onAnnotate?(item.fileURL) }
+            else {
+                Task { await CaptureLibraryIndex.shared.analyzeDeferredCapture(item.id) }
+                CaptureShelfPresenter.shared.onAnnotate?(item.fileURL)
+            }
         case .rename:
             guard selected.count == 1, let item = selected.first else { return }
             renamingItem = item

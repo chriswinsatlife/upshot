@@ -10,6 +10,7 @@ nonisolated struct CaptureFileMetadataPayload: Sendable {
     var category: String?
     var keywords: [String] = []
     var source: CaptureSource?
+    var expectedFingerprint: String?
 }
 
 nonisolated enum ScreenshotMetadataWriter {
@@ -18,12 +19,16 @@ nonisolated enum ScreenshotMetadataWriter {
     static let whereFromsAttr = "com.apple.metadata:kMDItemWhereFroms"
     static let keywordsAttr = "com.apple.metadata:kMDItemKeywords"
 
-    private static let writeLock = NSLock()
-
     static func write(_ payload: CaptureFileMetadataPayload, to url: URL) {
-        writeLock.withLock {
+        ScreenshotEditFileTransaction.withImageAccess {
             guard FileManager.default.fileExists(atPath: url.path) else { return }
-            let method = writeXMP(payload, to: url)
+            if let expected = payload.expectedFingerprint, fingerprint(at: url) != expected {
+                AppLog.event("library", "screenshot_xmp_write_skipped", fields: [
+                    "file": url.lastPathComponent, "reason": "image_changed_since_analysis"
+                ])
+                return
+            }
+            guard let method = writeXMP(payload, to: url) else { return }
             writeSpotlightAttributes(payload, to: url)
             let readBack = readCaptureIdentifier(at: url)
             AppLog.event("library", "screenshot_file_metadata_written", fields: [
@@ -198,11 +203,33 @@ nonisolated enum ScreenshotMetadataWriter {
         return identity
     }
 
-    private static func writeXMP(_ payload: CaptureFileMetadataPayload, to url: URL) -> String {
+    static func fingerprint(at url: URL) -> String? {
+        guard let modified = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate else { return nil }
+        return "\(url.path):\(modified.timeIntervalSince1970)"
+    }
+
+    static func matchesStoredAnalysis(_ payload: CaptureFileMetadataPayload, at url: URL) -> Bool {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let metadata = CGImageSourceCopyMetadataAtIndex(source, 0, nil),
+              let identifier = payload.captureID else { return false }
+        func value(_ path: String) -> String {
+            CGImageMetadataCopyStringValueWithPath(metadata, nil, path as CFString) as String? ?? ""
+        }
+        let expectedText = trimmedNonEmpty(payload.ocrText).map { String($0.prefix(2000)) } ?? ""
+        guard value("upshot:captureId") == identifier,
+              value("upshot:category") == (trimmedNonEmpty(payload.category) ?? ""),
+              value("dc:title") == (trimmedNonEmpty(payload.title ?? payload.source?.windowTitle) ?? ""),
+              value("dc:description") == expectedText else { return false }
+        let fields = read(at: url)
+        let tags = fields["xmp"]?["subjects"]?.arrayValue?.compactMap(\.stringValue) ?? []
+        return Set(tags) == Set(combinedTags(for: payload))
+    }
+
+    private static func writeXMP(_ payload: CaptureFileMetadataPayload, to url: URL) -> String? {
         let originalIdentity = fileIdentity(at: url)
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               let type = CGImageSourceGetType(source) else {
-            return "unreadable"
+            return nil
         }
         let metadata: CGMutableImageMetadata
         if let existing = CGImageSourceCopyMetadataAtIndex(source, 0, nil),
@@ -266,7 +293,7 @@ nonisolated enum ScreenshotMetadataWriter {
         defer { try? FileManager.default.removeItem(at: stagingURL) }
 
         guard let destination = CGImageDestinationCreateWithURL(stagingURL as CFURL, type, 1, nil) else {
-            return "destination_unavailable"
+            return nil
         }
         let method: String
         if UTType(type as String)?.conforms(to: .png) == true {
@@ -277,7 +304,7 @@ nonisolated enum ScreenshotMetadataWriter {
                     "method": method,
                     "error": "image_decode_failed",
                 ])
-                return method
+                return nil
             }
             var properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] ?? [:]
             properties.removeValue(forKey: kCGImagePropertyExifDictionary)
@@ -289,7 +316,7 @@ nonisolated enum ScreenshotMetadataWriter {
                     "method": method,
                     "error": "finalize_failed",
                 ])
-                return method
+                return nil
             }
         } else {
             method = "lossless_copy"
@@ -305,27 +332,36 @@ nonisolated enum ScreenshotMetadataWriter {
                     "method": method,
                     "error": err.map { String(describing: $0) } ?? "unknown",
                 ])
-                return method
+                return nil
             }
         }
 
-        guard originalIdentity != nil, fileIdentity(at: url) == originalIdentity else {
-            AppLog.event("library", "screenshot_xmp_write_skipped", fields: [
-                "file": url.lastPathComponent,
-                "method": method,
-                "reason": "file_changed_during_metadata_write",
-            ])
-            return method
+        var coordinationError: NSError?
+        var replacementSucceeded = false
+        NSFileCoordinator().coordinate(writingItemAt: url, options: .forReplacing, error: &coordinationError) { destinationURL in
+            guard originalIdentity != nil, fileIdentity(at: destinationURL) == originalIdentity else {
+                AppLog.event("library", "screenshot_xmp_write_skipped", fields: [
+                    "file": url.lastPathComponent, "method": method, "reason": "file_changed_during_metadata_write"
+                ])
+                return
+            }
+            do {
+                guard let modified = originalIdentity?[.modificationDate] as? Date else { return }
+                try FileManager.default.setAttributes([.modificationDate: modified], ofItemAtPath: stagingURL.path)
+                _ = try FileManager.default.replaceItemAt(destinationURL, withItemAt: stagingURL)
+                replacementSucceeded = true
+            } catch {
+                AppLog.event("library", "screenshot_xmp_replace_failed", fields: [
+                    "file": url.lastPathComponent, "error": AppLog.error(error)
+                ])
+            }
         }
-        do {
-            _ = try FileManager.default.replaceItemAt(url, withItemAt: stagingURL)
-        } catch {
+        if let coordinationError {
             AppLog.event("library", "screenshot_xmp_replace_failed", fields: [
-                "file": url.lastPathComponent,
-                "error": AppLog.error(error),
+                "file": url.lastPathComponent, "error": AppLog.error(coordinationError)
             ])
         }
-        return method
+        return replacementSucceeded ? method : nil
     }
 
     private static func writeSpotlightAttributes(_ payload: CaptureFileMetadataPayload, to url: URL) {

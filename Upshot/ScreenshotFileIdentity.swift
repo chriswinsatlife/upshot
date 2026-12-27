@@ -1,0 +1,37 @@
+import Darwin
+import Foundation
+
+nonisolated struct ScreenshotFileIdentity: Codable, Sendable, Equatable {
+    var device: Int32
+    var inode: UInt64
+    var size: Int64
+    var modifiedSeconds: Int64
+    var modifiedNanoseconds: Int64
+    var changedSeconds: Int64
+    var changedNanoseconds: Int64
+
+    var modificationTime: TimeInterval {
+        Double(modifiedSeconds) + Double(modifiedNanoseconds) / 1_000_000_000
+    }
+
+    static func read(_ url: URL) -> Self? {
+        var value = stat()
+        guard lstat(url.path, &value) == 0, value.st_mode & S_IFMT == S_IFREG else { return nil }
+        return Self(device: value.st_dev, inode: value.st_ino, size: value.st_size,
+                    modifiedSeconds: Int64(value.st_mtimespec.tv_sec), modifiedNanoseconds: Int64(value.st_mtimespec.tv_nsec),
+                    changedSeconds: Int64(value.st_ctimespec.tv_sec), changedNanoseconds: Int64(value.st_ctimespec.tv_nsec))
+    }
+}
+
+nonisolated struct CaptureDeferredAnalysis: Codable, Sendable, Equatable {
+    var identity: ScreenshotFileIdentity
+    var originalIndexSaveTime: Date
+    var reason: String
+}
+
+nonisolated struct CaptureMetadataRepairProvenance: Codable, Sendable, Equatable {
+    var originalFingerprint: String
+    var originalIndexSaveTime: Date
+    var writeEventTime: Date
+    var inferredIdentity: ScreenshotFileIdentity
+}

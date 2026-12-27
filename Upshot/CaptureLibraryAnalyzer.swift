@@ -76,7 +76,7 @@ nonisolated enum CaptureLibraryAnalyzer {
         analysis.appearance = traits.appearance
         analysis.colors = traits.colors
         analysis.imageLabels = traits.imageLabels
-        if let previous, previous.classifier == .model {
+        if let previous, previous.classifier == .model, previous.fingerprint == item.thumbnailKey {
             analysis.category = previous.category
             analysis.title = previous.title
             analysis.keywords = previous.keywords

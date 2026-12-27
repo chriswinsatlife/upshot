@@ -170,7 +170,8 @@ final class ScreenshotHistoryStore {
             let metadataPayload = CaptureFileMetadataPayload(
                 captureID: item.id.uuidString,
                 title: item.displayName ?? source?.windowTitle,
-                source: source
+                source: source,
+                expectedFingerprint: ScreenshotMetadataWriter.fingerprint(at: destinationURL)
             )
             Task.detached(priority: .utility) {
                 ScreenshotMetadataWriter.write(metadataPayload, to: destinationURL)
