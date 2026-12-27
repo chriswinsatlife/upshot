@@ -27,6 +27,19 @@ nonisolated struct CaptureDeferredAnalysis: Codable, Sendable, Equatable {
     var identity: ScreenshotFileIdentity
     var originalIndexSaveTime: Date
     var reason: String
+    var historicalSearch: CaptureHistoricalSearch?
+}
+
+nonisolated struct CaptureHistoricalSearch: Codable, Sendable, Equatable {
+    enum State: String, Codable, Sendable {
+        case pending, running, failed
+    }
+    var text: String
+    var state: State
+}
+
+nonisolated struct CaptureHistoricalSearchCohort: Codable, Sendable {
+    var identities: [String: ScreenshotFileIdentity]
 }
 
 nonisolated struct CaptureMetadataRepairProvenance: Codable, Sendable, Equatable {
