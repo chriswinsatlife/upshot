@@ -11,7 +11,7 @@ final class CaptureLibraryIndex {
 
     private(set) var analyses: [String: CaptureAnalysis] = [:]
     private var deferredAnalyses: [String: CaptureAnalysis] = [:]
-    private var requestedDeferredAnalyses: Set<String> = []
+    @ObservationIgnored private var deferredRequests: [String: Task<Void, Never>] = [:]
 
     private(set) var revision = 0
 
@@ -121,6 +121,7 @@ final class CaptureLibraryIndex {
         var sorts: [CaptureLibraryItem] = []
         var unsortedExisting = 0
         for item in items where item != inFlight && !unreadable.contains(item.thumbnailKey) {
+            if deferredRequests[item.id] != nil { continue }
             if let deferred = deferredAnalyses[item.id]?.deferredAnalysis {
                 if ScreenshotFileIdentity.read(item.fileURL) == deferred.identity { continue }
                 deferredAnalyses[item.id] = nil
@@ -157,27 +158,38 @@ final class CaptureLibraryIndex {
     @discardableResult
     func analyzeDeferredCapture(_ id: String) async -> Bool {
         await ensureLoaded()
+        if let request = deferredRequests[id] {
+            await request.value
+            return true
+        }
         guard deferredAnalyses[id] != nil else { return false }
-        if requestedDeferredAnalyses.contains(id) { return true }
-        if latestItems == nil { await CaptureLibraryModel.shared.ensureItemsLoaded() }
-        guard let item = latestItems?.first(where: { $0.id == id }) else { return true }
-        requestedDeferredAnalyses.insert(id)
-        let work = Task.detached(priority: .userInitiated) {
-            await CaptureLibraryAnalyzer.read(item, previous: nil)
+        let request = Task {
+            defer { deferredRequests[id] = nil }
+            if latestItems == nil { await CaptureLibraryModel.shared.ensureItemsLoaded() }
+            guard let item = latestItems?.first(where: { $0.id == id }) else { return }
+            let work = Task.detached(priority: .userInitiated) {
+                await CaptureLibraryAnalyzer.read(item, previous: nil)
+            }
+            guard let result = await work.value, result.analysis.textRecognitionNeedsRetry != true else { return }
+            guard ScreenshotMetadataWriter.fingerprint(at: item.fileURL) == result.analysis.fingerprint else {
+                CaptureLibraryModel.shared.refresh()
+                return
+            }
+            await store.save(result.analysis, featurePrint: result.featurePrint)
+            deferredAnalyses[id] = nil
+            analyses[id] = result.analysis
+            revision &+= 1
+            CaptureLibraryModel.shared.indexDidChange(changed: [id])
+            CaptureSearchCoordinator.scheduleSync()
+            if result.analysis.classifier != .model, !result.analysis.modelDeclined,
+               CaptureLibraryAnalyzer.isModelAvailable, isDueForSorting(item) {
+                sortQueue.append(item)
+                updateCounts()
+                if runner == nil { runner = Task { await drain() } }
+            }
         }
-        guard let result = await work.value else { return true }
-        await store.save(result.analysis, featurePrint: result.featurePrint)
-        deferredAnalyses[id] = nil
-        analyses[id] = result.analysis
-        revision &+= 1
-        CaptureLibraryModel.shared.indexDidChange(changed: [id])
-        CaptureSearchCoordinator.scheduleSync()
-        if result.analysis.classifier != .model, !result.analysis.modelDeclined,
-           CaptureLibraryAnalyzer.isModelAvailable, isDueForSorting(item) {
-            sortQueue.append(item)
-            updateCounts()
-            if runner == nil { runner = Task { await drain() } }
-        }
+        deferredRequests[id] = request
+        await request.value
         return true
     }
 
