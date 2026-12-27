@@ -292,7 +292,7 @@ final class AgentSession {
                     guard !Task.isCancelled else { return }
                     self?.reply(id, result: summary.jsonValue)
                 case "filters":
-                    let payload = await AgentResources.captureFilterValuesPayload()
+                    let payload = try await AgentResources.captureFilterValuesPayload()
                     guard !Task.isCancelled else { return }
                     self?.reply(id, result: payload)
                 default:
