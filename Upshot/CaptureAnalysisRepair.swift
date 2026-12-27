@@ -91,10 +91,12 @@ nonisolated struct CaptureAnalysisRepair {
         }
         let expectedMethod = imageURL.pathExtension.lowercased() == "png" ? "png_lossless_reencode" : "lossless_copy"
         let expectedOCR = analysis.text.isEmpty ? "false" : "true"
+        let changedMilliseconds = (Double(identity.changedSeconds) * 1000 + Double(identity.changedNanoseconds) / 1_000_000).rounded()
         guard event.fields["capture_id"] == analysis.id,
               event.fields["method"] == expectedMethod,
               event.fields["xmp_capture_id_verified"] == "true",
               event.fields["has_ocr"] == expectedOCR,
+              changedMilliseconds <= (event.time.timeIntervalSince1970 * 1000).rounded(),
               !candidates.contains(where: { $0.time >= savedAt && $0.name != "screenshot_file_metadata_written" }),
               !candidates.contains(where: { $0.time > event.time && $0.fields["capture_id"] == analysis.id }) else {
             return deferAnalysis(analysis, identity: identity, savedAt: savedAt, reason: "conflicting_write_provenance")
