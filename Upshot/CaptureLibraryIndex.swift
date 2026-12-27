@@ -17,6 +17,8 @@ final class CaptureLibraryIndex {
             if let latestItems, !latestItems.contains(where: { $0.id == id }) { continue }
             guard let deferred = analysis.deferredAnalysis, let historical = deferred.historicalSearch,
                   let separator = analysis.fingerprint.lastIndex(of: ":"),
+                  let owner = ScreenshotHistoryStore.shared.items.first(where: { $0.id.uuidString == id }), !owner.hasEdits,
+                  owner.url.standardizedFileURL == URL(fileURLWithPath: String(analysis.fingerprint[..<separator])).standardizedFileURL,
                   ScreenshotFileIdentity.read(URL(fileURLWithPath: String(analysis.fingerprint[..<separator]))) == deferred.identity else { continue }
             result[id] = historical
         }
@@ -209,6 +211,10 @@ final class CaptureLibraryIndex {
                 return
             }
             guard ScreenshotFileIdentity.read(item.fileURL) == expectedIdentity,
+                  ScreenshotHistoryStore.shared.items.contains(where: {
+                      $0.id.uuidString == id && $0.url.standardizedFileURL == item.fileURL.standardizedFileURL
+                        && (deferredAnalyses[id]?.deferredAnalysis?.historicalSearch == nil || !$0.hasEdits)
+                  }),
                   ScreenshotMetadataWriter.fingerprint(at: item.fileURL) == result.analysis.fingerprint else {
                 deferredAnalyses[id] = nil
                 revision &+= 1

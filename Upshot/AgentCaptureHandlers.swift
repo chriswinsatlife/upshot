@@ -55,7 +55,11 @@ extension AgentTools {
         let item = try AgentResources.findCapture(identifier: identifier)
         let requestedDeferred = (includeOCR || includeImage)
             ? await CaptureLibraryIndex.shared.analyzeDeferredCapture(item.id.uuidString) : false
-        var summary = AgentResources.captureSummary(for: item).objectValue ?? [:]
+        let current = try AgentResources.findCapture(identifier: identifier)
+        guard current.id == item.id, current.url.standardizedFileURL == item.url.standardizedFileURL else {
+            throw AgentToolError.message("The capture changed while it was being read. Retry the request.")
+        }
+        var summary = AgentResources.captureSummary(for: current).objectValue ?? [:]
         var content: [JSONValue] = []
 
         if !item.isVideo {
