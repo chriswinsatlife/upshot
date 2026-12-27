@@ -150,6 +150,7 @@ final class CaptureLibraryModel {
 
     @ObservationIgnored private var corpus: [String: String] = [:]
     @ObservationIgnored private var corpusItems: [String: CaptureLibraryItem] = [:]
+    @ObservationIgnored private var historicalCorpusIDs: Set<String> = []
     @ObservationIgnored private var corpusTask: Task<Void, Never>?
     @ObservationIgnored private var pendingCorpusIDs: Set<String> = []
     @ObservationIgnored var openWindow: (() -> Void)?
@@ -272,6 +273,7 @@ final class CaptureLibraryModel {
             }.value
             guard !Task.isCancelled else { return }
             corpus = corpus.filter { live.contains($0.key) }
+            historicalCorpusIDs = Set(historical.keys)
             corpusItems = corpusItems.filter { live.contains($0.key) }
             for (item, entry) in zip(stale, built) {
                 corpus[entry.0] = entry.1
@@ -329,10 +331,13 @@ final class CaptureLibraryModel {
         }
         guard !tokens.isEmpty else { return apply(scoped, tokens: tokens) }
         let corpus = corpus
+        let historicalCorpusIDs = historicalCorpusIDs
         searchTask = Task {
             let matches = await Task.detached(priority: .userInitiated) {
                 scoped.filter { item in
-                    let text = corpus[item.id] ?? CaptureLibrarySearch.document(for: item, analysis: analyses[item.id], historicalText: historical[item.id]?.text)
+                    let text = historical[item.id] != nil || historicalCorpusIDs.contains(item.id)
+                        ? CaptureLibrarySearch.document(for: item, analysis: analyses[item.id], historicalText: historical[item.id]?.text)
+                        : corpus[item.id] ?? CaptureLibrarySearch.document(for: item, analysis: analyses[item.id])
                     return tokens.allSatisfy(text.contains)
                 }
             }.value
