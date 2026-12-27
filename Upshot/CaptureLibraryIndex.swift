@@ -694,9 +694,11 @@ nonisolated struct CaptureFeaturePrintPack {
 }
 
 extension CaptureLibraryIndex {
-    func installRenderAnalyses(_ fixtureAnalyses: [String: CaptureAnalysis], unsortedExistingCount fixtureUnsortedExistingCount: Int, readingCount fixtureReadingCount: Int) {
+    func installRenderAnalyses(_ fixtureAnalyses: [String: CaptureAnalysis], unsortedExistingCount fixtureUnsortedExistingCount: Int, readingCount fixtureReadingCount: Int, deferredAnalyses fixtureDeferredAnalyses: [String: CaptureAnalysis] = [:]) {
         precondition(UpshotStorage.isRenderingStates)
         analyses = fixtureAnalyses
+        deferredAnalyses = fixtureDeferredAnalyses
+        latestItems = nil
         unsortedExistingCount = fixtureUnsortedExistingCount
         readingCount = fixtureReadingCount
         sortingCount = 0

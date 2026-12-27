@@ -30,6 +30,8 @@ enum StateRenderAlertCatalog {
                        alert: AppAlerts.libraryTrash(count: 3)),
             AlertState(name: "library-error", source: "CaptureLibraryView", marker: ".alert(",
                        alert: AppAlerts.libraryActionFailed(message: "“Release Overview.png” couldn’t be opened because it was moved or deleted.")),
+            AlertState(name: "library-search-unavailable", source: "CaptureLibraryView", marker: ".alert(",
+                       alert: AppAlerts.libraryActionFailed(message: CaptureSearchDatabase.Failure.unavailable.localizedDescription)),
             AlertState(name: "cloud-delete", source: "CaptureLibraryInspector", marker: ".alert(",
                        alert: AppAlerts.cloudCopyDeletion),
             AlertState(name: "annotation-delete-style", source: "AnnotationStyleStrip", marker: ".alert(",

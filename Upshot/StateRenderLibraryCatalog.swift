@@ -5,6 +5,7 @@ enum StateRenderLibraryCatalog {
     private struct LibraryFixture {
         var items: [CaptureLibraryItem]
         var analyses: [String: CaptureAnalysis] = [:]
+        var deferredAnalyses: [String: CaptureAnalysis] = [:]
         var unsortedExistingCount = 0
         var readingCount = 0
     }
@@ -15,32 +16,34 @@ enum StateRenderLibraryCatalog {
             "search", "search-empty", "inspector", "no-selection", "multi-selection",
             "screenshots", "recordings", "categories", "category", "app", "scope-empty",
             "selected-analyzed", "selected-recording", "selected-shared", "list-selected",
-            "sort-offer", "indexing", "busy", "categories-collapsed", "update-available"
+            "sort-offer", "indexing", "busy", "categories-collapsed", "update-available",
+            "historical-search-pending", "historical-search-failed"
         ]
         return variants.map { variant in
             StateRenderDefinition("library-\(variant)", source: "CaptureLibraryView", marker: "struct CaptureLibraryView",
                                   size: CGSize(width: 1280, height: 850)) {
-                AnyView(makeView(variant: variant, fixtures: fixtures))
+                AnyView(try makeView(variant: variant, fixtures: fixtures))
             }
         }
     }
 
-    private static func makeView(variant: String, fixtures: StateRenderFixtures) -> CaptureLibraryView {
+    private static func makeView(variant: String, fixtures: StateRenderFixtures) throws -> CaptureLibraryView {
         let defaults = UpshotStorage.defaults
         let model = CaptureLibraryModel.shared
+        let historicalSearch = variant.hasPrefix("historical-search-")
         let analyzed = ["categories", "category", "scope-empty", "selected-analyzed", "search", "sort-offer", "indexing", "categories-collapsed", "app"].contains(variant)
         let fixture = variant.hasSuffix("empty") && !variant.hasPrefix("search") && variant != "scope-empty"
             ? LibraryFixture(items: [])
-            : libraryFixture(items: fixtures.items, analyzed: analyzed, variant: variant)
-        defaults.set(analyzed, forKey: UpshotPreferences.libraryAnalyzeCapturesKey)
+            : try libraryFixture(items: fixtures.items, analyzed: analyzed, variant: variant)
+        defaults.set(analyzed || historicalSearch, forKey: UpshotPreferences.libraryAnalyzeCapturesKey)
         defaults.set(variant == "sort-offer" ? false : true, forKey: UpshotPreferences.librarySortExistingKey)
         defaults.set(false, forKey: UpshotPreferences.librarySortOfferDismissedKey)
         defaults.set(variant != "categories-collapsed", forKey: "captureLibrary.categoriesExpanded")
         defaults.set(true, forKey: "captureLibrary.appsExpanded")
         defaults.set(variant.hasPrefix("list") ? "list" : "grid", forKey: "captureLibrary.layout")
-        let showsInspector = variant.hasPrefix("inspector") || variant.hasPrefix("selected") || variant == "no-selection" || ["multi-selection", "categories", "sort-offer", "indexing", "list-selected", "search"].contains(variant)
+        let showsInspector = historicalSearch || variant.hasPrefix("inspector") || variant.hasPrefix("selected") || variant == "no-selection" || ["multi-selection", "categories", "sort-offer", "indexing", "list-selected", "search"].contains(variant)
         defaults.set(showsInspector, forKey: "captureLibrary.inspectorVisible")
-        CaptureLibraryIndex.shared.installRenderAnalyses(fixture.analyses, unsortedExistingCount: fixture.unsortedExistingCount, readingCount: fixture.readingCount)
+        CaptureLibraryIndex.shared.installRenderAnalyses(fixture.analyses, unsortedExistingCount: fixture.unsortedExistingCount, readingCount: fixture.readingCount, deferredAnalyses: fixture.deferredAnalyses)
         model.installRenderItems(fixture.items)
         model.operationTitle = variant == "busy" ? "Exporting 2 captures…" : nil
         let screenshot = fixture.items.first { !$0.isVideo && $0.source != nil }
@@ -52,10 +55,11 @@ enum StateRenderLibraryCatalog {
         case "app": model.scope = .app("com.apple.Safari")
         case "search": model.searchText = "Release"
         case "search-empty": model.searchText = "No matching capture"
+        case "historical-search-pending", "historical-search-failed": model.searchText = "Archived capture text"
         default: break
         }
         switch variant {
-        case "inspector", "selected-analyzed", "categories", "sort-offer", "indexing", "list-selected", "search":
+        case "inspector", "selected-analyzed", "categories", "sort-offer", "indexing", "list-selected", "search", "historical-search-pending", "historical-search-failed":
             if let screenshot { model.selection = [screenshot.id] }
         case "selected-recording":
             if let recording = fixture.items.first(where: { $0.session != nil }) { model.selection = [recording.id] }
@@ -68,7 +72,7 @@ enum StateRenderLibraryCatalog {
         return CaptureLibraryView(presentedUpdateVersion: variant == "update-available" ? "2.4" : nil)
     }
 
-    private static func libraryFixture(items: [CaptureLibraryItem], analyzed: Bool, variant: String) -> LibraryFixture {
+    private static func libraryFixture(items: [CaptureLibraryItem], analyzed: Bool, variant: String) throws -> LibraryFixture {
         let sources: [String: CaptureSource] = [
             "Release Overview": CaptureSource(bundleIdentifier: "com.apple.Safari", appName: "Safari", windowTitle: "Release Overview – Upshot Release"),
             "Capture Workflow": CaptureSource(bundleIdentifier: "com.apple.Preview", appName: "Preview", windowTitle: "Capture Workflow.pdf"),
@@ -109,6 +113,17 @@ enum StateRenderLibraryCatalog {
         if variant == "indexing", let first = fixture.items.first(where: { !$0.isVideo && $0.source != nil }) {
             fixture.readingCount = 3
             fixture.analyses[first.id] = nil
+        }
+        if variant.hasPrefix("historical-search-") {
+            guard let item = fixture.items.first(where: { !$0.isVideo && $0.source != nil }),
+                  let identity = ScreenshotFileIdentity.read(item.fileURL) else {
+                throw StateRenderFailure(message: "Historical-search fixture image is unavailable")
+            }
+            var deferred = CaptureAnalysis(id: item.id, fingerprint: item.thumbnailKey)
+            deferred.deferredAnalysis = CaptureDeferredAnalysis(identity: identity, originalIndexSaveTime: item.createdAt,
+                reason: "render_fixture", historicalSearch: CaptureHistoricalSearch(text: "Archived capture text", state: variant.hasSuffix("failed") ? .failed : .pending))
+            fixture.deferredAnalyses[item.id] = deferred
+            fixture.readingCount = variant.hasSuffix("pending") ? 1 : 0
         }
         return fixture
     }
