@@ -51,16 +51,20 @@ nonisolated struct CaptureSearchRecord: Sendable {
         return record
     }
 
-    func addingVisualTraits(from analysis: CaptureAnalysis?) -> CaptureSearchRecord {
-        guard let analysis else { return self }
+    func replacingAnalysis(with analysis: CaptureAnalysis?) -> CaptureSearchRecord {
         var record = self
-        record.platform = analysis.platform?.rawValue
-        record.interfaceKind = analysis.interfaceKind?.rawValue
-        record.visualDescription = analysis.visualDescription
-        record.appearance = analysis.appearance?.rawValue
-        record.colors = analysis.colors
-        record.imageLabels = analysis.imageLabels
-        record.validationIdentity = analysis.sourceIdentity ?? analysis.metadataRepair?.inferredIdentity
+        record.category = analysis?.category?.rawValue
+        record.aiTitle = analysis?.title
+        record.keywords = analysis?.keywords ?? []
+        record.ocrText = analysis?.text.isEmpty == false ? analysis?.text : nil
+        record.transcript = analysis?.transcript
+        record.platform = analysis?.platform?.rawValue
+        record.interfaceKind = analysis?.interfaceKind?.rawValue
+        record.visualDescription = analysis?.visualDescription
+        record.appearance = analysis?.appearance?.rawValue
+        record.colors = analysis?.colors ?? []
+        record.imageLabels = analysis?.imageLabels ?? []
+        record.validationIdentity = analysis?.sourceIdentity ?? analysis?.metadataRepair?.inferredIdentity
         return record
     }
 
@@ -972,7 +976,7 @@ enum CaptureSearchCoordinator {
                 hasEdits: item.hasEdits,
                 recordingID: recordingID,
                 packagePath: packagePath
-            ).addingVisualTraits(from: analysis).addingHistoricalSearch(historical[libraryID]))
+            ).replacingAnalysis(with: analysis).addingHistoricalSearch(historical[libraryID]))
         }
 
         for session in RecordingSessionStore.allSessions() {
@@ -1016,7 +1020,7 @@ enum CaptureSearchCoordinator {
                 hasEdits: session.hasSavedProject || session.hasUnsavedDraft,
                 recordingID: recID,
                 packagePath: session.directoryURL.path
-            ).addingVisualTraits(from: analysis).addingHistoricalSearch(historical[libraryID]))
+            ).replacingAnalysis(with: analysis).addingHistoricalSearch(historical[libraryID]))
         }
 
         return records
