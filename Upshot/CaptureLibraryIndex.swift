@@ -49,6 +49,7 @@ final class CaptureLibraryIndex {
     @ObservationIgnored private var unpublished: [String: CaptureAnalysis] = [:]
     @ObservationIgnored private var publishTask: Task<Void, Never>?
     @ObservationIgnored private var started = false
+    @ObservationIgnored private var auditedIdentities: [String: ScreenshotFileIdentity] = [:]
     @ObservationIgnored private var loadTask: Task<Void, Never>?
 
     private init() {}
@@ -89,6 +90,7 @@ final class CaptureLibraryIndex {
             let loaded = try await store.loadAll()
             analyses = loaded.current
             deferredAnalyses = loaded.deferred
+            auditedIdentities = loaded.cohort
             isLoaded = true
             revision &+= 1
             CaptureLibraryModel.shared.indexDidChange(changed: Set(loaded.current.keys))
@@ -280,7 +282,7 @@ final class CaptureLibraryIndex {
                     accepted.pixelFingerprint = await Task.detached(priority: .utility) { CaptureImageFingerprint.pixels(at: fileURL) }.value
                 }
                 guard await store.save(accepted, featurePrint: result.featurePrint) else { continue }
-                if !item.isVideo {
+                if !item.isVideo, auditedIdentities[item.id] != accepted.sourceIdentity {
                     let payload = CaptureFileMetadataPayload(
                         captureID: item.id,
                         title: result.analysis.title ?? item.source?.windowTitle ?? item.name,
@@ -379,9 +381,9 @@ actor CaptureLibraryIndexStore {
         repairLogsDirectory = logsDirectory ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Upshot")
     }
 
-    func loadAll() throws -> (current: [String: CaptureAnalysis], deferred: [String: CaptureAnalysis]) {
+    func loadAll() throws -> (current: [String: CaptureAnalysis], deferred: [String: CaptureAnalysis], cohort: [String: ScreenshotFileIdentity]) {
         let manager = FileManager.default
-        guard manager.fileExists(atPath: directory.path) else { return ([:], [:]) }
+        guard manager.fileExists(atPath: directory.path) else { return ([:], [:], [:]) }
         let files = try manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
             .filter { $0.lastPathComponent.range(of: #"^[a-f0-9]{32}\.json$"#, options: .regularExpression) != nil }
         let priorRows = try CaptureHistoricalSearchMigration.previousRows(directory: directory)
@@ -389,7 +391,7 @@ actor CaptureLibraryIndexStore {
             guard !priorRows.values.contains(where: { manager.fileExists(atPath: $0.path) }) else {
                 throw CaptureHistoricalSearchMigration.Failure.incompleteImport
             }
-            return ([:], [:])
+            return ([:], [:], [:])
         }
         _ = try JSONDecoder().decode([CaptureAnalysisRepair.HistoryEntry].self, from: Data(contentsOf: repairHistoryURL))
         let repair = CaptureAnalysisRepair(historyURL: repairHistoryURL, historyDirectory: repairHistoryDirectory, logsDirectory: repairLogsDirectory)
@@ -447,14 +449,15 @@ actor CaptureLibraryIndexStore {
             "current": String(result.count), "inferred_metadata_only": String(inferredCount),
             "deferred": String(deferred.count), "targeted_recognition": String(recognitionCount)
         ])
-        return (result, deferred)
+        return (result, deferred, cohort?.identities ?? [:])
     }
 
     @discardableResult
     func save(_ analysis: CaptureAnalysis, featurePrint: Data?) -> Bool {
         do {
             let source = analysis.fingerprint.lastIndex(of: ":").map { URL(fileURLWithPath: String(analysis.fingerprint[..<$0])) }
-            if analysis.deferredAnalysis == nil, let source, !analysis.matchesSource(at: source) { return false }
+            let validatesIdentity = analysis.sourceIdentity != nil || analysis.metadataRepair != nil
+            if analysis.deferredAnalysis == nil, validatesIdentity, let source, !analysis.matchesSource(at: source) { return false }
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             if let featurePrint {
                 try featurePrint.write(to: url(analysis.id, "print"), options: .atomic)
@@ -467,7 +470,7 @@ actor CaptureLibraryIndexStore {
                 }
             }
             try JSONEncoder().encode(analysis).write(to: url(analysis.id, "json"), options: .atomic)
-            return analysis.deferredAnalysis != nil || source.map { analysis.matchesSource(at: $0) } != false
+            return analysis.deferredAnalysis != nil || !validatesIdentity || source.map { analysis.matchesSource(at: $0) } != false
         } catch {
             AppLog.event("library", "failed_to_save_library_index_entry", fields: ["error": AppLog.error(error)])
             return false
