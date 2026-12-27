@@ -64,6 +64,7 @@ nonisolated enum CaptureLibraryAnalyzer {
 
         let featurePrint = try? makeFeaturePrint(of: primary)
         var analysis = CaptureAnalysis(id: item.id, fingerprint: item.thumbnailKey)
+        analysis.modelDeclined = previous?.fingerprint == analysis.fingerprint && previous?.modelDeclined == true
         analysis.lines = CaptureTextLines(lines)
         analysis.textRecognitionNeedsRetry = needsTextRecognitionRetry
         if needsTextRecognitionRetry, lines.isEmpty, let previous {

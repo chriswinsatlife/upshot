@@ -186,7 +186,7 @@ final class CaptureLibraryIndex {
                 unpublished[item.id] = result.analysis
                 schedulePublish()
 
-                if isReading, result.analysis.classifier != .model, CaptureLibraryAnalyzer.isModelAvailable {
+                if isReading, result.analysis.classifier != .model, !result.analysis.modelDeclined, CaptureLibraryAnalyzer.isModelAvailable {
                     if isDueForSorting(item) { sortQueue.append(item) } else { unsortedExistingCount += 1 }
                 }
             } else {
