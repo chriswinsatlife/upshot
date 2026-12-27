@@ -5,15 +5,15 @@ approval_status: task authorized; document not individually reviewed
 
 # Library Metadata Repair
 
-Environment report 1828 remains open. Installation is paused pending native verification and a comparison of actual searchable terms across the corrected candidate.
+Environment report 1828 remains open, with installation paused until native verification and a comparison of actual searchable terms establish the corrected candidate's behavior.
 
-The earlier historical-search decision was rejected under the human timing requirement. Astra's reassessment permits implementation and isolated verification to resume. The revised historical-search code is unverified and uninstalled.
+Following rejection of the earlier decision under the human timing requirement, Astra's reassessment permits implementation and isolated verification to resume; the revised code remains unverified and uninstalled.
 
 ## Preserved Data
 
-The library-index backup at `~/Library/Application Support/Upshot/Library Index Backups/report_1828_20261227_1528/Library Index` contains 3,740 files and 1,868 valid analysis records. The original live analysis-file dates supply migration evidence. Backup-copy dates are not used.
+Backup at `~/Library/Application Support/Upshot/Library Index Backups/report_1828_20261227_1528/Library Index` contains 3,740 files and 1,868 valid analysis records; migration evidence uses original live analysis-file dates rather than backup-copy dates.
 
-The installed app remains available with `libraryAnalyzeCaptures` disabled in preferences and configuration. Installation must restore both values with the app closed. The existing application backups remain retained.
+Upshot remains available with `libraryAnalyzeCaptures` disabled in preferences and configuration. Installation restores both values with the app closed, retaining the existing application backups.
 
 ## Implementation
 
@@ -25,7 +25,7 @@ Previously searchable text from the three audited deferred captures is staged se
 
 Import failures block search replacement and return a recoverable unavailable result. Source identities are revalidated before publication. Prospective pixel fingerprints can preserve trusted fresh recognition across subsequent metadata-only identity changes; they do not certify historical pixel equality.
 
-Original image exports retain their existing embedded metadata. Explicit stored-metadata requests return embedded fields without recognition. Deferred text is not promoted into current analysis through either interface.
+Original exports retain embedded metadata, and explicit metadata requests return those stored fields without recognition; neither interface promotes deferred text into current analysis.
 
 ## Pending Execution
 
@@ -33,8 +33,6 @@ Linux execution passed the full source syntax parse, transactional screenshot sa
 
 The earlier read-only native audit of 1,858 present screenshots exited successfully. It classified 1,817 for inferred reuse and 38 for targeted recognition. The remaining three were deferred and all three currently have searchable text. No records were already current. The audit returned aggregate numbers without screenshot text or filenames; Operations Lead verified that the index was unchanged. That audit counted nonempty OCR fields rather than comparing searchable terms. The corrected candidate requires a new term comparison for every group, separating known invalidation from unexplained loss.
 
-The earlier native execution passed twelve generated-image scenarios, including preserved modification dates and concurrent edit protection. Its complete development-app build succeeded. The runtime sequence then failed in the process-inspection script before completing application verification. Recovery of the owned development app and its original preferences is queued independently.
+Generated-image execution on the earlier candidate passed twelve scenarios, including preserved modification dates and concurrent edit protection, and its complete development-app build succeeded. The runtime sequence then failed in the process-inspection script before completing application verification; recovery of the owned app and its original preferences is queued independently.
 
-An isolated development-app run will exercise explicit recognition requests and confirm that refreshes and a second start do not repeat completed work.
-
-Final execution results and installation evidence remain pending.
+An isolated development-app run will exercise explicit recognition requests and confirm that refreshes and a second start do not repeat completed work, with final execution results and installation evidence still pending.
