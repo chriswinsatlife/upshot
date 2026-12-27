@@ -25,6 +25,10 @@ Original image exports retain their existing embedded metadata. Explicit stored-
 
 ## Pending Execution
 
-Native generated-image runs cover metadata preservation, inferred repair, missing provenance, failed and skipped writes, empty recognized text, concurrent edits, and image export. An isolated development-app run covers repeated refreshes, deferred requests, overlapping requests, failed requests, changed pixels, search, Markdown export, and a second start. A separate read-only native audit will return aggregate migration and search-impact counts without reporting screenshot text.
+Linux execution passed the full source syntax parse, transactional screenshot save scenarios, 361 editor camera assertions, and render-state source regeneration parity.
+
+Native generated-image execution will verify that metadata writes preserve image dates and reject obsolete writes during concurrent edits. Migration cases will distinguish inferred reuse from deferred records and captures requiring fresh recognition.
+
+An isolated development-app run will exercise explicit recognition requests and confirm that refreshes and a second start do not repeat completed work. A separate read-only native audit will return aggregate migration and search-impact counts without reporting screenshot text.
 
 Final execution results and installation evidence remain pending.
