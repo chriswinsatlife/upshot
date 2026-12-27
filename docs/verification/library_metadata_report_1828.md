@@ -1,0 +1,30 @@
+---
+review_status: unreviewed
+approval_status: task authorized; document not individually reviewed
+---
+
+# Library Metadata Repair
+
+Environment report 1828 remains open. Installation is paused pending native verification and a count of existing searchable screenshots that the conservative migration would defer. Any positive count requires Astra's decision before installation.
+
+## Preserved Data
+
+The library-index backup at `~/Library/Application Support/Upshot/Library Index Backups/report_1828_20261227_1528/Library Index` contains 3,740 files and 1,868 valid analysis records. The original live analysis-file dates supply migration evidence. Backup-copy dates are not used.
+
+The installed app remains available with `libraryAnalyzeCaptures` disabled in preferences and configuration. Installation must restore both values with the app closed. The existing application backups remain retained.
+
+## Implementation
+
+Metadata writes stage the original modification date before replacement, reject obsolete analysis fingerprints, and serialize with screenshot save transactions. Write failures and skipped replacements no longer emit successful metadata-write events.
+
+The migration preserves valid analysis. Inferred reuse requires matching embedded metadata, dimensions, original index save time, capture identity, and one corroborating metadata-write event. Later file status changes and conflicting events reject inferred reuse. Inferred provenance is retained, and only the index is updated.
+
+Ambiguous analysis is preserved in a persisted deferred state. It is withheld from current search and Markdown results until explicit single-capture recognition or a subsequent file change. Explicit overlapping requests share a result; unsuccessful requests permit a later explicit retry. Recognition failures on changed images do not copy previous text or model fields into the changed image's analysis.
+
+Original image exports retain their existing embedded metadata. Explicit stored-metadata requests return embedded fields without recognition. Deferred text is not promoted into current analysis through either interface.
+
+## Pending Execution
+
+Native generated-image runs cover metadata preservation, inferred repair, missing provenance, failed and skipped writes, empty recognized text, concurrent edits, and image export. An isolated development-app run covers repeated refreshes, deferred requests, overlapping requests, failed requests, changed pixels, search, Markdown export, and a second start. A separate read-only native audit will return aggregate migration and search-impact counts without reporting screenshot text.
+
+Final execution results and installation evidence remain pending.
