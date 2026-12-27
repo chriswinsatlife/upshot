@@ -33,6 +33,8 @@ Linux execution passed the full source syntax parse, transactional screenshot sa
 
 The earlier read-only native audit of 1,858 present screenshots exited successfully. It classified 1,817 for inferred reuse and 38 for targeted recognition. The remaining three were deferred and all three currently have searchable text. No records were already current. The audit returned aggregate numbers without screenshot text or filenames; Operations Lead verified that the index was unchanged. That audit counted nonempty OCR fields rather than comparing searchable terms. The corrected candidate requires a new term comparison for every group, separating known invalidation from unexplained loss.
 
+A generated SQLite probe verified the supplementary counts of removed terms by search field, including terms retained elsewhere in the same capture. Real-library preservation remains pending.
+
 Generated-image execution on the earlier candidate passed twelve scenarios, including preserved modification dates and concurrent edit protection, and its complete development-app build succeeded. The runtime sequence then failed in the process-inspection script before completing application verification; recovery subsequently stopped the owned app and restored its original preferences.
 
 The first staging verification stopped during compilation because its command omitted the existing visual-traits dependency. The corrected command reached a database-actor cleanup error under Swift concurrency enforcement. Database cleanup now runs on its actor executor; native verification and term-audit compilation are queued again. The term comparison uses a copy of the live search database and does not modify the live index or screenshots.
