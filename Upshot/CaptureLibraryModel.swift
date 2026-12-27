@@ -262,7 +262,7 @@ final class CaptureLibraryModel {
         guard isWindowOpen, CaptureLibraryIndex.shared.isLoaded else { return }
         pendingCorpusIDs.formUnion(changed)
         corpusTask?.cancel()
-        let analyses = CaptureLibraryIndex.shared.analyses
+        let analyses = validatedAnalyses
         let live = Set(items.map(\.id))
         let historical = CaptureLibraryIndex.shared.historicalSearch
         let stale = items.filter { corpusItems[$0.id] != $0 || corpus[$0.id] == nil || pendingCorpusIDs.contains($0.id) }
@@ -284,9 +284,17 @@ final class CaptureLibraryModel {
         }
     }
 
+    private var validatedAnalyses: [String: CaptureAnalysis] {
+        var result: [String: CaptureAnalysis] = [:]
+        for item in items {
+            if let analysis = CaptureLibraryIndex.shared.analysis(for: item) { result[item.id] = analysis }
+        }
+        return result
+    }
+
     private func updateFacets() {
         let index = CaptureLibraryIndex.shared
-        let analyses = index.analyses
+        let analyses = validatedAnalyses
         var categories: [CaptureCategory: Int] = [:]
         var apps: [String: (source: CaptureSource, count: Int)] = [:]
         for item in items {
@@ -320,7 +328,8 @@ final class CaptureLibraryModel {
     private func updateVisibleItems() {
         searchTask?.cancel()
         let tokens = CaptureLibrarySearch.tokens(searchText)
-        let analyses = CaptureLibraryIndex.shared.analyses
+        let analyses = validatedAnalyses
+        let invalidAnalysisIDs = Set(CaptureLibraryIndex.shared.analyses.keys).subtracting(analyses.keys)
         let historical = CaptureLibraryIndex.shared.historicalSearch
         let scoped = items.filter { item in
             switch scope ?? .kind(.all) {
@@ -335,7 +344,7 @@ final class CaptureLibraryModel {
         searchTask = Task {
             let matches = await Task.detached(priority: .userInitiated) {
                 scoped.filter { item in
-                    let text = historical[item.id] != nil || historicalCorpusIDs.contains(item.id)
+                    let text = historical[item.id] != nil || historicalCorpusIDs.contains(item.id) || invalidAnalysisIDs.contains(item.id)
                         ? CaptureLibrarySearch.document(for: item, analysis: analyses[item.id], historicalText: historical[item.id]?.text)
                         : corpus[item.id] ?? CaptureLibrarySearch.document(for: item, analysis: analyses[item.id])
                     return tokens.allSatisfy(text.contains)

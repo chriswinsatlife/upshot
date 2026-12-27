@@ -423,7 +423,7 @@ struct LibraryCellContent: View {
 
     @ViewBuilder
     private func textMatches(_ item: CaptureLibraryItem) -> some View {
-        if !searchTokens.isEmpty, let lines = CaptureLibraryIndex.shared.analyses[item.id]?.lines {
+        if !searchTokens.isEmpty, let lines = CaptureLibraryIndex.shared.analysis(for: item)?.lines {
             let rects = CaptureLibrarySearch.highlights(in: lines, tokens: searchTokens)
             if !rects.isEmpty {
                 GeometryReader { geometry in

@@ -57,6 +57,10 @@ final class CaptureLibraryIndex {
 
     private init() {}
 
+    func analysis(for item: CaptureLibraryItem) -> CaptureAnalysis? {
+        analyses[item.id].flatMap { item.isVideo || $0.matchesSource(at: item.fileURL) ? $0 : nil }
+    }
+
     func start() {
         guard !started else { return }
         started = true

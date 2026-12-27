@@ -71,7 +71,7 @@ struct CaptureLibraryInspector: View {
 
     private var similarityKey: String {
         guard items.count == 1, let item = items.first else { return "" }
-        return "\(item.id)|\(index.analyses[item.id]?.hasFeaturePrint == true)|\(model.items.count)"
+        return "\(item.id)|\(index.analysis(for: item)?.hasFeaturePrint == true)|\(model.items.count)"
     }
 }
 
@@ -175,7 +175,7 @@ private struct CaptureLibraryInspectorTitle: View {
     let item: CaptureLibraryItem
 
     var body: some View {
-        let analysis = CaptureLibraryIndex.shared.analyses[item.id]
+        let analysis = CaptureLibraryIndex.shared.analysis(for: item)
         let hasDefaultName = item.name == item.fileURL.lastPathComponent || item.name.hasPrefix("Upshot_")
         let headline = (hasDefaultName ? analysis?.title : nil) ?? item.name
         let secondary = headline == item.name ? analysis?.title : item.name
@@ -242,7 +242,7 @@ private struct CaptureLibraryInspectorText: View {
     var body: some View {
         let index = CaptureLibraryIndex.shared
         Group {
-            if let analysis = index.analyses[itemID], analysis.version == CaptureAnalysis.currentVersion {
+            if let item = model.item(id: itemID), let analysis = index.analysis(for: item), analysis.version == CaptureAnalysis.currentVersion {
                 let paragraphs = orderedParagraphs(analysis)
                 if !paragraphs.isEmpty {
                     InterfaceSection("Text") {
