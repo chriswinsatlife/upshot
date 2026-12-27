@@ -203,13 +203,16 @@ actor CaptureSearchDatabase {
         validatedFiles.allSatisfy { ScreenshotFileIdentity.read(URL(fileURLWithPath: $0.key)) == $0.value }
     }
     func updateHistoricalState(id: String, state: CaptureHistoricalSearch.State) -> Bool {
+        var succeeded = false
+        defer { if !succeeded { currentViewReady = false } }
         guard ensureOpen() else { return false }
         var statement: OpaquePointer?
         guard sqlite3_prepare_v2(db, "UPDATE captures SET historical_search_state = ? WHERE library_id = ? AND historical_search_text IS NOT NULL", -1, &statement, nil) == SQLITE_OK else { return false }
         defer { sqlite3_finalize(statement) }
         bindText(statement, 1, state == .failed ? "unverified_failed" : "unverified_pending")
         bindText(statement, 2, id)
-        return sqlite3_step(statement) == SQLITE_DONE
+        succeeded = sqlite3_step(statement) == SQLITE_DONE
+        return succeeded
     }
     static let shared = CaptureSearchDatabase(
         url: UpshotStorage.applicationSupportDirectory
