@@ -7,6 +7,8 @@ approval_status: task authorized; document not individually reviewed
 
 Environment report 1828 remains open. Installation is paused pending native verification and Astra's decision on three currently searchable screenshots that the conservative migration would defer.
 
+The subsequent historical-search decision was rejected under the human timing requirement. Decision-dependent implementation and verification are paused pending a new decision. The provisional historical-search code is unverified and uninstalled.
+
 ## Preserved Data
 
 The library-index backup at `~/Library/Application Support/Upshot/Library Index Backups/report_1828_20261227_1528/Library Index` contains 3,740 files and 1,868 valid analysis records. The original live analysis-file dates supply migration evidence. Backup-copy dates are not used.
@@ -29,7 +31,7 @@ Linux execution passed the full source syntax parse, transactional screenshot sa
 
 The read-only native audit of 1,858 present screenshots exited successfully. It classified 1,817 for inferred reuse and 38 for targeted recognition. The remaining three were deferred and all three currently have searchable text. No records were already current. The audit returned aggregate numbers without screenshot text or filenames; Operations Lead verified that the index was unchanged. Installation remains paused because the affected search count is positive.
 
-Native generated-image execution will verify that metadata writes preserve image dates and reject obsolete writes during concurrent edits. Migration cases will distinguish inferred reuse from deferred records and captures requiring fresh recognition.
+The earlier native execution passed twelve generated-image scenarios, including preserved modification dates and concurrent edit protection. Its complete development-app build succeeded. The runtime sequence then failed in the process-inspection script before completing application verification. Recovery of the owned development app and its original preferences is queued independently.
 
 An isolated development-app run will exercise explicit recognition requests and confirm that refreshes and a second start do not repeat completed work.
 
