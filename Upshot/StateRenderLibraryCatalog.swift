@@ -17,7 +17,7 @@ enum StateRenderLibraryCatalog {
             "screenshots", "recordings", "categories", "category", "app", "scope-empty",
             "selected-analyzed", "selected-recording", "selected-shared", "list-selected",
             "sort-offer", "indexing", "busy", "categories-collapsed", "update-available",
-            "historical-search-pending", "historical-search-failed"
+            "historical-search-pending", "historical-search-failed", "historical-search-completed-ocr"
         ]
         return variants.map { variant in
             StateRenderDefinition("library-\(variant)", source: "CaptureLibraryView", marker: "struct CaptureLibraryView",
@@ -55,11 +55,11 @@ enum StateRenderLibraryCatalog {
         case "app": model.scope = .app("com.apple.Safari")
         case "search": model.searchText = "Release"
         case "search-empty": model.searchText = "No matching capture"
-        case "historical-search-pending", "historical-search-failed": model.searchText = "Archived capture text"
+        case "historical-search-pending", "historical-search-failed", "historical-search-completed-ocr": model.searchText = "Archived capture text"
         default: break
         }
         switch variant {
-        case "inspector", "selected-analyzed", "categories", "sort-offer", "indexing", "list-selected", "search", "historical-search-pending", "historical-search-failed":
+        case "inspector", "selected-analyzed", "categories", "sort-offer", "indexing", "list-selected", "search", "historical-search-pending", "historical-search-failed", "historical-search-completed-ocr":
             if let screenshot { model.selection = [screenshot.id] }
         case "selected-recording":
             if let recording = fixture.items.first(where: { $0.session != nil }) { model.selection = [recording.id] }
@@ -119,10 +119,27 @@ enum StateRenderLibraryCatalog {
                   let identity = ScreenshotFileIdentity.read(item.fileURL) else {
                 throw StateRenderFailure(message: "Historical-search fixture image is unavailable")
             }
-            var deferred = CaptureAnalysis(id: item.id, fingerprint: item.thumbnailKey)
-            deferred.deferredAnalysis = CaptureDeferredAnalysis(identity: identity, originalIndexSaveTime: item.createdAt,
-                reason: "render_fixture", historicalSearch: CaptureHistoricalSearch(text: "Archived capture text", state: variant.hasSuffix("failed") ? .failed : .pending))
-            fixture.deferredAnalyses[item.id] = deferred
+            let completedOCR = variant.hasSuffix("completed-ocr")
+            let indexedFields = completedOCR
+                ? ["ai_title": "Archived capture text", "keywords": "archive review", "visual_description": "Archived capture description"]
+                : ["ocr_text": "Archived capture text", "ai_title": "Archived capture title", "keywords": "archive review", "visual_description": "Archived capture description"]
+            let historical = CaptureHistoricalSearch(text: completedOCR ? "" : "Archived capture text",
+                state: completedOCR ? .completed : variant.hasSuffix("failed") ? .failed : .pending,
+                observedIdentity: identity, indexedFields: indexedFields,
+                libraryFields: completedOCR ? ["ai_title": "Archived capture text", "keywords": "archive review"]
+                    : ["ocr_text": "Archived capture text", "ai_title": "Archived capture title", "keywords": "archive review"])
+            var analysis = CaptureAnalysis(id: item.id, fingerprint: item.thumbnailKey)
+            if completedOCR {
+                analysis.lines = textLines(title: "Current capture text")
+                analysis.textRecognitionNeedsRetry = false
+                analysis.sourceIdentity = identity
+                analysis.historicalSearch = historical
+                fixture.analyses[item.id] = analysis
+            } else {
+                analysis.deferredAnalysis = CaptureDeferredAnalysis(identity: identity, originalIndexSaveTime: item.createdAt,
+                    reason: "render_fixture", historicalSearch: historical)
+                fixture.deferredAnalyses[item.id] = analysis
+            }
             fixture.readingCount = variant.hasSuffix("pending") ? 1 : 0
         }
         return fixture
