@@ -150,7 +150,7 @@ final class CaptureLibraryIndex {
             let analysis = analyses[item.id] ?? unpublished[item.id]
             guard let analysis,
                   analysis.version == CaptureAnalysis.currentVersion,
-                  analysis.fingerprint == item.thumbnailKey,
+                  analysis.fingerprint == item.thumbnailKey, analysis.matchesSource(at: item.fileURL),
                   analysis.textRecognitionNeedsRetry != true,
                   analysis.textRecognitionNeedsRetry != nil || !analysis.lines.isEmpty else {
                 reads.append(item)
@@ -272,7 +272,14 @@ final class CaptureLibraryIndex {
                 return await CaptureLibraryAnalyzer.read(item, previous: previous)
             }
             if let result = await work.value {
-                guard await store.save(result.analysis, featurePrint: result.featurePrint) else { continue }
+                var accepted = result.analysis
+                guard accepted.matchesSource(at: item.fileURL) else { continue }
+                if !item.isVideo, accepted.sourceIdentity == nil {
+                    accepted.sourceIdentity = ScreenshotFileIdentity.read(item.fileURL)
+                    let fileURL = item.fileURL
+                    accepted.pixelFingerprint = await Task.detached(priority: .utility) { CaptureImageFingerprint.pixels(at: fileURL) }.value
+                }
+                guard await store.save(accepted, featurePrint: result.featurePrint) else { continue }
                 if !item.isVideo {
                     let payload = CaptureFileMetadataPayload(
                         captureID: item.id,
@@ -281,14 +288,18 @@ final class CaptureLibraryIndex {
                         category: result.analysis.category?.rawValue,
                         keywords: result.analysis.keywords,
                         source: item.source,
-                        expectedFingerprint: result.analysis.fingerprint
+                        expectedFingerprint: accepted.fingerprint,
+                        expectedIdentity: accepted.sourceIdentity
                     )
                     let fileURL = item.fileURL
-                    Task.detached(priority: .utility) {
+                    let identity = await Task.detached(priority: .utility) {
                         ScreenshotMetadataWriter.write(payload, to: fileURL)
-                    }
+                    }.value
+                    if let identity { accepted.sourceIdentity = identity }
+                    guard accepted.matchesSource(at: fileURL) else { continue }
+                    _ = await store.save(accepted, featurePrint: nil)
                 }
-                unpublished[item.id] = result.analysis
+                unpublished[item.id] = accepted
                 schedulePublish()
 
                 if isReading, result.analysis.classifier != .model, !result.analysis.modelDeclined, CaptureLibraryAnalyzer.isModelAvailable {
@@ -442,6 +453,8 @@ actor CaptureLibraryIndexStore {
     @discardableResult
     func save(_ analysis: CaptureAnalysis, featurePrint: Data?) -> Bool {
         do {
+            let source = analysis.fingerprint.lastIndex(of: ":").map { URL(fileURLWithPath: String(analysis.fingerprint[..<$0])) }
+            if analysis.deferredAnalysis == nil, let source, !analysis.matchesSource(at: source) { return false }
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             if let featurePrint {
                 try featurePrint.write(to: url(analysis.id, "print"), options: .atomic)
@@ -454,7 +467,7 @@ actor CaptureLibraryIndexStore {
                 }
             }
             try JSONEncoder().encode(analysis).write(to: url(analysis.id, "json"), options: .atomic)
-            return true
+            return analysis.deferredAnalysis != nil || source.map { analysis.matchesSource(at: $0) } != false
         } catch {
             AppLog.event("library", "failed_to_save_library_index_entry", fields: ["error": AppLog.error(error)])
             return false

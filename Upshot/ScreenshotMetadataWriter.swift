@@ -11,6 +11,7 @@ nonisolated struct CaptureFileMetadataPayload: Sendable {
     var keywords: [String] = []
     var source: CaptureSource?
     var expectedFingerprint: String?
+    var expectedIdentity: ScreenshotFileIdentity?
 }
 
 nonisolated enum ScreenshotMetadataWriter {
@@ -19,16 +20,18 @@ nonisolated enum ScreenshotMetadataWriter {
     static let whereFromsAttr = "com.apple.metadata:kMDItemWhereFroms"
     static let keywordsAttr = "com.apple.metadata:kMDItemKeywords"
 
-    static func write(_ payload: CaptureFileMetadataPayload, to url: URL) {
+    @discardableResult
+    static func write(_ payload: CaptureFileMetadataPayload, to url: URL) -> ScreenshotFileIdentity? {
         ScreenshotEditFileTransaction.withImageAccess {
-            guard FileManager.default.fileExists(atPath: url.path) else { return }
+            guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+            if let expected = payload.expectedIdentity, ScreenshotFileIdentity.read(url) != expected { return nil }
             if let expected = payload.expectedFingerprint, fingerprint(at: url) != expected {
                 AppLog.event("library", "screenshot_xmp_write_skipped", fields: [
                     "file": url.lastPathComponent, "reason": "image_changed_since_analysis"
                 ])
-                return
+                return nil
             }
-            guard let method = writeXMP(payload, to: url) else { return }
+            guard let method = writeXMP(payload, to: url) else { return nil }
             writeSpotlightAttributes(payload, to: url)
             let readBack = readCaptureIdentifier(at: url)
             AppLog.event("library", "screenshot_file_metadata_written", fields: [
@@ -40,6 +43,7 @@ nonisolated enum ScreenshotMetadataWriter {
                 "has_repo": String(payload.source?.repoName != nil),
                 "has_ocr": String(payload.ocrText?.isEmpty == false),
             ])
+            return ScreenshotFileIdentity.read(url)
         }
     }
 

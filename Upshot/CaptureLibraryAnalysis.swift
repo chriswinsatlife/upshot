@@ -143,6 +143,14 @@ nonisolated struct CaptureAnalysis: Codable, Sendable, Equatable {
 
     var text: String { lines.text }
 
+    func matchesSource(at url: URL) -> Bool {
+        guard ScreenshotMetadataWriter.fingerprint(at: url) == fingerprint else { return false }
+        if let expected = sourceIdentity ?? metadataRepair?.inferredIdentity {
+            return ScreenshotFileIdentity.read(url) == expected
+        }
+        return true
+    }
+
     var colorNames: [String] {
         var seen = Set<String>()
         return colors.map(\.name).filter { seen.insert($0).inserted }
