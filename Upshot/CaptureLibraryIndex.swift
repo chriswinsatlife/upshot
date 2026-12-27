@@ -11,6 +11,16 @@ final class CaptureLibraryIndex {
 
     private(set) var analyses: [String: CaptureAnalysis] = [:]
     private var deferredAnalyses: [String: CaptureAnalysis] = [:]
+    var historicalSearch: [String: CaptureHistoricalSearch] {
+        var result: [String: CaptureHistoricalSearch] = [:]
+        for (id, analysis) in deferredAnalyses {
+            guard let deferred = analysis.deferredAnalysis, let historical = deferred.historicalSearch,
+                  let separator = analysis.fingerprint.lastIndex(of: ":"),
+                  ScreenshotFileIdentity.read(URL(fileURLWithPath: String(analysis.fingerprint[..<separator]))) == deferred.identity else { continue }
+            result[id] = historical
+        }
+        return result
+    }
     @ObservationIgnored private var deferredRequests: [String: Task<Void, Never>] = [:]
 
     private(set) var revision = 0
@@ -175,7 +185,7 @@ final class CaptureLibraryIndex {
                 CaptureLibraryModel.shared.refresh()
                 return
             }
-            await store.save(result.analysis, featurePrint: result.featurePrint)
+            guard await store.save(result.analysis, featurePrint: result.featurePrint) else { return }
             deferredAnalyses[id] = nil
             analyses[id] = result.analysis
             revision &+= 1
@@ -214,7 +224,7 @@ final class CaptureLibraryIndex {
                 return await CaptureLibraryAnalyzer.read(item, previous: previous)
             }
             if let result = await work.value {
-                await store.save(result.analysis, featurePrint: result.featurePrint)
+                guard await store.save(result.analysis, featurePrint: result.featurePrint) else { continue }
                 if !item.isVideo {
                     let payload = CaptureFileMetadataPayload(
                         captureID: item.id,
@@ -312,6 +322,7 @@ actor CaptureLibraryIndexStore {
 
     func loadAll() -> (current: [String: CaptureAnalysis], deferred: [String: CaptureAnalysis]) {
         let repair = CaptureAnalysisRepair(historyURL: repairHistoryURL, historyDirectory: repairHistoryDirectory, logsDirectory: repairLogsDirectory)
+        let previousText = CaptureHistoricalSearchMigration.previousSearchText(directory: directory, history: repair.history)
         let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
         let decoder = JSONDecoder()
         var result: [String: CaptureAnalysis] = [:]
@@ -329,9 +340,18 @@ actor CaptureLibraryIndexStore {
                 result[repaired.id] = repaired
                 inferredCount += 1
                 save(repaired, featurePrint: nil)
-            case .deferred(let record):
+            case .deferred(var record):
+                if record.deferredAnalysis?.historicalSearch == nil,
+                   let (identity, text) = previousText[record.id], identity == record.deferredAnalysis?.identity {
+                    record.deferredAnalysis?.historicalSearch = CaptureHistoricalSearch(text: text, state: .pending)
+                }
+                if record.deferredAnalysis?.historicalSearch?.state == .running {
+                    record.deferredAnalysis?.historicalSearch?.state = .failed
+                }
+                if record != analysis, !save(record, featurePrint: nil) {
+                    record.deferredAnalysis?.historicalSearch?.state = .failed
+                }
                 deferred[record.id] = record
-                if record != analysis { save(record, featurePrint: nil) }
             case .needsRecognition:
                 recognitionCount += 1
             }
@@ -343,10 +363,10 @@ actor CaptureLibraryIndexStore {
         return (result, deferred)
     }
 
-    func save(_ analysis: CaptureAnalysis, featurePrint: Data?) {
+    @discardableResult
+    func save(_ analysis: CaptureAnalysis, featurePrint: Data?) -> Bool {
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            try JSONEncoder().encode(analysis).write(to: url(analysis.id, "json"), options: .atomic)
             if let featurePrint {
                 try featurePrint.write(to: url(analysis.id, "print"), options: .atomic)
 
@@ -357,8 +377,11 @@ actor CaptureLibraryIndexStore {
                     pack.append([(key, elements)])
                 }
             }
+            try JSONEncoder().encode(analysis).write(to: url(analysis.id, "json"), options: .atomic)
+            return true
         } catch {
             AppLog.event("library", "failed_to_save_library_index_entry", fields: ["error": AppLog.error(error)])
+            return false
         }
     }
 
