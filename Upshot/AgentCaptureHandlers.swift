@@ -78,6 +78,8 @@ extension AgentTools {
                 } else if !requestedDeferred {
                     let recognized = try await ImageTextRecognizer.recognizeCaptureText(at: item.url)
                     summary["ocrText"] = .string(recognized)
+                } else {
+                    throw AgentToolError.message("Text recognition did not produce a saved result. Historical search remains available where its capture is unchanged. Retry this capture explicitly.")
                 }
             }
             if includeMetadata {
