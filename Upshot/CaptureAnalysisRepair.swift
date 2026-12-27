@@ -122,7 +122,7 @@ nonisolated struct CaptureAnalysisRepair {
         let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let fieldPattern = /(?:^| )([a-z_]+)="((?:\\.|[^"\\])*)"/
+        let fieldPattern = #/(?:^| )([a-z_]+)="((?:\\.|[^"\\])*)"/#
         var records: [String: [WriteEvent]] = [:]
         for file in files where file.lastPathComponent == "upshot.log" || file.lastPathComponent.hasPrefix("upshot.log.") {
             guard let text = try? String(contentsOf: file, encoding: .utf8) else { continue }
