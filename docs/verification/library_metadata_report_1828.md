@@ -5,7 +5,7 @@ approval_status: task authorized; document not individually reviewed
 
 # Library Metadata Repair
 
-Environment report 1828 remains open. Installation is paused pending native verification and a count of existing searchable screenshots that the conservative migration would defer. Any positive count requires Astra's decision before installation.
+Environment report 1828 remains open. Installation is paused pending native verification and Astra's decision on three currently searchable screenshots that the conservative migration would defer.
 
 ## Preserved Data
 
@@ -27,8 +27,10 @@ Original image exports retain their existing embedded metadata. Explicit stored-
 
 Linux execution passed the full source syntax parse, transactional screenshot save scenarios, 361 editor camera assertions, and render-state source regeneration parity.
 
+The read-only native audit of 1,858 present screenshots exited successfully. It classified 1,817 for inferred reuse and 38 for targeted recognition. The remaining three were deferred and all three currently have searchable text. No records were already current. The audit returned aggregate numbers without screenshot text or filenames; Operations Lead verified that the index was unchanged. Installation remains paused because the affected search count is positive.
+
 Native generated-image execution will verify that metadata writes preserve image dates and reject obsolete writes during concurrent edits. Migration cases will distinguish inferred reuse from deferred records and captures requiring fresh recognition.
 
-An isolated development-app run will exercise explicit recognition requests and confirm that refreshes and a second start do not repeat completed work. A separate read-only native audit will return aggregate migration and search-impact counts without reporting screenshot text.
+An isolated development-app run will exercise explicit recognition requests and confirm that refreshes and a second start do not repeat completed work.
 
 Final execution results and installation evidence remain pending.
