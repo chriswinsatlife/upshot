@@ -29,7 +29,7 @@ Original exports retain embedded metadata, and explicit metadata requests return
 
 ## Pending Execution
 
-Linux execution passed the full source syntax parse, transactional screenshot save scenarios, 361 editor camera assertions, and render-state source regeneration parity. This run includes the Library identity validation and search-availability correction. The later actor-cleanup declaration and three files containing render-fixture additions are covered by a separately queued run.
+Linux execution passed the full source syntax parse, transactional screenshot save scenarios, 361 editor camera assertions, and render-state source regeneration parity. The final run includes the Library identity validation, search-availability correction, actor-cleanup declaration, and render-fixture additions; its application source matches the current candidate exactly.
 
 The earlier read-only native audit of 1,858 present screenshots exited successfully. It classified 1,817 for inferred reuse and 38 for targeted recognition. The remaining three were deferred and all three currently have searchable text. No records were already current. The audit returned aggregate numbers without screenshot text or filenames; Operations Lead verified that the index was unchanged. That audit counted nonempty OCR fields rather than comparing searchable terms. The corrected candidate requires a new term comparison for every group, separating known invalidation from unexplained loss.
 
