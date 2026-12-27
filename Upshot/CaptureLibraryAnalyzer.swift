@@ -79,6 +79,13 @@ nonisolated enum CaptureLibraryAnalyzer {
         analysis.appearance = traits.appearance
         analysis.colors = traits.colors
         analysis.imageLabels = traits.imageLabels
+        var authoritative: Set<String> = []
+        if !needsTextRecognitionRetry { authoritative.formUnion(["ocr_text", "category"]) }
+        if traits.colorsSucceeded { authoritative.formUnion(["appearance", "colors"]) }
+        if traits.labelsSucceeded { authoritative.insert("image_labels") }
+        analysis.authoritativeSearchFields = authoritative
+        if canReusePrevious { analysis.historicalSearch = previous?.historicalSearch }
+        analysis.retireHistoricalFields(authoritative)
         if let previous, previous.classifier == .model, canReusePrevious {
             analysis.category = previous.category
             analysis.title = previous.title
@@ -291,6 +298,11 @@ nonisolated enum CaptureLibraryAnalyzer {
             analysis.visualDescription = description?.isEmpty == false ? description : nil
             analysis.classifier = .model
             analysis.modelDeclined = false
+            var replaced: Set<String> = ["category", "ai_title", "keywords"]
+            if seenImage != nil, retryOutcome != "succeeded" {
+                replaced.formUnion(["platform", "interface_kind", "visual_description"])
+            }
+            analysis.retireHistoricalFields(replaced)
         } else {
             analysis.category = rules
             analysis.classifier = .rules

@@ -140,8 +140,15 @@ nonisolated struct CaptureAnalysis: Codable, Sendable, Equatable {
     var metadataRepair: CaptureMetadataRepairProvenance?
     var sourceIdentity: ScreenshotFileIdentity?
     var pixelFingerprint: String?
+    var historicalSearch: CaptureHistoricalSearch?
+    var authoritativeSearchFields: Set<String>?
 
     var text: String { lines.text }
+
+    mutating func retireHistoricalFields(_ names: Set<String>) {
+        historicalSearch?.retire(names)
+        if historicalSearch?.fields.isEmpty == true { historicalSearch = nil }
+    }
 
     func matchesSource(at url: URL) -> Bool {
         guard ScreenshotMetadataWriter.fingerprint(at: url) == fingerprint else { return false }
@@ -182,6 +189,8 @@ nonisolated extension CaptureAnalysis {
         metadataRepair = try container.decodeIfPresent(CaptureMetadataRepairProvenance.self, forKey: .metadataRepair)
         sourceIdentity = try container.decodeIfPresent(ScreenshotFileIdentity.self, forKey: .sourceIdentity)
         pixelFingerprint = try container.decodeIfPresent(String.self, forKey: .pixelFingerprint)
+        historicalSearch = try container.decodeIfPresent(CaptureHistoricalSearch.self, forKey: .historicalSearch)
+        authoritativeSearchFields = try container.decodeIfPresent(Set<String>.self, forKey: .authoritativeSearchFields)
     }
 }
 

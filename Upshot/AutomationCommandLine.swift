@@ -508,7 +508,7 @@ nonisolated enum AutomationCommandLine {
                         item["source"]?["domain"]?.stringValue,
                         item["source"]?["repoName"]?.stringValue,
                         item["historicalSearchProvenance"]?.stringValue.map {
-                            $0 == "unverified_failed" ? "Unverified historical text · recognition failed" : "Unverified historical text · recognition pending"
+                            "Unverified historical fields: " + (item["historicalSearchFields"]?.arrayValue ?? []).compactMap(\.stringValue).joined(separator: ", ") + ($0 == "unverified_fields" ? "" : $0 == "unverified_failed" ? " · recognition failed" : " · recognition pending")
                         },
                     ].compactMap { $0 }.joined(separator: " · ")
                     let path = item["path"]?.stringValue ?? ""
@@ -538,9 +538,8 @@ nonisolated enum AutomationCommandLine {
                 throw AutomationError.message("No matching capture found in library.")
             }
             if let provenance = result["item"]?["historicalSearchProvenance"]?.stringValue {
-                let message = provenance == "unverified_failed"
-                    ? "Unverified historical text · recognition failed"
-                    : "Unverified historical text · recognition pending"
+                let fields = (result["item"]?["historicalSearchFields"]?.arrayValue ?? []).compactMap(\.stringValue).joined(separator: ", ")
+                let message = "Unverified historical fields: " + fields + (provenance == "unverified_fields" ? "" : provenance == "unverified_failed" ? " · recognition failed" : " · recognition pending")
                 FileHandle.standardError.write(Data((message + "\n").utf8))
             }
             print(path)

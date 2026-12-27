@@ -13,14 +13,15 @@ final class CaptureLibraryIndex {
     private var deferredAnalyses: [String: CaptureAnalysis] = [:]
     var historicalSearch: [String: CaptureHistoricalSearch] {
         var result: [String: CaptureHistoricalSearch] = [:]
-        for (id, analysis) in deferredAnalyses {
+        for (id, analysis) in analyses.merging(deferredAnalyses, uniquingKeysWith: { _, deferred in deferred }) {
             if let latestItems, !latestItems.contains(where: { $0.id == id }) { continue }
-            guard let deferred = analysis.deferredAnalysis, var historical = deferred.historicalSearch,
+            guard var historical = analysis.historicalSearch ?? analysis.deferredAnalysis?.historicalSearch,
+                  let identity = historical.observedIdentity ?? analysis.deferredAnalysis?.identity,
                   let separator = analysis.fingerprint.lastIndex(of: ":"),
                   let owner = ScreenshotHistoryStore.shared.items.first(where: { $0.id.uuidString == id }), !owner.hasEdits,
                   owner.url.standardizedFileURL == URL(fileURLWithPath: String(analysis.fingerprint[..<separator])).standardizedFileURL,
-                  ScreenshotFileIdentity.read(URL(fileURLWithPath: String(analysis.fingerprint[..<separator]))) == deferred.identity else { continue }
-            historical.observedIdentity = deferred.identity
+                  ScreenshotFileIdentity.read(URL(fileURLWithPath: String(analysis.fingerprint[..<separator]))) == identity else { continue }
+            historical.observedIdentity = identity
             result[id] = historical
         }
         return result
@@ -238,12 +239,16 @@ final class CaptureLibraryIndex {
                 CaptureLibraryModel.shared.refresh()
                 return
             }
-            guard await store.save(result.analysis, featurePrint: result.featurePrint) else {
+            var accepted = result.analysis
+            accepted.historicalSearch = deferredAnalyses[id]?.deferredAnalysis?.historicalSearch
+            accepted.historicalSearch?.state = .completed
+            accepted.retireHistoricalFields(accepted.authoritativeSearchFields ?? [])
+            guard await store.save(accepted, featurePrint: result.featurePrint) else {
                 await updateHistoricalAttempt(id, state: .failed)
                 return
             }
             deferredAnalyses[id] = nil
-            analyses[id] = result.analysis
+            analyses[id] = accepted
             revision &+= 1
             CaptureLibraryModel.shared.indexDidChange(changed: [id])
             CaptureSearchCoordinator.scheduleSync()
@@ -290,11 +295,14 @@ final class CaptureLibraryIndex {
             inFlight = item
             defer { inFlight = nil }
             if deferredAnalyses[item.id]?.deferredAnalysis?.historicalSearch != nil || deferredAnalyses[item.id]?.deferredAnalysis?.automaticRecognitionState != nil {
+                let deferred = deferredAnalyses[item.id]?.deferredAnalysis
+                guard (deferred?.automaticRecognitionState ?? deferred?.historicalSearch?.state) == .pending else { continue }
                 await analyzeDeferredCapture(item.id)
                 updateCounts()
                 continue
             }
             let previous = analyses[item.id] ?? unpublished[item.id]
+            if isReading, let previous, previous.matchesSource(at: item.fileURL), previous.textRecognitionNeedsRetry == false { continue }
             if !isReading, let previous, !previous.matchesSource(at: item.fileURL) {
                 analyses[item.id] = nil
                 unpublished[item.id] = nil
@@ -457,14 +465,17 @@ actor CaptureLibraryIndexStore {
                     guard cohort != nil else { throw CaptureHistoricalSearchMigration.Failure.incompleteImport }
                 }
                 if record.deferredAnalysis?.historicalSearch == nil, let prior = priorRows[record.id],
-                   !prior.text.isEmpty, prior.id == record.id, !prior.hasEdits,
+                   !prior.fields.isEmpty, prior.id == record.id, !prior.hasEdits,
                    let row = repair.history[record.id], row.hasEdits != true,
                    URL(fileURLWithPath: prior.path).standardizedFileURL == repairHistoryDirectory.appendingPathComponent(row.fileName).standardizedFileURL {
                     guard previousText[record.id] != nil else { throw CaptureHistoricalSearchMigration.Failure.incompleteImport }
                 }
                 if record.deferredAnalysis?.historicalSearch == nil,
                    let (identity, text, state) = previousText[record.id], identity == record.deferredAnalysis?.identity {
-                    record.deferredAnalysis?.historicalSearch = CaptureHistoricalSearch(text: text, state: state)
+                    var libraryFields: [String: String] = ["ocr_text": analysis.text, "keywords": analysis.keywords.joined(separator: "\n")]
+                    libraryFields["category"] = analysis.category?.title
+                    libraryFields["ai_title"] = analysis.title
+                    record.deferredAnalysis?.historicalSearch = CaptureHistoricalSearch(text: text, state: state, observedIdentity: identity, indexedFields: priorRows[record.id]?.fields, libraryFields: libraryFields)
                 }
                 if record.deferredAnalysis?.historicalSearch?.state == .running {
                     record.deferredAnalysis?.historicalSearch?.state = .failed
@@ -476,14 +487,14 @@ actor CaptureLibraryIndexStore {
                     throw CaptureHistoricalSearchMigration.Failure.incompleteImport
                 }
                 deferred[record.id] = record
-            case .needsRecognition:
+            case .needsRecognition(let reason):
                 recognitionCount += 1
                 recognizedIDs.insert(analysis.id)
                 if let identity = cohort?.identities[analysis.id], let row = repair.history[analysis.id],
                    ScreenshotFileIdentity.read(repairHistoryDirectory.appendingPathComponent(row.fileName)) == identity {
                     var record = analysis
                     record.deferredAnalysis = CaptureDeferredAnalysis(identity: identity, originalIndexSaveTime: savedAt,
-                        reason: "audited_targeted_recognition", automaticRecognitionState: .pending)
+                        reason: reason, automaticRecognitionState: .pending)
                     guard save(record, featurePrint: nil) else { throw CaptureHistoricalSearchMigration.Failure.incompleteImport }
                     deferred[record.id] = record
                 }

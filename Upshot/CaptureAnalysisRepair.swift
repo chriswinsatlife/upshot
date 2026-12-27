@@ -26,7 +26,7 @@ nonisolated struct CaptureAnalysisRepair {
         case valid(CaptureAnalysis)
         case inferred(CaptureAnalysis)
         case deferred(CaptureAnalysis)
-        case needsRecognition
+        case needsRecognition(reason: String)
     }
 
     var history: [String: HistoryEntry]
@@ -44,25 +44,30 @@ nonisolated struct CaptureAnalysisRepair {
     func resolve(_ analysis: CaptureAnalysis, savedAt: Date) -> Resolution {
         guard let separator = analysis.fingerprint.lastIndex(of: ":"),
               let originalTime = TimeInterval(analysis.fingerprint[analysis.fingerprint.index(after: separator)...]) else {
-            return .needsRecognition
+            return .needsRecognition(reason: "malformed_fingerprint")
         }
         let originalPath = String(analysis.fingerprint[..<separator])
+        if let historical = analysis.historicalSearch {
+            guard let row = history[analysis.id], row.hasEdits != true,
+                  historyDirectory.appendingPathComponent(row.fileName).standardizedFileURL == URL(fileURLWithPath: originalPath).standardizedFileURL,
+                  ScreenshotFileIdentity.read(URL(fileURLWithPath: originalPath)) == historical.observedIdentity else { return .needsRecognition(reason: "historical_identity_or_ownership_invalid") }
+        }
         let imageURL = URL(fileURLWithPath: originalPath)
         guard let identity = ScreenshotFileIdentity.read(imageURL),
-              let fingerprint = ScreenshotMetadataWriter.fingerprint(at: imageURL) else { return .needsRecognition }
+              let fingerprint = ScreenshotMetadataWriter.fingerprint(at: imageURL) else { return .needsRecognition(reason: "unreadable_or_missing_source") }
         if let deferred = analysis.deferredAnalysis {
             if deferred.historicalSearch != nil {
                 guard let row = history[analysis.id], row.hasEdits != true,
                       historyDirectory.appendingPathComponent(row.fileName).standardizedFileURL == imageURL.standardizedFileURL else {
-                    return .needsRecognition
+                    return .needsRecognition(reason: "deferred_ownership_invalid")
                 }
             }
-            return identity == deferred.identity ? .deferred(analysis) : .needsRecognition
+            return identity == deferred.identity ? .deferred(analysis) : .needsRecognition(reason: "deferred_source_identity_changed")
         }
         if let expected = analysis.sourceIdentity ?? analysis.metadataRepair?.inferredIdentity, expected != identity {
             guard let pixelFingerprint = analysis.pixelFingerprint,
                   CaptureImageFingerprint.pixels(at: imageURL) == pixelFingerprint,
-                  ScreenshotFileIdentity.read(imageURL) == identity else { return .needsRecognition }
+                  ScreenshotFileIdentity.read(imageURL) == identity else { return .needsRecognition(reason: "source_identity_or_pixels_changed") }
             var updated = analysis
             updated.sourceIdentity = identity
             updated.fingerprint = fingerprint
@@ -79,15 +84,15 @@ nonisolated struct CaptureAnalysisRepair {
             return deferAnalysis(analysis, identity: identity, savedAt: savedAt, reason: "missing_history_provenance")
         }
         let expectedURL = historyDirectory.appendingPathComponent(row.fileName)
-        guard imageURL.standardizedFileURL == expectedURL.standardizedFileURL else { return .needsRecognition }
-        guard row.hasEdits != true else { return .needsRecognition }
+        guard imageURL.standardizedFileURL == expectedURL.standardizedFileURL else { return .needsRecognition(reason: "history_path_changed") }
+        guard row.hasEdits != true else { return .needsRecognition(reason: "edit_flag_with_unknown_timing") }
         guard let source = CGImageSourceCreateWithURL(imageURL as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let width = properties[kCGImagePropertyPixelWidth] as? Int,
               let height = properties[kCGImagePropertyPixelHeight] as? Int else {
             return deferAnalysis(analysis, identity: identity, savedAt: savedAt, reason: "unreadable_image_metadata")
         }
-        guard width == row.pixelWidth, height == row.pixelHeight else { return .needsRecognition }
+        guard width == row.pixelWidth, height == row.pixelHeight else { return .needsRecognition(reason: "dimensions_changed") }
         let candidates = events[row.fileName] ?? []
         let currentMilliseconds = (identity.modificationTime * 1000).rounded()
         let matching = candidates.filter { event in
@@ -96,7 +101,7 @@ nonisolated struct CaptureAnalysisRepair {
         }
         if matching.isEmpty, let latest = candidates.filter({ $0.name == "screenshot_file_metadata_written" }).max(by: { $0.time < $1.time }),
            identity.modificationTime > latest.time.timeIntervalSince1970 + 0.001 {
-            return .needsRecognition
+            return .needsRecognition(reason: "modification_after_metadata_write")
         }
         guard identity.modificationTime > originalTime,
               savedAt.timeIntervalSince1970 >= originalTime,

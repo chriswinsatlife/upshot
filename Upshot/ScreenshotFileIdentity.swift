@@ -33,11 +33,24 @@ nonisolated struct CaptureDeferredAnalysis: Codable, Sendable, Equatable {
 
 nonisolated struct CaptureHistoricalSearch: Codable, Sendable, Equatable {
     enum State: String, Codable, Sendable {
-        case pending, running, failed
+        case pending, running, failed, completed
     }
     var text: String
     var state: State
     var observedIdentity: ScreenshotFileIdentity?
+    var indexedFields: [String: String]?
+    var libraryFields: [String: String]?
+
+    var fields: [String: String] { indexedFields ?? (text.isEmpty ? [:] : ["ocr_text": text]) }
+    var fieldNames: [String] { fields.keys.sorted() }
+    var libraryText: String { (libraryFields ?? ["ocr_text": text]).sorted { $0.key < $1.key }.map(\.value).joined(separator: "\n") }
+    var provenance: String { state == .completed ? "unverified_fields" : state == .failed ? "unverified_failed" : "unverified_pending" }
+
+    mutating func retire(_ names: Set<String>) {
+        indexedFields = fields.filter { !names.contains($0.key) }
+        libraryFields = (libraryFields ?? ["ocr_text": text]).filter { !names.contains($0.key) }
+        text = indexedFields?["ocr_text"] ?? ""
+    }
 }
 
 nonisolated struct CaptureHistoricalSearchCohort: Codable, Sendable {

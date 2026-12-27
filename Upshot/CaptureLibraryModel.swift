@@ -269,7 +269,7 @@ final class CaptureLibraryModel {
         guard !stale.isEmpty || corpus.count != live.count else { return }
         corpusTask = Task {
             let built = await Task.detached(priority: .utility) {
-                stale.map { ($0.id, CaptureLibrarySearch.document(for: $0, analysis: analyses[$0.id], historicalText: historical[$0.id]?.text)) }
+                stale.map { ($0.id, CaptureLibrarySearch.document(for: $0, analysis: analyses[$0.id], historicalText: historical[$0.id]?.libraryText)) }
             }.value
             guard !Task.isCancelled else { return }
             corpus = corpus.filter { live.contains($0.key) }
@@ -345,7 +345,7 @@ final class CaptureLibraryModel {
             let matches = await Task.detached(priority: .userInitiated) {
                 scoped.filter { item in
                     let text = historical[item.id] != nil || historicalCorpusIDs.contains(item.id) || invalidAnalysisIDs.contains(item.id)
-                        ? CaptureLibrarySearch.document(for: item, analysis: analyses[item.id], historicalText: historical[item.id]?.text)
+                        ? CaptureLibrarySearch.document(for: item, analysis: analyses[item.id], historicalText: historical[item.id]?.libraryText)
                         : corpus[item.id] ?? CaptureLibrarySearch.document(for: item, analysis: analyses[item.id])
                     return tokens.allSatisfy(text.contains)
                 }

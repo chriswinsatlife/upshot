@@ -87,7 +87,7 @@ private struct CaptureLibraryInspectorDetails: View {
             CaptureLibraryInspectorValueRow("Size on Disk", value: sizeText)
             if let historical = CaptureLibraryIndex.shared.historicalSearch[item.id] {
                 CaptureLibraryInspectorValueRow("Text Provenance",
-                    value: historical.state == .failed ? "Unverified · recognition failed" : "Unverified · recognition pending")
+                    value: "Unverified fields: " + historical.fieldNames.joined(separator: ", "))
             }
             CaptureLibraryInspectorValueRow("Created", value: item.createdAt.formatted(date: .numeric, time: .shortened))
             if item.modifiedAt.timeIntervalSince(item.createdAt) >= 60 {

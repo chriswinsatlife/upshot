@@ -509,7 +509,8 @@ enum AgentResources {
             if !analysis.imageLabels.isEmpty { obj["imageLabels"] = .array(analysis.imageLabels.map { .string($0) }) }
         }
         if let historical = CaptureLibraryIndex.shared.historicalSearch[libraryID] {
-            obj["historicalSearchProvenance"] = .string(historical.state == .failed ? "unverified_failed" : "unverified_pending")
+            obj["historicalSearchProvenance"] = .string(historical.provenance)
+            obj["historicalSearchFields"] = .array(historical.fieldNames.map { .string($0) })
         }
         return .object(obj)
     }

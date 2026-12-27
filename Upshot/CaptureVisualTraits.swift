@@ -8,6 +8,8 @@ nonisolated enum CaptureVisualTraits {
         var appearance: CaptureAppearance?
         var colors: [CaptureColor]
         var imageLabels: [String]
+        var colorsSucceeded = false
+        var labelsSucceeded = false
     }
 
     private static let clusterCount = 8
@@ -24,10 +26,12 @@ nonisolated enum CaptureVisualTraits {
 
     static func measure(_ image: CGImage) -> Result {
         let colors = dominantColors(of: image)
-        return Result(appearance: appearance(of: colors), colors: colors, imageLabels: imageLabels(of: image))
+        let labels = imageLabels(of: image)
+        return Result(appearance: appearance(of: colors ?? []), colors: colors ?? [], imageLabels: labels ?? [],
+            colorsSucceeded: colors != nil, labelsSucceeded: labels != nil)
     }
 
-    private static func dominantColors(of image: CGImage) -> [CaptureColor] {
+    private static func dominantColors(of image: CGImage) -> [CaptureColor]? {
         let scale = min(1, measuringSize / CGFloat(max(image.width, image.height)))
         let input = CIImage(cgImage: image).transformed(by: CGAffineTransform(scaleX: scale, y: scale))
         let filter = CIFilter.kMeans()
@@ -36,7 +40,7 @@ nonisolated enum CaptureVisualTraits {
         filter.count = clusterCount
         filter.passes = 10
         filter.perceptual = false
-        guard let output = filter.outputImage else { return [] }
+        guard let output = filter.outputImage else { return nil }
         var pixels = [Float](repeating: 0, count: clusterCount * 4)
         context.render(output, toBitmap: &pixels, rowBytes: clusterCount * 4 * MemoryLayout<Float>.size,
                        bounds: CGRect(x: 0, y: 0, width: clusterCount, height: 1), format: .RGBAf, colorSpace: sRGB)
@@ -45,7 +49,7 @@ nonisolated enum CaptureVisualTraits {
              blue: Double(pixels[index * 4 + 2]), share: Double(pixels[index * 4 + 3]))
         }
         let total = clusters.reduce(0) { $0 + $1.share }
-        guard total > 0 else { return [] }
+        guard total > 0 else { return nil }
         return clusters
             .map { cluster in
                 CaptureColor(
@@ -72,15 +76,16 @@ nonisolated enum CaptureVisualTraits {
         return .mixed
     }
 
-    private static func imageLabels(of image: CGImage) -> [String] {
+    private static func imageLabels(of image: CGImage) -> [String]? {
         let request = VNClassifyImageRequest()
         do {
             try VNImageRequestHandler(cgImage: image).perform([request])
         } catch {
             AppLog.event("library", "capture_library_image_classification_failed", fields: ["error": AppLog.error(error)])
-            return []
+            return nil
         }
-        return (request.results ?? [])
+        guard let results = request.results else { return nil }
+        return results
             .filter { $0.hasMinimumPrecision(labelPrecision, forRecall: labelRecall) }
             .sorted { $0.confidence > $1.confidence }
             .prefix(maximumImageLabels)

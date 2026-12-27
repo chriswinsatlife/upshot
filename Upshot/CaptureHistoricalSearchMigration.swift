@@ -13,6 +13,7 @@ nonisolated enum CaptureHistoricalSearchMigration {
         var text: String
         var state: CaptureHistoricalSearch.State
         var requiresAnalysis: Bool
+        var fields: [String: String]
     }
 
     static func cohort(in directory: URL) throws -> CaptureHistoricalSearchCohort? {
@@ -51,6 +52,10 @@ nonisolated enum CaptureHistoricalSearchMigration {
         let requiresAnalysis = derivedColumns.map { "length(COALESCE(\($0), '')) > \(["colors", "image_labels"].contains($0) ? 2 : 0)" }.joined(separator: " OR ")
         guard sqlite3_prepare_v2(database, "SELECT id, library_id, path, has_edits, \(text), \(state), (\(requiresAnalysis)) FROM captures WHERE kind = 'screenshot'", -1, &statement, nil) == SQLITE_OK else { throw Failure.unreadableSearch }
         defer { sqlite3_finalize(statement) }
+        let fieldNames = ["ocr_text", "ai_title", "keywords", "category", "visual_description", "platform", "interface_kind", "appearance", "colors", "image_labels"]
+        var fieldStatement: OpaquePointer?
+        guard sqlite3_prepare_v2(database, "SELECT " + fieldNames.joined(separator: ",") + " FROM captures_fts WHERE capture_id = ?", -1, &fieldStatement, nil) == SQLITE_OK, let fieldStatement else { throw Failure.unreadableSearch }
+        defer { sqlite3_finalize(fieldStatement) }
         var result: [String: PriorSearchRow] = [:]
         while true {
             let status = sqlite3_step(statement)
@@ -62,9 +67,21 @@ nonisolated enum CaptureHistoricalSearchMigration {
                 ?? (columns.contains("historical_search_text") && !columns.contains("historical_search_state"))
             let key = String(cString: libraryID)
             guard result[key] == nil else { throw Failure.unreadableSearch }
+            sqlite3_reset(fieldStatement)
+            sqlite3_clear_bindings(fieldStatement)
+            sqlite3_bind_text(fieldStatement, 1, id, -1, nil)
+            guard sqlite3_step(fieldStatement) == SQLITE_ROW else { throw Failure.unreadableSearch }
+            var fields: [String: String] = [:]
+            for (index, name) in fieldNames.enumerated() {
+                if let value = sqlite3_column_text(fieldStatement, Int32(index)) {
+                    let string = String(cString: value)
+                    if !string.isEmpty { fields[name] = string }
+                }
+            }
+            guard sqlite3_step(fieldStatement) == SQLITE_DONE else { throw Failure.unreadableSearch }
             result[key] = PriorSearchRow(id: String(cString: id), path: String(cString: path),
                 hasEdits: sqlite3_column_int(statement, 3) != 0, text: String(cString: text), state: failed ? .failed : .pending,
-                requiresAnalysis: sqlite3_column_int(statement, 6) != 0)
+                requiresAnalysis: sqlite3_column_int(statement, 6) != 0, fields: fields)
         }
         return result
     }
@@ -74,7 +91,7 @@ nonisolated enum CaptureHistoricalSearchMigration {
         let rows = try previousRows(directory: directory)
         var result: [String: (ScreenshotFileIdentity, String, CaptureHistoricalSearch.State)] = [:]
         for (id, entry) in rows {
-            guard !entry.text.isEmpty, let row = history[id], row.hasEdits != true, !entry.hasEdits, entry.id == id,
+            guard !entry.fields.isEmpty, let row = history[id], row.hasEdits != true, !entry.hasEdits, entry.id == id,
                   URL(fileURLWithPath: entry.path).standardizedFileURL == historyDirectory.appendingPathComponent(row.fileName).standardizedFileURL else { continue }
             guard let identity = cohort?.identities[id],
                   ScreenshotFileIdentity.read(historyDirectory.appendingPathComponent(row.fileName)) == identity else { continue }
