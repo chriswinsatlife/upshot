@@ -21,8 +21,7 @@ nonisolated enum CaptureLibrarySearch {
         fold(query).split(whereSeparator: \.isWhitespace).map(String.init)
     }
 
-    /// The folded text a capture is searched by.
-    static func document(for item: CaptureLibraryItem, analysis: CaptureAnalysis?) -> String {
+    static func document(for item: CaptureLibraryItem, analysis: CaptureAnalysis?, historicalText: String? = nil) -> String {
         var fields = [item.name, item.fileURL.lastPathComponent, item.kindTitle]
         if let source = item.source {
             fields.append(source.appName)
@@ -33,7 +32,6 @@ nonisolated enum CaptureLibrarySearch {
             if let branch = source.gitBranch { fields.append(branch) }
             if let docPath = source.documentPath { fields.append(docPath) }
         }
-        // "october", "friday" or "2026" narrow by when.
         fields.append(item.createdAt.formatted(.dateTime.month(.wide).year().weekday(.wide)))
         if let analysis {
             if let category = analysis.category { fields.append(category.title) }
@@ -42,6 +40,7 @@ nonisolated enum CaptureLibrarySearch {
             fields.append(analysis.text)
             if let transcript = analysis.transcript { fields.append(transcript) }
         }
+        if let historicalText { fields.append(historicalText) }
         return fold(fields.joined(separator: "\n"))
     }
 

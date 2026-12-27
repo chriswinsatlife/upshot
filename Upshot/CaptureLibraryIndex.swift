@@ -133,7 +133,10 @@ final class CaptureLibraryIndex {
         for item in items where item != inFlight && !unreadable.contains(item.thumbnailKey) {
             if deferredRequests[item.id] != nil { continue }
             if let deferred = deferredAnalyses[item.id]?.deferredAnalysis {
-                if ScreenshotFileIdentity.read(item.fileURL) == deferred.identity { continue }
+                if ScreenshotFileIdentity.read(item.fileURL) == deferred.identity {
+                    if deferred.historicalSearch?.state == .pending { reads.append(item) }
+                    continue
+                }
                 deferredAnalyses[item.id] = nil
             }
             let analysis = analyses[item.id] ?? unpublished[item.id]
@@ -176,16 +179,32 @@ final class CaptureLibraryIndex {
         let request = Task {
             defer { deferredRequests[id] = nil }
             if latestItems == nil { await CaptureLibraryModel.shared.ensureItemsLoaded() }
-            guard let item = latestItems?.first(where: { $0.id == id }) else { return }
+            guard let item = latestItems?.first(where: { $0.id == id }),
+                  let expectedIdentity = deferredAnalyses[id]?.deferredAnalysis?.identity,
+                  ScreenshotFileIdentity.read(item.fileURL) == expectedIdentity else { return }
+            if deferredAnalyses[id]?.deferredAnalysis?.historicalSearch != nil {
+                await updateHistoricalAttempt(id, state: .running)
+                guard deferredAnalyses[id]?.deferredAnalysis?.historicalSearch?.state == .running else { return }
+            }
             let work = Task.detached(priority: .userInitiated) {
                 await CaptureLibraryAnalyzer.read(item, previous: nil)
             }
-            guard let result = await work.value, result.analysis.textRecognitionNeedsRetry != true else { return }
-            guard ScreenshotMetadataWriter.fingerprint(at: item.fileURL) == result.analysis.fingerprint else {
+            guard let result = await work.value, result.analysis.textRecognitionNeedsRetry != true else {
+                await updateHistoricalAttempt(id, state: .failed)
+                return
+            }
+            guard ScreenshotFileIdentity.read(item.fileURL) == expectedIdentity,
+                  ScreenshotMetadataWriter.fingerprint(at: item.fileURL) == result.analysis.fingerprint else {
+                deferredAnalyses[id] = nil
+                revision &+= 1
+                CaptureSearchCoordinator.scheduleSync()
                 CaptureLibraryModel.shared.refresh()
                 return
             }
-            guard await store.save(result.analysis, featurePrint: result.featurePrint) else { return }
+            guard await store.save(result.analysis, featurePrint: result.featurePrint) else {
+                await updateHistoricalAttempt(id, state: .failed)
+                return
+            }
             deferredAnalyses[id] = nil
             analyses[id] = result.analysis
             revision &+= 1
@@ -203,6 +222,18 @@ final class CaptureLibraryIndex {
         return true
     }
 
+    private func updateHistoricalAttempt(_ id: String, state: CaptureHistoricalSearch.State) async {
+        guard var record = deferredAnalyses[id], record.deferredAnalysis?.historicalSearch != nil else { return }
+        record.deferredAnalysis?.historicalSearch?.state = state
+        if !(await store.save(record, featurePrint: nil)) {
+            record.deferredAnalysis?.historicalSearch?.state = .failed
+        }
+        deferredAnalyses[id] = record
+        revision &+= 1
+        CaptureLibraryModel.shared.indexDidChange(changed: [id])
+        CaptureSearchCoordinator.scheduleSync()
+    }
+
     private func drain() async {
         defer { runner = nil }
         while UpshotPreferences.libraryAnalyzeCaptures {
@@ -216,6 +247,11 @@ final class CaptureLibraryIndex {
             if isReading { readQueue.removeFirst() } else { sortQueue.removeFirst() }
             inFlight = item
             defer { inFlight = nil }
+            if deferredAnalyses[item.id]?.deferredAnalysis?.historicalSearch != nil {
+                await analyzeDeferredCapture(item.id)
+                updateCounts()
+                continue
+            }
             let previous = analyses[item.id] ?? unpublished[item.id]
             let work = Task.detached(priority: .background) { () -> CaptureLibraryAnalyzer.Result? in
                 if !isReading, let previous {

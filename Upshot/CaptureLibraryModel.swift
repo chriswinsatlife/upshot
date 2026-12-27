@@ -263,11 +263,12 @@ final class CaptureLibraryModel {
         corpusTask?.cancel()
         let analyses = CaptureLibraryIndex.shared.analyses
         let live = Set(items.map(\.id))
+        let historical = CaptureLibraryIndex.shared.historicalSearch
         let stale = items.filter { corpusItems[$0.id] != $0 || corpus[$0.id] == nil || pendingCorpusIDs.contains($0.id) }
         guard !stale.isEmpty || corpus.count != live.count else { return }
         corpusTask = Task {
             let built = await Task.detached(priority: .utility) {
-                stale.map { ($0.id, CaptureLibrarySearch.document(for: $0, analysis: analyses[$0.id])) }
+                stale.map { ($0.id, CaptureLibrarySearch.document(for: $0, analysis: analyses[$0.id], historicalText: historical[$0.id]?.text)) }
             }.value
             guard !Task.isCancelled else { return }
             corpus = corpus.filter { live.contains($0.key) }
@@ -318,6 +319,7 @@ final class CaptureLibraryModel {
         searchTask?.cancel()
         let tokens = CaptureLibrarySearch.tokens(searchText)
         let analyses = CaptureLibraryIndex.shared.analyses
+        let historical = CaptureLibraryIndex.shared.historicalSearch
         let scoped = items.filter { item in
             switch scope ?? .kind(.all) {
             case .kind(let filter): filter == .all || (filter == .recordings ? item.isVideo : !item.isVideo)
@@ -330,7 +332,7 @@ final class CaptureLibraryModel {
         searchTask = Task {
             let matches = await Task.detached(priority: .userInitiated) {
                 scoped.filter { item in
-                    let text = corpus[item.id] ?? CaptureLibrarySearch.document(for: item, analysis: analyses[item.id])
+                    let text = corpus[item.id] ?? CaptureLibrarySearch.document(for: item, analysis: analyses[item.id], historicalText: historical[item.id]?.text)
                     return tokens.allSatisfy(text.contains)
                 }
             }.value
