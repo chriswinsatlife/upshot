@@ -19,8 +19,8 @@ extension AgentTools {
         ))]
     }
 
-    static func listCaptureFilterValues(_ arguments: AgentArguments) async -> [JSONValue] {
-        [json(await AgentResources.captureFilterValuesPayload())]
+    static func listCaptureFilterValues(_ arguments: AgentArguments) async throws -> [JSONValue] {
+        [json(try await AgentResources.captureFilterValuesPayload())]
     }
 
     static func findSimilarCaptures(_ arguments: AgentArguments) async throws -> [JSONValue] {

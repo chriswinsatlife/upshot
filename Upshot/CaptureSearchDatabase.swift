@@ -200,11 +200,12 @@ actor CaptureSearchDatabase {
         if let db { sqlite3_close(db) }
     }
 
-    func sync(records: [CaptureSearchRecord]) {
-        guard ensureOpen(), exec("BEGIN IMMEDIATE;") else { return }
+    @discardableResult
+    func sync(records: [CaptureSearchRecord]) -> Bool {
+        guard ensureOpen(), exec("BEGIN IMMEDIATE;") else { return false }
         var committed = false
         defer { if !committed { exec("ROLLBACK;") } }
-        guard exec("DELETE FROM captures;"), exec("DELETE FROM captures_fts;") else { return }
+        guard exec("DELETE FROM captures;"), exec("DELETE FROM captures_fts;") else { return false }
 
         let insertSQL = """
         INSERT OR REPLACE INTO captures (
@@ -239,7 +240,7 @@ actor CaptureSearchDatabase {
               sqlite3_prepare_v2(db, ftsSQL, -1, &ftsStmt, nil) == SQLITE_OK else {
             if let insertStmt { sqlite3_finalize(insertStmt) }
             if let ftsStmt { sqlite3_finalize(ftsStmt) }
-            return
+            return false
         }
         defer {
             sqlite3_finalize(insertStmt)
@@ -288,7 +289,7 @@ actor CaptureSearchDatabase {
             bindOptionalText(insertStmt, 35, record.imageLabels.isEmpty ? nil : record.imageLabels.joined(separator: ", "))
             bindOptionalText(insertStmt, 36, record.historicalSearchText)
             bindOptionalText(insertStmt, 37, record.historicalSearchState)
-            guard sqlite3_step(insertStmt) == SQLITE_DONE else { return }
+            guard sqlite3_step(insertStmt) == SQLITE_DONE else { return false }
 
             sqlite3_reset(ftsStmt)
             sqlite3_clear_bindings(ftsStmt)
@@ -313,10 +314,11 @@ actor CaptureSearchDatabase {
             bindText(ftsStmt, 18, visualText.appearance)
             bindText(ftsStmt, 19, visualText.colors)
             bindText(ftsStmt, 20, visualText.imageLabels)
-            guard sqlite3_step(ftsStmt) == SQLITE_DONE else { return }
+            guard sqlite3_step(ftsStmt) == SQLITE_DONE else { return false }
         }
 
         committed = exec("COMMIT;")
+        return committed
     }
 
     func search(_ query: CaptureSearchQuery) -> CaptureSearchPage {
@@ -967,10 +969,12 @@ enum CaptureSearchCoordinator {
         return records
     }
 
-    static func syncNow() async {
+    @discardableResult
+    static func syncNow() async -> Bool {
         await CaptureLibraryIndex.shared.ensureLoaded()
+        guard CaptureLibraryIndex.shared.isLoaded else { return false }
         let records = snapshotRecords()
-        await CaptureSearchDatabase.shared.sync(records: records)
+        return await CaptureSearchDatabase.shared.sync(records: records)
     }
 
     static func scheduleSync() {

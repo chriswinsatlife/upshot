@@ -280,7 +280,7 @@ final class AgentSession {
                     guard !Task.isCancelled else { return }
                     self?.reply(id, result: .object(summary))
                 case "sync-markdown":
-                    await CaptureSearchCoordinator.syncNow()
+                    guard await CaptureSearchCoordinator.syncNow() else { throw AgentToolError.message("Library search is temporarily unavailable. Retry when saved data is available.") }
                     let records = CaptureSearchCoordinator.snapshotRecords()
                     let directory: URL
                     if let custom = params["output"]?.stringValue, !custom.isEmpty {

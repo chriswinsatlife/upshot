@@ -325,13 +325,14 @@ enum AgentResources {
         ]
     }
 
-    static func captureFilterValuesPayload() async -> JSONValue {
-        await CaptureSearchCoordinator.syncNow()
+    static func captureFilterValuesPayload() async throws -> JSONValue {
+        guard await CaptureSearchCoordinator.syncNow() else { throw AgentToolError.message("Library search is temporarily unavailable. Retry when saved data is available.") }
         return await CaptureSearchDatabase.shared.filterValues(valueLimit: 100)
     }
 
     static func similarCaptures(identifier: String, kind: String?, limit: Int) async throws -> JSONValue {
         await CaptureLibraryIndex.shared.ensureLoaded()
+        guard CaptureLibraryIndex.shared.isLoaded else { throw AgentToolError.message("Saved capture analysis is temporarily unavailable. Retry when saved data is available.") }
         let target = try findCapture(identifier: identifier)
         let targetLibraryID: String = if let session = target.recordingSession {
             "recording:\(session.directoryURL.standardizedFileURL.path)"

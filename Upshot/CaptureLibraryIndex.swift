@@ -84,8 +84,9 @@ final class CaptureLibraryIndex {
     private func load() {
         guard started, !isLoaded, loadTask == nil else { return }
         loadTask = Task {
-            let loaded = await store.loadAll()
-            loadTask = nil
+            defer { loadTask = nil }
+            do {
+            let loaded = try await store.loadAll()
             analyses = loaded.current
             deferredAnalyses = loaded.deferred
             isLoaded = true
@@ -93,6 +94,12 @@ final class CaptureLibraryIndex {
             CaptureLibraryModel.shared.indexDidChange(changed: Set(loaded.current.keys))
             CaptureSearchCoordinator.scheduleSync()
             if let latestItems { sync(latestItems) } else { CaptureLibraryModel.shared.refresh() }
+            } catch {
+                analyses = [:]
+                deferredAnalyses = [:]
+                CaptureLibraryModel.shared.errorMessage = "Library search is temporarily unavailable. Retry after its saved data can be read."
+                AppLog.event("library", "capture_library_index_load_failed", fields: ["error": AppLog.error(error)])
+            }
         }
     }
 
@@ -361,28 +368,44 @@ actor CaptureLibraryIndexStore {
         repairLogsDirectory = logsDirectory ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Upshot")
     }
 
-    func loadAll() -> (current: [String: CaptureAnalysis], deferred: [String: CaptureAnalysis]) {
+    func loadAll() throws -> (current: [String: CaptureAnalysis], deferred: [String: CaptureAnalysis]) {
+        let manager = FileManager.default
+        guard manager.fileExists(atPath: directory.path) else { return ([:], [:]) }
+        let files = try manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.range(of: #"^[a-f0-9]{32}\.json$"#, options: .regularExpression) != nil }
+        let priorRows = try CaptureHistoricalSearchMigration.previousRows(directory: directory)
+        if files.isEmpty {
+            guard !priorRows.values.contains(where: { manager.fileExists(atPath: $0.path) }) else {
+                throw CaptureHistoricalSearchMigration.Failure.incompleteImport
+            }
+            return ([:], [:])
+        }
+        _ = try JSONDecoder().decode([CaptureAnalysisRepair.HistoryEntry].self, from: Data(contentsOf: repairHistoryURL))
         let repair = CaptureAnalysisRepair(historyURL: repairHistoryURL, historyDirectory: repairHistoryDirectory, logsDirectory: repairLogsDirectory)
-        let previousText = CaptureHistoricalSearchMigration.previousSearchText(directory: directory, historyDirectory: repairHistoryDirectory, history: repair.history)
-        let cohort = CaptureHistoricalSearchMigration.cohort(in: directory)
-        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        let previousText = try CaptureHistoricalSearchMigration.previousSearchText(directory: directory, historyDirectory: repairHistoryDirectory, history: repair.history)
+        let cohort = try CaptureHistoricalSearchMigration.cohort(in: directory)
         let decoder = JSONDecoder()
         var result: [String: CaptureAnalysis] = [:]
         var deferred: [String: CaptureAnalysis] = [:]
         var inferredCount = 0
         var recognitionCount = 0
         for file in files where file.pathExtension == "json" {
-            guard let data = try? Data(contentsOf: file),
-                  let analysis = try? decoder.decode(CaptureAnalysis.self, from: data),
-                  let attributes = try? FileManager.default.attributesOfItem(atPath: file.path),
-                  let savedAt = attributes[.modificationDate] as? Date else { continue }
+            let analysis = try decoder.decode(CaptureAnalysis.self, from: Data(contentsOf: file))
+            let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
+            guard let savedAt = attributes[.modificationDate] as? Date else { throw CaptureHistoricalSearchMigration.Failure.incompleteImport }
             switch repair.resolve(analysis, savedAt: savedAt) {
             case .valid(let current): result[current.id] = current
             case .inferred(let repaired):
                 result[repaired.id] = repaired
                 inferredCount += 1
-                save(repaired, featurePrint: nil)
+                guard save(repaired, featurePrint: nil) else { throw CaptureHistoricalSearchMigration.Failure.incompleteImport }
             case .deferred(var record):
+                if record.deferredAnalysis?.historicalSearch == nil, let prior = priorRows[record.id],
+                   prior.id == record.id, !prior.hasEdits,
+                   let row = repair.history[record.id], row.hasEdits != true,
+                   URL(fileURLWithPath: prior.path).standardizedFileURL == repairHistoryDirectory.appendingPathComponent(row.fileName).standardizedFileURL {
+                    guard previousText[record.id] != nil else { throw CaptureHistoricalSearchMigration.Failure.incompleteImport }
+                }
                 if record.deferredAnalysis?.historicalSearch == nil,
                    let (identity, text, state) = previousText[record.id], identity == record.deferredAnalysis?.identity {
                     record.deferredAnalysis?.historicalSearch = CaptureHistoricalSearch(text: text, state: state)
@@ -394,7 +417,7 @@ actor CaptureLibraryIndexStore {
                     record.deferredAnalysis?.automaticRecognitionState = .failed
                 }
                 if record != analysis, !save(record, featurePrint: nil) {
-                    record.deferredAnalysis?.historicalSearch?.state = .failed
+                    throw CaptureHistoricalSearchMigration.Failure.incompleteImport
                 }
                 deferred[record.id] = record
             case .needsRecognition:
@@ -404,7 +427,7 @@ actor CaptureLibraryIndexStore {
                     var record = analysis
                     record.deferredAnalysis = CaptureDeferredAnalysis(identity: identity, originalIndexSaveTime: savedAt,
                         reason: "audited_targeted_recognition", automaticRecognitionState: .pending)
-                    if !save(record, featurePrint: nil) { record.deferredAnalysis?.automaticRecognitionState = .failed }
+                    guard save(record, featurePrint: nil) else { throw CaptureHistoricalSearchMigration.Failure.incompleteImport }
                     deferred[record.id] = record
                 }
             }

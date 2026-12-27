@@ -617,7 +617,7 @@ enum AgentTools {
         case "get_status": return getStatus(arguments)
         case "list_captures": return try await listCaptures(arguments)
         case "search_captures": return try await searchCaptures(arguments)
-        case "list_capture_filter_values": return await listCaptureFilterValues(arguments)
+        case "list_capture_filter_values": return try await listCaptureFilterValues(arguments)
         case "find_similar_captures": return try await findSimilarCaptures(arguments)
         case "sync_markdown_index": return try await syncMarkdownIndex(arguments)
         case "get_capture": return try await getCapture(arguments)
