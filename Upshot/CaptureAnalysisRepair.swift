@@ -17,6 +17,11 @@ nonisolated struct CaptureAnalysisRepair {
         var fields: [String: String]
     }
 
+    private struct HistoryRecord: Decodable {
+        var entry: HistoryEntry?
+        init(from decoder: Decoder) throws { entry = try? HistoryEntry(from: decoder) }
+    }
+
     enum Resolution {
         case valid(CaptureAnalysis)
         case inferred(CaptureAnalysis)
@@ -30,7 +35,8 @@ nonisolated struct CaptureAnalysisRepair {
 
     init(historyURL: URL, historyDirectory: URL, logsDirectory: URL) {
         self.historyDirectory = historyDirectory
-        let rows = (try? JSONDecoder().decode([HistoryEntry].self, from: Data(contentsOf: historyURL))) ?? []
+        let records = (try? JSONDecoder().decode([HistoryRecord].self, from: Data(contentsOf: historyURL))) ?? []
+        let rows = records.compactMap(\.entry)
         history = Dictionary(rows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         events = Self.readEvents(in: logsDirectory)
     }
@@ -48,15 +54,17 @@ nonisolated struct CaptureAnalysisRepair {
             return identity == deferred.identity ? .deferred(analysis) : .needsRecognition
         }
         if analysis.fingerprint == fingerprint { return .valid(analysis) }
-        guard let row = history[analysis.id] else { return .valid(analysis) }
-        let expectedURL = historyDirectory.appendingPathComponent(row.fileName)
-        guard imageURL.standardizedFileURL == expectedURL.standardizedFileURL else { return .needsRecognition }
         guard ["png", "jpg", "jpeg", "heic", "tiff", "tif"].contains(imageURL.pathExtension.lowercased()) else {
             return .valid(analysis)
         }
         guard analysis.version == CaptureAnalysis.currentVersion,
               analysis.textRecognitionNeedsRetry != true,
               analysis.textRecognitionNeedsRetry != nil || !analysis.lines.isEmpty else { return .valid(analysis) }
+        guard let row = history[analysis.id] else {
+            return deferAnalysis(analysis, identity: identity, savedAt: savedAt, reason: "missing_history_provenance")
+        }
+        let expectedURL = historyDirectory.appendingPathComponent(row.fileName)
+        guard imageURL.standardizedFileURL == expectedURL.standardizedFileURL else { return .needsRecognition }
         guard row.hasEdits != true else { return .needsRecognition }
         guard let source = CGImageSourceCreateWithURL(imageURL as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
