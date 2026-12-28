@@ -5,14 +5,14 @@
   "jobs": {
     "linux": "e4f2291bebf527f0835da85086ac0af5",
     "builds": "dffe7eace667bcb168b8b37d29b0a49f",
-    "runtime": "8da1c4f753de6351343b18deb177e2d5",
-    "visibleSearch": "dc8feeaf0370b5533ab31af051b2196d",
+    "runtime": "d9eaa9b4d250916a1511ce55c7954491",
+    "visibleSearch": "255bce2af0bf13e54f9a71b4a9a289ba",
     "nativeStates": "b943f7086c422accf1ce98af7f22da61",
     "performance": "cancelled_for_method_review",
     "results": "pending_automatic_delivery",
     "unsignedCandidate": "cancelled_for_method_review",
-    "recovery": "9267988cb18d6a7e64b2a6d7b9e0edea",
-    "failedStartupRestoration": "909b7ccfbd1b33139b8bbb9405f3f318",
+    "recovery": "1a331752ecce5b43e57cfd5c4fc5c110",
+    "failedStartupRestoration": "d7a53aa9847d985a8f05c78dbd8477a6",
     "temporaryTimingApplicationPreparation": "b34358ac2977887fdcedffb1d5eabbe7"
   },
   "signingAndInstallation": "paused",
@@ -36,5 +36,6 @@
     "analysisEnabledAfterReturn": false,
     "requiresOperationsLeadAdmission": true
   },
-  "performanceDecision": "prior_16_476_second_approval_rejected_under_human_ten_minute_rule"
+  "performanceDecision": "prior_16_476_second_approval_rejected_under_human_ten_minute_rule",
+  "originalRuntimeBehavior": "passed_two_repetitions"
 }

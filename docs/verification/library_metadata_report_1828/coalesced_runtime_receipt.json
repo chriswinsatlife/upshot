@@ -1,0 +1,69 @@
+{
+  "status": "behavior_passed_cleanup_repeat_pending",
+  "sourceRevision": "f61de9b",
+  "job": "8da1c4f753de6351343b18deb177e2d5",
+  "repetitions": [
+    {
+      "analysisOffRecognitions": 1,
+      "automatic": {
+        "ocr": 3,
+        "writes": 0
+      },
+      "afterInvalidation": {
+        "ocr": 0,
+        "writes": 0
+      },
+      "finalStart": {
+        "ocr": 0,
+        "writes": 0
+      },
+      "sharedOverlappingRequests": 2,
+      "searchDuringRequest": true,
+      "recoverableAppRefreshFailure": true,
+      "cliFiltersAndHistoricalProvenance": true,
+      "explicitFailedAttempts": 2,
+      "historicalSearchPreserved": true,
+      "metadataUnchangedDuringMigration": true,
+      "generatedImagesAccountedFor": 10,
+      "deliberateImageReplacement": 1,
+      "deliberateImageRemoval": 1,
+      "deliberateOwnershipReplacement": 1
+    },
+    {
+      "analysisOffRecognitions": 1,
+      "automatic": {
+        "ocr": 3,
+        "writes": 0
+      },
+      "afterInvalidation": {
+        "ocr": 0,
+        "writes": 0
+      },
+      "finalStart": {
+        "ocr": 0,
+        "writes": 0
+      },
+      "sharedOverlappingRequests": 2,
+      "searchDuringRequest": true,
+      "recoverableAppRefreshFailure": true,
+      "cliFiltersAndHistoricalProvenance": true,
+      "explicitFailedAttempts": 2,
+      "historicalSearchPreserved": true,
+      "metadataUnchangedDuringMigration": true,
+      "generatedImagesAccountedFor": 10,
+      "deliberateImageReplacement": 1,
+      "deliberateImageRemoval": 1,
+      "deliberateOwnershipReplacement": 1
+    }
+  ],
+  "stderrEmpty": true,
+  "overlappingRequestsPerformedOneRecognition": true,
+  "cleanupLimitation": "The original defaults import merged extra keys; complete preference restoration is verified in a separately queued repeat.",
+  "completeRestorationJobs": {
+    "recovery": "1a331752ecce5b43e57cfd5c4fc5c110",
+    "failedStartupCleanup": "d7a53aa9847d985a8f05c78dbd8477a6",
+    "runtime": "d9eaa9b4d250916a1511ce55c7954491",
+    "visibleSearch": "255bce2af0bf13e54f9a71b4a9a289ba"
+  },
+  "signingAndInstallation": "paused"
+}

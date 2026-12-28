@@ -1,0 +1,41 @@
+{
+  "status": "revision_required_before_measurement",
+  "reviewSource": "Operations Lead",
+  "approvalForMeasurement": false,
+  "requirements": [
+    "Delete the development preference domain before importing its saved contents, in recovery and measurement programs; verify restoration after actual failed startup.",
+    "Record search-work duration from updateVisibleItems entry to query_applied, separately from total duration including the 150-millisecond debounce; apply the budget to work duration.",
+    "For each query position, median paired difference must be at most five milliseconds. Candidate p95 must be at most five milliseconds above baseline. List every pair above five milliseconds; none may exceed the largest baseline-to-baseline difference by more than five milliseconds. Simulate uniform seven-millisecond slowdown and one eight-millisecond slow position.",
+    "Use four runs of each version in A B B A B A A B order; report the first typing cycle separately.",
+    "Include one-match, no-match, and end-of-text queries, with expected counts per query.",
+    "Sum cell_configure and highlight_analysis per keystroke and apply the five-millisecond budget. Compare facets and scrolling at median and p95.",
+    "Record indexDidChange duration during initial loading and after changing one capture while typing; report for review.",
+    "Generate heterogeneous text lengths matching the supplied size quantiles. Use three records with historical deferred text, 38 deferred without historical text, and the remainder inferred.",
+    "Add a candidate-only run with 41 historical records and report it separately.",
+    "Fail any run that rotates its log or drops an event."
+  ],
+  "additionalIntegrityRequirements": [
+    "Equal main-executable code-section hashes before and after temporary re-signing",
+    "Equal Sparkle code hash across both timing versions",
+    "Preserve original applications, entitlements, linked libraries, and production candidate",
+    "Send changed program hashes and generated harness results for substantive review before native timing counts"
+  ],
+  "suppliedSizeQuantiles": {
+    "recordCount": 1868,
+    "lineCounts": {
+      "p10": 1,
+      "median": 14,
+      "p90": 73,
+      "p99": 129,
+      "maximum": 199
+    },
+    "textLengths": {
+      "p10": 14,
+      "median": 255,
+      "p90": 1549,
+      "p99": 3082,
+      "maximum": 5079
+    }
+  },
+  "nativeVerification": "pending"
+}
