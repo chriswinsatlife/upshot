@@ -58,7 +58,7 @@
   "originalEncodedSizeMatch": false,
   "originalMeasurementAcceptance": "Supplementary evidence only because compressed-file sizes exceed the reference distribution",
   "matchedFixtureRevision": {
-    "status": "preparation_passed_measurement_pending",
+    "status": "measurement_criteria_passed_review_pending",
     "buildJob": "102df9d0ec39a17443796fae3b9964da",
     "measurementJob": "e90f0fe154ee18d8e32bf1d5d6cfe26f",
     "applicationSourceChanged": false,
@@ -169,7 +169,8 @@
       "include_files": []
     },
     "filesystemReport": 1997,
-    "preparationReceipt": "first_launch_matched_preparation_receipt.json"
+    "preparationReceipt": "first_launch_matched_preparation_receipt.json",
+    "measurementReceipt": "first_launch_matched_receipt.json"
   },
   "supplementaryMeasurementReceipt": "first_launch_supplementary_receipt.json"
 }

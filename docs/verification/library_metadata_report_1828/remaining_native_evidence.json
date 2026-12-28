@@ -75,7 +75,7 @@
     },
     {
       "name": "Representative large-image first launch",
-      "status": "open",
+      "status": "done",
       "job": "e90f0fe154ee18d8e32bf1d5d6cfe26f",
       "scope": "Size-matched generated PNGs, final-source Release application, frozen measurement inputs and freshly compiled sampler; loading, memory, native visible/search states, interruption recovery and second launch."
     },
@@ -94,5 +94,6 @@
   ],
   "applicationSourceChanged": false,
   "packageApproved": false,
-  "prePackageNativeEvidenceComplete": false
+  "prePackageNativeEvidenceComplete": true,
+  "firstLaunchReviewPending": true
 }

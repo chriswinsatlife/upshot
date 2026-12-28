@@ -1,0 +1,25 @@
+{
+  "id": "upshot-report-1828-installation",
+  "owner": "upshot-report-1828",
+  "application": "upshot-report-1828",
+  "profile": "local-install",
+  "priority": 10,
+  "cwd": "~/github/upshot",
+  "argv": [
+    "/bin/sh",
+    "-c",
+    "exec node /tmp/agent_temporary/upshot_report_1828/install_or_return_candidate.mjs install"
+  ],
+  "environment": {},
+  "timeout_seconds": 600,
+  "max_queue_seconds": 7200,
+  "result_directory": "~/github/upshot/build/local_update_verification/results",
+  "parameters": {},
+  "required_files": [],
+  "after": [],
+  "restart_safe": false,
+  "resumable": false,
+  "force_heavy": false,
+  "queue_reason": "native-test",
+  "include_files": []
+}

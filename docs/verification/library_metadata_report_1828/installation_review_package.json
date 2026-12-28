@@ -1,5 +1,5 @@
 {
-  "status": "draft_waiting_for_first_launch_measurement",
+  "status": "ready_for_operations_lead_review",
   "approval": {
     "signingAllowed": false,
     "installationAllowed": false
@@ -119,7 +119,7 @@
   "firstLaunchPreparation": {
     "receipt": "first_launch_build_receipt.json",
     "buildSucceeded": true,
-    "measurementPending": true,
+    "measurementPending": false,
     "encodedSizeMatch": false,
     "matchedFixtureGenerationJob": "102df9d0ec39a17443796fae3b9964da",
     "originalMeasurementAcceptance": "Supplementary evidence only",
@@ -130,5 +130,29 @@
     "fixtureReady": true,
     "matchedEncodedSizeAssertionsPassed": true
   },
-  "firstLaunchSupplementaryReceipt": "first_launch_supplementary_receipt.json"
+  "firstLaunchSupplementaryReceipt": "first_launch_supplementary_receipt.json",
+  "firstLaunchReceipt": "first_launch_matched_receipt.json",
+  "firstLaunchDisclosure": "Name search and capture thumbnails are available during loading. OCR-only search temporarily displays No Results until the saved index loads. The same query then returns all 1,860 captures.",
+  "firstLaunchAccepted": false,
+  "operations": {
+    "signing": "local_signing_operation.json",
+    "installation": "local_installation_operation.json",
+    "return": "local_return_operation.json"
+  },
+  "approvalArtifacts": {
+    "packageApproval": {
+      "signingAllowed": true,
+      "firstLaunchAccepted": true,
+      "sourceRevision": "f61de9b09b0655189f44b21dcb235cf49037d5ea",
+      "unsignedArchiveSHA256": "aba3cd7c0b9cd724924b21b9df6f19ccc5512cc77116ea449929d6dad05fb5d8"
+    },
+    "installationApproval": {
+      "installationAllowed": true,
+      "candidateBuild": "1798446855",
+      "signedArchiveSHA256": "Filled only from the accepted signing receipt after signing completes"
+    }
+  },
+  "approvalArtifactsAreRequiredButNotCreated": true,
+  "installedReverifiedAt": "2026-12-28T09:21:59.189Z",
+  "oldApplicationBackupPreserved": true
 }

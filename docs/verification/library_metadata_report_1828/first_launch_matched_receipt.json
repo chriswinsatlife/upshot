@@ -1,0 +1,226 @@
+{
+  "job": "e90f0fe154ee18d8e32bf1d5d6cfe26f",
+  "status": "measurement_criteria_passed_review_pending",
+  "exitCode": 0,
+  "sourceRevision": "f61de9b09b0655189f44b21dcb235cf49037d5ea",
+  "optimization": "Release",
+  "shape": {
+    "count": 1860,
+    "megapixels": 4631.147567999959,
+    "encodedMB": 751.922424,
+    "pixelArea": {
+      "p10": 0.08,
+      "median": 0.95,
+      "p90": 7.720704,
+      "maximum": 7.720704
+    },
+    "encodedSize": {
+      "p10": 20131,
+      "median": 143418,
+      "p90": 1003688,
+      "maximum": 8422599
+    }
+  },
+  "runs": [
+    {
+      "variant": "full",
+      "stage": "first",
+      "pid": 5160,
+      "physicalFootprint": {
+        "first": 81992,
+        "peak": 167920720,
+        "lastSample": 108102688,
+        "afterLoading": 108430368,
+        "growth": 167838728,
+        "sampleCount": 983,
+        "requestedIntervalMilliseconds": 20,
+        "maximumObservedIntervalMilliseconds": 30.117999762296677
+      },
+      "loadedFromProcessStartMilliseconds": 21498.973876953125,
+      "cli": {
+        "code": 0,
+        "signal": null,
+        "fromLaunchMilliseconds": 21884.755292,
+        "requestMilliseconds": 20846.651958000002
+      },
+      "maximumMainHeartbeatGapMilliseconds": 144.92445811629295,
+      "savedBefore": 0,
+      "savedAfter": 1860,
+      "pixelComputations": 1860,
+      "safetyStop": false,
+      "unchangedImages": true,
+      "zeroRecognitionAndImageWrites": true,
+      "finalNativeSearch": {
+        "query": "migrationtext",
+        "count": 1860,
+        "observedFromLaunchMilliseconds": 22906.066667
+      },
+      "firstVisibleMilliseconds": 2589.207334,
+      "observationsRetainedInArchive": true
+    },
+    {
+      "variant": "full",
+      "stage": "second",
+      "pid": 5276,
+      "physicalFootprint": {
+        "first": 18957152,
+        "peak": 109593608,
+        "lastSample": 106120200,
+        "afterLoading": 106447880,
+        "growth": 90636456,
+        "sampleCount": 217,
+        "requestedIntervalMilliseconds": 20,
+        "maximumObservedIntervalMilliseconds": 26.046999730169773
+      },
+      "loadedFromProcessStartMilliseconds": 3067.441162109375,
+      "cli": {
+        "code": 0,
+        "signal": null,
+        "fromLaunchMilliseconds": 3424.900290999998,
+        "requestMilliseconds": 2883.4555839999994
+      },
+      "maximumMainHeartbeatGapMilliseconds": 153.55341648682952,
+      "savedBefore": 1860,
+      "savedAfter": 1860,
+      "pixelComputations": 0,
+      "safetyStop": false,
+      "unchangedImages": true,
+      "zeroRecognitionAndImageWrites": true,
+      "finalNativeSearch": {
+        "query": "migrationtext",
+        "count": 1860,
+        "observedFromLaunchMilliseconds": 4498.787666
+      },
+      "firstVisibleMilliseconds": 2099.1183329999985,
+      "observationsRetainedInArchive": true
+    },
+    {
+      "variant": "interrupted",
+      "stage": "interrupt",
+      "pid": 5311,
+      "physicalFootprint": {
+        "first": 18940768,
+        "peak": 163759208,
+        "lastSample": 128533560,
+        "afterLoading": null,
+        "growth": 144818440,
+        "sampleCount": 143,
+        "requestedIntervalMilliseconds": 20,
+        "maximumObservedIntervalMilliseconds": 25.349999777972698
+      },
+      "loadedFromProcessStartMilliseconds": null,
+      "cli": {
+        "code": null,
+        "signal": "SIGTERM",
+        "fromLaunchMilliseconds": 3479.397834000003,
+        "requestMilliseconds": 2944.7452909999993
+      },
+      "maximumMainHeartbeatGapMilliseconds": 166.51124972850084,
+      "savedBefore": 0,
+      "savedAfter": 259,
+      "pixelComputations": 260,
+      "safetyStop": false,
+      "unchangedImages": true,
+      "zeroRecognitionAndImageWrites": true,
+      "finalNativeSearch": null,
+      "firstVisibleMilliseconds": 2088.286709,
+      "observationsRetainedInArchive": true
+    },
+    {
+      "variant": "interrupted",
+      "stage": "resume",
+      "pid": 5346,
+      "physicalFootprint": {
+        "first": 18940768,
+        "peak": 166298728,
+        "lastSample": 106071096,
+        "afterLoading": 106398776,
+        "growth": 147357960,
+        "sampleCount": 862,
+        "requestedIntervalMilliseconds": 20,
+        "maximumObservedIntervalMilliseconds": 31.544999685138464
+      },
+      "loadedFromProcessStartMilliseconds": 18577.475830078125,
+      "cli": {
+        "code": 0,
+        "signal": null,
+        "fromLaunchMilliseconds": 18843.006625,
+        "requestMilliseconds": 18319.225
+      },
+      "maximumMainHeartbeatGapMilliseconds": 143.1682496331632,
+      "savedBefore": 259,
+      "savedAfter": 1860,
+      "pixelComputations": 1601,
+      "safetyStop": false,
+      "unchangedImages": true,
+      "zeroRecognitionAndImageWrites": true,
+      "finalNativeSearch": {
+        "query": "migrationtext",
+        "count": 1860,
+        "observedFromLaunchMilliseconds": 19840.427709000003
+      },
+      "firstVisibleMilliseconds": 2108.643167000002,
+      "observationsRetainedInArchive": true
+    }
+  ],
+  "images": [
+    {
+      "file": "first_launch_native_states/first_visible_during_loading.png",
+      "sha256": "20d1f2b5e2037299d0598739740144e4682a00ea40fb0c528e976ba6d521b087",
+      "width": 1180,
+      "height": 760,
+      "scale": 1,
+      "nativeResolutionInspected": true,
+      "purpose": "Functional content and state verification"
+    },
+    {
+      "file": "first_launch_native_states/first_text_search_during_loading.png",
+      "sha256": "d9ad5004f02858c19575876e6049b59b1bfb0f5e5369a932783b419b378dc77b",
+      "width": 1180,
+      "height": 760,
+      "scale": 1,
+      "nativeResolutionInspected": true,
+      "purpose": "Functional content and state verification"
+    },
+    {
+      "file": "first_launch_native_states/first_text_search_after_loading.png",
+      "sha256": "5c1d6e29d729bbf9afe2f17c1012d3942c9b913d93817578de3bc094f1c03cbb",
+      "width": 1180,
+      "height": 760,
+      "scale": 1,
+      "nativeResolutionInspected": true,
+      "purpose": "Functional content and state verification"
+    },
+    {
+      "file": "first_launch_native_states/second_text_search_after_loading.png",
+      "sha256": "073ab0c6e76e00c53049e22ae47a1057576717aaeb382366bdd45a2482c60c72",
+      "width": 1180,
+      "height": 760,
+      "scale": 1,
+      "nativeResolutionInspected": true,
+      "purpose": "Functional content and state verification"
+    },
+    {
+      "file": "first_launch_native_states/resume_text_search_after_loading.png",
+      "sha256": "5c1d6e29d729bbf9afe2f17c1012d3942c9b913d93817578de3bc094f1c03cbb",
+      "width": 1180,
+      "height": 760,
+      "scale": 1,
+      "nativeResolutionInspected": true,
+      "purpose": "Functional content and state verification"
+    }
+  ],
+  "cleanup": {
+    "applicationStopped": true,
+    "defaultsRestored": true,
+    "configurationRestored": true,
+    "executionFailed": false
+  },
+  "oneTimeSearchAvailability": "Name search and capture thumbnails are available during loading. OCR-only search temporarily displays No Results until the saved index loads. The same query then returns all 1,860 captures.",
+  "interruption": "259 durably saved baselines were retained; the resumed run computed exactly the remaining 1,601. One interrupted in-flight computation was not durably saved.",
+  "evidenceArchive": "first_launch_matched_evidence.tar.gz",
+  "evidenceSHA256": "fc4bcea7e4c810f730ad2c2696686c65b1d65bc1a715f6a85fce352455f37032",
+  "applicationSourceChanged": false,
+  "firstLaunchAccepted": false,
+  "installationAllowed": false
+}
