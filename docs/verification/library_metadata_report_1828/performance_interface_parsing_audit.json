@@ -1,0 +1,9 @@
+{
+  "scope": "Every current revised measurement and preparation program, plus the obsolete diagnostic.",
+  "numberAndPluralParser": "native_result_count.mjs shared strict grouped integer and singular/plural validation",
+  "sidebarLabelLookup": "Exact original native AXButton description retained after validated title and count; ambiguous matches rejected.",
+  "geometry": "AXList Captures; signed finite coordinates and finite positive dimensions required; wrong roles rejected.",
+  "otherPatterns": "Machine event fields, signing flags, fixture counters and source instrumentation do not parse interface labels.",
+  "obsoleteDiagnosticRemoved": true,
+  "fullComparisonApproved": false
+}

@@ -7,6 +7,7 @@
     "no_match_zero_drawing_accepted",
     "some_scroll_steps_without_drawing_accepted",
     "search_work_regression_rejected",
+    "trial_measurement_rejected",
     "drawing_regression_rejected",
     "facet_regression_rejected",
     "missing_facet_click_events_rejected",

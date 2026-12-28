@@ -1,0 +1,18 @@
+{
+  "authorized": true,
+  "trial": true,
+  "acceptedMeasurement": false,
+  "manifestSHA256": "663cf78362e531091e73ff2815d7e97db4592868b32c6b8d505d8f105f456cfd",
+  "sourceMessageId": "message:mcp:fe11729c-89ad-4c64-b30b-344a2b09bc5d:thread-send:86de9a23-be2f-41ea-9a80-46b827ecf844",
+  "profile": "remote-macos-gui-capture",
+  "variants": [
+    "baseline",
+    "candidate"
+  ],
+  "workloads": [
+    "one_typing_cycle_and_all_later_phases",
+    "41_current_captures_with_history",
+    "ten_distinct_changed_captures"
+  ],
+  "productionSigningApproved": false
+}

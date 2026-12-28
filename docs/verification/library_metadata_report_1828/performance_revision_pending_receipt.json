@@ -1,7 +1,7 @@
 {
-  "status": "native_comparison_submitted_awaiting_completion",
-  "measurementApproved": true,
-  "manifestSHA256": "4220efccffe405e96658bf75627ee2cd2ae400bd12853c8e8df97385dec45b78",
+  "status": "native_trial_submitted_after_failed_comparison",
+  "measurementApproved": false,
+  "manifestSHA256": "663cf78362e531091e73ff2815d7e97db4592868b32c6b8d505d8f105f456cfd",
   "baselineSource": "a2f0278",
   "candidateSource": "f61de9b09b0655189f44b21dcb235cf49037d5ea",
   "order": [
@@ -40,5 +40,7 @@
   "remoteProgramHashesVerified": true,
   "nativeWorkAndDrawingEventsObservedInFirstScenario": true,
   "submissionFailure": "unsupported queue_reason timing-benchmark; declared values include benchmark",
-  "submissionFailureResolved": true
+  "submissionFailureResolved": true,
+  "nativeComparisonFailed": true,
+  "nativeTrialJob": "673d4d4c7ffcd6a973677261098e966e"
 }

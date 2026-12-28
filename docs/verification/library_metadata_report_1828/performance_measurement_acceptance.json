@@ -1,7 +1,7 @@
 {
-  "accepted": true,
+  "accepted": false,
   "candidateSource": "f61de9b09b0655189f44b21dcb235cf49037d5ea",
-  "programManifestSHA256": "4220efccffe405e96658bf75627ee2cd2ae400bd12853c8e8df97385dec45b78",
+  "programManifestSHA256": null,
   "authorizationSource": {
     "threadId": "mcp:launch:4bfac4c6a567cdec03a86c4425b84cea971ec42249885fbac952075cc6a19a57",
     "itemId": "turn-item:provider:claudeAgent:native-item:toolu_012WVgUksAN54huFHdZLUXHB",
@@ -19,6 +19,6 @@
   "plantedDefectsRejected": 7,
   "nativeCancellationPassed": true,
   "productionSigningApproved": false,
-  "reason": "Operations Lead verified the exact three-file scrolling correction and declaration-only queue-reason repair in the continuing substantive review.",
+  "reason": "Only the native trial is authorized. The revised full comparison requires Operations Lead review after the trial.",
   "lastConditionallyAcceptedManifestSHA256": "f906bcbebcf71cda52153e64c955cc817c1cf79fd3a7e789339464e53287c9f9"
 }

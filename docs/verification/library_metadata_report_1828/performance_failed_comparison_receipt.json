@@ -1,0 +1,20 @@
+{
+  "job": "fcc1e89d9ad3fcc4647fffc689eacceb",
+  "status": "failed",
+  "exitCode": 1,
+  "acceptedMeasurement": false,
+  "baselineRunsCompleted": 0,
+  "candidateRunsCompleted": 0,
+  "baselineA1TypingCyclesCompleted": 4,
+  "phase": "facets",
+  "error": "Native category label did not match comma-only quantity parser",
+  "cleanup": {
+    "applicationStopped": true,
+    "configurationRestored": true,
+    "defaultsRestored": true
+  },
+  "rawArchiveSHA256": "3d0e68d78b25579868d4523562a1cd3d15df53aa37bd979ce14f921c3a3e161e",
+  "stdoutSHA256": "69ff6588080f9226ad227ce6853e7ce7bcf9d15f90fedc2210435be288d7a3b6",
+  "stderrSHA256": "45fdf1ad35065d8abbb7032ca99bcdef3d98e07a7da26e7e597da0a727a05d63",
+  "trialRequiredBeforeFullComparison": true
+}

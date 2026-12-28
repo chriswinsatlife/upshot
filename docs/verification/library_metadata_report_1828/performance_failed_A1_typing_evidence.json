@@ -1,0 +1,281 @@
+{
+  "acceptedMeasurement": false,
+  "incompleteBaselineRun": true,
+  "typingCycles": 4,
+  "queryPositions": 27,
+  "observations": 108,
+  "scope": "Unfiltered native typing evidence from the failed baseline run; no candidate or completed comparison.",
+  "maximumWarmPerPositionStandardDeviation": 6.388657789453435,
+  "positions": [
+    {
+      "query": "P",
+      "firstCycle": 10.210500098764896,
+      "laterCycles": [
+        10.262125171720982,
+        9.525333531200886,
+        9.393625427037477
+      ],
+      "standardDeviation": 0.46806352004080337
+    },
+    {
+      "query": "Pe",
+      "firstCycle": 9.108333382755518,
+      "laterCycles": [
+        10.480000171810389,
+        10.787083301693201,
+        10.301916860044003
+      ],
+      "standardDeviation": 0.24542486653789222
+    },
+    {
+      "query": "Per",
+      "firstCycle": 11.67845819145441,
+      "laterCycles": [
+        12.248416431248188,
+        12.05083355307579,
+        12.682458385825157
+      ],
+      "standardDeviation": 0.32310507615571693
+    },
+    {
+      "query": "Perf",
+      "firstCycle": 12.935541570186615,
+      "laterCycles": [
+        11.471083387732506,
+        12.815958354622126,
+        13.004874810576439
+      ],
+      "standardDeviation": 0.8363506274968563
+    },
+    {
+      "query": "Perfo",
+      "firstCycle": 13.1053333170712,
+      "laterCycles": [
+        13.293125201016665,
+        12.256250251084566,
+        12.54662498831749
+      ],
+      "standardDeviation": 0.5348971423522617
+    },
+    {
+      "query": "Perfor",
+      "firstCycle": 11.669541243463755,
+      "laterCycles": [
+        12.84954184666276,
+        12.700083199888468,
+        13.341708108782768
+      ],
+      "standardDeviation": 0.33572013155265773
+    },
+    {
+      "query": "Perform",
+      "firstCycle": 13.746833428740501,
+      "laterCycles": [
+        13.45558324828744,
+        13.467750046402216,
+        13.07004177942872
+      ],
+      "standardDeviation": 0.2261865457261496
+    },
+    {
+      "query": "Performa",
+      "firstCycle": 13.102458324283361,
+      "laterCycles": [
+        13.724291697144508,
+        13.118874747306108,
+        12.292500119656324
+      ],
+      "standardDeviation": 0.7187317336509097
+    },
+    {
+      "query": "Performan",
+      "firstCycle": 13.715291395783424,
+      "laterCycles": [
+        13.150874990969896,
+        13.100291602313519,
+        14.498500153422356
+      ],
+      "standardDeviation": 0.7930573129853072
+    },
+    {
+      "query": "Performanc",
+      "firstCycle": 13.510041870176792,
+      "laterCycles": [
+        13.352499809116125,
+        13.527000322937965,
+        14.121833723038435
+      ],
+      "standardDeviation": 0.4033509378341627
+    },
+    {
+      "query": "Performance",
+      "firstCycle": 13.789208140224218,
+      "laterCycles": [
+        14.142708387225866,
+        14.12675017490983,
+        14.269083272665739
+      ],
+      "standardDeviation": 0.07797861558044593
+    },
+    {
+      "query": "zz",
+      "firstCycle": 97.02920820564032,
+      "laterCycles": [
+        98.30766683444381,
+        87.42620842531323,
+        98.6669585108757
+      ],
+      "standardDeviation": 6.388657789453435
+    },
+    {
+      "query": "zzo",
+      "firstCycle": 96.54362499713898,
+      "laterCycles": [
+        95.83037486299872,
+        93.8368747010827,
+        97.96212473884225
+      ],
+      "standardDeviation": 2.0630110802236445
+    },
+    {
+      "query": "zzon",
+      "firstCycle": 98.65250019356608,
+      "laterCycles": [
+        95.1689169742167,
+        93.04645843803883,
+        95.71299981325865
+      ],
+      "standardDeviation": 1.4089771277593242
+    },
+    {
+      "query": "zzone",
+      "firstCycle": 95.70800000801682,
+      "laterCycles": [
+        93.46645837649703,
+        94.76029174402356,
+        93.09125039726496
+      ],
+      "standardDeviation": 0.875641177251869
+    },
+    {
+      "query": "qq",
+      "firstCycle": 86.98116661980748,
+      "laterCycles": [
+        97.09249995648861,
+        94.89395841956139,
+        97.29745797812939
+      ],
+      "standardDeviation": 1.332441543950165
+    },
+    {
+      "query": "qqa",
+      "firstCycle": 94.65420851483941,
+      "laterCycles": [
+        93.47304189577699,
+        87.45854161679745,
+        88.61649967730045
+      ],
+      "standardDeviation": 3.191161825928341
+    },
+    {
+      "query": "qqab",
+      "firstCycle": 94.9503337033093,
+      "laterCycles": [
+        95.06104188039899,
+        92.87766646593809,
+        86.1655417829752
+      ],
+      "standardDeviation": 4.635904585288232
+    },
+    {
+      "query": "qqabs",
+      "firstCycle": 92.55333337932825,
+      "laterCycles": [
+        94.62162479758263,
+        89.7108749486506,
+        88.7601668946445
+      ],
+      "standardDeviation": 3.145790802290521
+    },
+    {
+      "query": "qqabse",
+      "firstCycle": 92.62470854446292,
+      "laterCycles": [
+        94.01733335107565,
+        92.7895000204444,
+        92.59712509810925
+      ],
+      "standardDeviation": 0.7704516294947164
+    },
+    {
+      "query": "qqabsen",
+      "firstCycle": 94.88329198211432,
+      "laterCycles": [
+        96.25962469726801,
+        98.72762532904744,
+        97.37791679799557
+      ],
+      "standardDeviation": 1.2358072570731207
+    },
+    {
+      "query": "qqabsent",
+      "firstCycle": 97.47391706332564,
+      "laterCycles": [
+        90.83899995312095,
+        92.55558345466852,
+        94.81299994513392
+      ],
+      "standardDeviation": 1.9931241835256868
+    },
+    {
+      "query": "vv",
+      "firstCycle": 94.79383332654834,
+      "laterCycles": [
+        93.44112500548363,
+        95.59820825234056,
+        92.65020815655589
+      ],
+      "standardDeviation": 1.5258474235942354
+    },
+    {
+      "query": "vvt",
+      "firstCycle": 94.94412457570434,
+      "laterCycles": [
+        92.93641662225127,
+        99.27458316087723,
+        97.10591658949852
+      ],
+      "standardDeviation": 3.221288555481279
+    },
+    {
+      "query": "vvta",
+      "firstCycle": 93.07037480175495,
+      "laterCycles": [
+        92.6180831156671,
+        92.96691697090864,
+        98.19329157471657
+      ],
+      "standardDeviation": 3.123022732325949
+    },
+    {
+      "query": "vvtai",
+      "firstCycle": 96.62504168227315,
+      "laterCycles": [
+        92.76720834895968,
+        87.77716662734747,
+        95.60466697439551
+      ],
+      "standardDeviation": 3.9627736397109548
+    },
+    {
+      "query": "vvtail",
+      "firstCycle": 96.28837509080768,
+      "laterCycles": [
+        88.95579166710377,
+        98.6618334427476,
+        98.59670791774988
+      ],
+      "standardDeviation": 5.585080638578129
+    }
+  ]
+}

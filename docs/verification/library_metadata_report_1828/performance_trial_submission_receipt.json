@@ -1,0 +1,10 @@
+{
+  "job": "673d4d4c7ffcd6a973677261098e966e",
+  "statusAtSubmission": "queued",
+  "profile": "remote-macos-gui-capture",
+  "manifestSHA256": "663cf78362e531091e73ff2815d7e97db4592868b32c6b8d505d8f105f456cfd",
+  "filesVerifiedOnRentedMac": 33,
+  "trial": true,
+  "acceptedMeasurement": false,
+  "productionSigningApproved": false
+}
