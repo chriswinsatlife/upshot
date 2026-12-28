@@ -1,0 +1,30 @@
+{
+  "files": [
+    {
+      "name": "upshot.log",
+      "sha256": "ecb1ebcde15ec1302148e46978a48d11a4766370ec1a3c6cddb965c80b8dcb5f",
+      "modifiedAt": "2026-12-27T15:30:28.967Z",
+      "writeEvents": 3027
+    },
+    {
+      "name": "upshot.log.1",
+      "sha256": "5e6c3c54428bcd60c68fb8bd3ab506eb99822dd556043d9b42a37fe830361c98",
+      "modifiedAt": "2026-12-27T13:47:31.072Z",
+      "writeEvents": 5246
+    },
+    {
+      "name": "upshot.log.2",
+      "sha256": "faaede96a29193119aded7b771eb3a9fcaa9912f2b4d68e019d68cdfc76f90b6",
+      "modifiedAt": "2026-12-23T13:51:39.082Z",
+      "writeEvents": 938
+    },
+    {
+      "name": "upshot.log.3",
+      "sha256": "de80cf6bc068010be429f2ab10a77a3a40f0b45d47f5da5615cc6fb7edb00265",
+      "modifiedAt": "2026-12-14T18:59:31.988Z",
+      "writeEvents": 2929
+    }
+  ],
+  "allFourByteEqualToBackup": true,
+  "backupWasCreatedByOperationsLead": true
+}

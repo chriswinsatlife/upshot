@@ -12,5 +12,12 @@
     "ScreenshotEditFileTransaction.swift": "990ad1ba037e6fb8d8878fb6d44b1479e04cc8f8830222bcdb588d1d9b2a70c2",
     "ScreenshotFileIdentity.swift": "d71f8c8895a262708ac30ba77198a9a43466406e61f2a2600af7e96b7c441a96",
     "ScreenshotMetadataWriter.swift": "a3780a3ef2968e114291f8096ffb18f2a7c81c76fe8cacb0864ed89c109e1ce6"
+  },
+  "probeSourceSHA256": "00ccd8f41a09e22b320e0ae9347151e1adf39f2066ccc8213f8b5d2732db2453",
+  "auditComparison": {
+    "originalRepairSHA256": "1927532a98b4cf9d4fde932706291ad17c69968580a673c6fc0f8964e0cabca6",
+    "renamedComparisonSHA256": "64264ee8b4165f1a29c5edee9f404116e2b16f62e3c3a1ecc880c42d1ad60bf7",
+    "finalRepairSHA256": "77f84d63025caa8d33a997a144215de86021d47d8346ea285cafb45cf15932fd",
+    "comparisonIsSeparateFromFinalStore": true
   }
 }

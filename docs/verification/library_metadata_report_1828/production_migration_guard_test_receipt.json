@@ -3,5 +3,7 @@
   "refusalCases": 9,
   "exact41Created": true,
   "existingFilePreserved": true,
+  "directionalReasonCountsVerified": true,
+  "metadataEvidenceAttributionVerified": true,
   "scope": "synthetic_guard_paths_native_selection_verified_separately"
 }
