@@ -244,10 +244,9 @@
     "programReceipt": "production_migration_program_receipt.json",
     "actualDataOperation": "production_migration_actual_rehearsal_operation.json",
     "actualDataRun": {
-      "job": "76641a2b7742fc6bf5d2c4ebb937d89d",
-      "exitCode": 1,
-      "reportedPhase": "real_installer_cohort_creation",
-      "confirmedFailure": "Full preference property list conversion to JSON rejects date or data values",
+      "job": "b134ac96c8d2a7e40203086d5b3dc146",
+      "exitCode": 0,
+      "passed": true,
       "realInputsUnchanged": true
     },
     "nativeDiagnosticBuild": "e4489aad55ac72811a1f6876ac9291ee",
@@ -278,7 +277,14 @@
       "sharedFileOperations": true
     },
     "previousFullInstallationTestReplaced": true,
-    "fullInstallationSourceChange": "File operations extracted for reuse in the production installer and isolated round-trip test; each launch refreshes the installed bundle registration."
+    "fullInstallationSourceChange": "File operations extracted for reuse in the production installer and isolated round-trip test; each launch refreshes the installed bundle registration.",
+    "previousPreferenceReadingFailure": {
+      "job": "76641a2b7742fc6bf5d2c4ebb937d89d",
+      "exitCode": 1,
+      "reportedPhase": "real_installer_cohort_creation",
+      "confirmedFailure": "Full preference property list conversion to JSON rejects date or data values",
+      "realInputsUnchanged": true
+    }
   },
   "requiredInstallationApprovalFields": {
     "migrationAuditSHA256": "436d6f63369c070e4447219c0ab0b7f5ed425c4333c9ad6a052ef105e4e42d0b",

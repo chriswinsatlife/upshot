@@ -95,7 +95,8 @@
       "name": "Production migration list and actual-data copied-index rehearsal",
       "status": "done",
       "scope": "Required before signing; preserve all real images, dates, history and live index.",
-      "receipt": "production_migration_actual_rehearsal_receipt.json"
+      "receipt": "production_migration_actual_rehearsal_receipt.json",
+      "job": "b134ac96c8d2a7e40203086d5b3dc146"
     },
     {
       "name": "Generated application sequence through installation migration creation",
