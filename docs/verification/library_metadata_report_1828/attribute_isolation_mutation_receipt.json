@@ -1,0 +1,39 @@
+{
+  "sourceRevision": "6666cfa",
+  "mutations": [
+    {
+      "name": "strict_changed_time",
+      "target": "ScreenshotFileIdentity.matchesSource",
+      "original": "hasSameContentAttributes(as: current)",
+      "plantedReplacement": "current == self",
+      "exitCode": 133,
+      "expectedFailure": "CaptureSearchDatabase.Failure.unavailable",
+      "observedFailure": "Swift/ErrorType.swift:254: Fatal error: Error raised at top level: strict_changed_time.CaptureSearchDatabase.Failure.unavailable",
+      "stderrSHA256": "1a65b710778b9e086ad8908a28b45f7718d11121321e5a5c2e0d8557b5aceff8"
+    },
+    {
+      "name": "global_record_failure",
+      "target": "CaptureLibraryIndexStore.loadAll",
+      "original": "if let recordID { skippedRecordIDs.insert(recordID) }",
+      "plantedReplacement": "throw error",
+      "exitCode": 133,
+      "expectedFailure": "DecodingError.dataCorrupted",
+      "observedFailure": "Swift/ErrorType.swift:254: Fatal error: Error raised at top level: DecodingError.dataCorrupted: Data was corrupted. Debug description: The given data was not valid JSON.. Underlying error: Error Domain=NSCocoaErrorDomain Code=3840 \"Unexpected character 'u' around line 1, column 3.\" UserInfo={NSDebugDescription=Unexpected character 'u' around line 1, column 3., NSJSONSerializationErrorIndex=2}",
+      "stderrSHA256": "fc120e146d11808f5a9c01721bacdd32114cb56a7e076f01bf2243bcf8a06bab"
+    }
+  ],
+  "restoredPassedCases": [
+    "PASS Finder_attributes_preserve_current_analysis_search_fields_dates_and_pixels",
+    "PASS Finder_attributes_preserve_inferred_analysis_search_fields_dates_and_pixels",
+    "PASS Finder_attributes_preserve_deferred_analysis_search_fields_dates_and_pixels",
+    "PASS unreadable_record_is_preserved_and_other_records_load",
+    "PASS history_deletion_before_search_sync_preserves_orphan_record_and_loads_remaining_history",
+    "PASS missing_cohort_isolates_affected_record_without_disabling_other_captures",
+    "PASS missing_analysis_file_does_not_disable_other_captures",
+    "TARGETED_ATTRIBUTE_ISOLATION_PASSED"
+  ],
+  "restoredExitCode": 0,
+  "restoredStderrEmpty": true,
+  "restoredStdoutSHA256": "62d3ebb5ff2ae87a90179ea4c59c53919f3b7319fea33aac8064484695db578d",
+  "scope": "Only the two changed behavior boundaries and seven targeted scenarios; application source files were not mutated."
+}
