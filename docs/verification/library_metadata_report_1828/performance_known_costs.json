@@ -20,5 +20,33 @@
     "Source validation in loadAll and refreshSourceValidation",
     "Rebuilding validatedAnalyses and historicalSearch on each change"
   ],
-  "sourceChangesForCostsDeferred": true
+  "sourceChangesForCostsDeferred": true,
+  "postInstallationDecision": {
+    "status": "waiting_for_1828_installation_and_observation",
+    "humanRequestVerbatim": "Ask Neon or Astra to decide, and then just do what they decide.",
+    "delegatingInstructionVerbatim": "after 1828 is installed and observed, execute Astra's decision for report 1984. Measure only; send the result to Astra before any repair.",
+    "decisionVerbatim": "Measure loading first, separating source validation, existing search data and search preparation. Measure changed-capture processing separately. Require attribution before modifying either implementation.",
+    "decisionSourceThread": "thread:delegated-task:command%3Amcp%3A2b3a2fab-a06d-4a3e-a48f-7a4e1aaa42ac%3Adelegate-task%3A80877ee5-1a52-4a66-a6e2-0c5fe3550636",
+    "incomingMessageId": "message:mcp:78f357b9-9d24-41ea-bf2c-6acad93f9323:thread-send:623b2c69-aa8c-4c9a-a460-2b27d539d8ea",
+    "sequence": [
+      {
+        "order": 1,
+        "task": "Install and observe the approved report 1828 repair."
+      },
+      {
+        "order": 2,
+        "task": "Measure loading, separating source validation, existing search data and search preparation."
+      },
+      {
+        "order": 3,
+        "task": "Measure changed-capture processing separately."
+      },
+      {
+        "order": 4,
+        "task": "Send the results and attribution evidence to Astra before any repair."
+      }
+    ],
+    "repairsAuthorized": false,
+    "measurementJobSubmitted": false
+  }
 }
