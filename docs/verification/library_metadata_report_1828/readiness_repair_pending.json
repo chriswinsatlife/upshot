@@ -35,6 +35,8 @@
     "Verify and remove exact hidden application leftovers under admitted local operation",
     "Use attempt_2 paths preserving attempt_1 backups",
     "Update local_return_operation to the new approved attempt",
-    "New Operations Lead review before another installation"
-  ]
+    "New Operations Lead review before another installation",
+    "Derive a separate attempt_2 audit after proving identical image identities, history and analysis contents; refresh only restored derived analysis identities; retain original audit and defining receipt"
+  ],
+  "restoredIndexIdentityReceipt": "restored_index_identity_receipt.json"
 }
