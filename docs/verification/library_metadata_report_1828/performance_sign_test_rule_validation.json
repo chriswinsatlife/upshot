@@ -1,0 +1,61 @@
+{
+  "status": "passed_recorded_baseline_rule_simulation",
+  "nativeMeasurements": false,
+  "candidateTrialTimesUsed": false,
+  "baselineEvidenceSHA256": "7c5c875096e7501ad2e1c48d9e8dd8624986a1955a254a9e91830d19ee474094",
+  "resampling": "Independent empirical draws from each recorded A1 query position, three warm observations; six cycles, first excluded; four run pairs.",
+  "trialsPerScenario": 500,
+  "results": [
+    {
+      "scenario": "identical",
+      "trials": 500,
+      "passed": 496,
+      "failed": 0,
+      "undecided": 4
+    },
+    {
+      "scenario": "uniform_two",
+      "trials": 500,
+      "passed": 479,
+      "failed": 0,
+      "undecided": 21
+    },
+    {
+      "scenario": "uniform_six",
+      "trials": 500,
+      "passed": 0,
+      "failed": 500,
+      "undecided": 0
+    },
+    {
+      "scenario": "uniform_seven",
+      "trials": 500,
+      "passed": 0,
+      "failed": 500,
+      "undecided": 0
+    },
+    {
+      "scenario": "one_zz_eight",
+      "trials": 500,
+      "passed": 0,
+      "failed": 369,
+      "undecided": 131
+    },
+    {
+      "scenario": "one_vvtail_eight",
+      "trials": 500,
+      "passed": 0,
+      "failed": 375,
+      "undecided": 125
+    }
+  ],
+  "knownTwentySampleBounds": {
+    "lowerRank": 6,
+    "upperRank": 15
+  },
+  "exactFiveMillisecondBoundaryValidated": true,
+  "firstCycleExcludedFromDecision": true,
+  "isolatedPairReportedWithoutAutomaticFailure": true,
+  "p95OnlyFailureUndecided": true,
+  "allSixRulePointsIncluded": true
+}

@@ -1,0 +1,33 @@
+{
+  "passed": true,
+  "nativeMeasurements": false,
+  "candidateTrialTimesUsed": false,
+  "plantedDefects": [
+    {
+      "plantedDefect": "incorrect_interval_rank",
+      "rejected": true
+    },
+    {
+      "plantedDefect": "cold_cycle_in_decision",
+      "rejected": true
+    },
+    {
+      "plantedDefect": "position_median_ignored",
+      "rejected": true
+    },
+    {
+      "plantedDefect": "scenario_lower_bound_ignored",
+      "rejected": true
+    },
+    {
+      "plantedDefect": "scenario_upper_bound_ignored",
+      "rejected": true
+    },
+    {
+      "plantedDefect": "scenario_p95_ignored",
+      "rejected": true
+    }
+  ],
+  "originalPassed": true,
+  "sourceSHA256": "3882b4f2fbd1dc1f731fdd1d1e9a7408a84f807cc8574f757783916a06d6d6b8"
+}

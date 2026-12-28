@@ -1,0 +1,23 @@
+{
+  "status": "implemented_locally_trial_result_and_review_pending",
+  "sourceMessageId": "message:mcp:254d537f-4787-44c7-8986-d0214cd15a39:thread-send:3b6eb91c-84c7-4137-bde3-897e584a850c",
+  "budgetMilliseconds": 5,
+  "typingCyclesPerRun": 6,
+  "firstCycleExcludedFromDecision": true,
+  "warmPairedDifferencesPerPosition": 20,
+  "medianInterval": {
+    "confidence": 0.95,
+    "distribution": "Exact binomial sign test; equal-tailed bounds; no normal approximation",
+    "scopes": [
+      "each_query_position",
+      "each_scenario_all_positions"
+    ]
+  },
+  "failed": "Any position or scenario lower bound above five milliseconds.",
+  "undecided": "Not failed, and any scenario upper bound above five milliseconds, any position median above five milliseconds, or any scenario candidate p95 more than five milliseconds above its baseline.",
+  "passed": "Neither failed nor undecided.",
+  "individualPairsAboveFiveMilliseconds": "Retained without independent decision weight.",
+  "facetAndScrollLimitsUnchanged": true,
+  "candidateTrialTimesUsed": false,
+  "automaticRepeatAllowed": false
+}

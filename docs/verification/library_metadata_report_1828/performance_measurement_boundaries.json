@@ -34,7 +34,7 @@
     "scroll_main",
     "index_did_change"
   ],
-  "budgetEvaluation": "Each query position requires a median paired difference at most five milliseconds. Candidate p95 must be within five milliseconds. Every pair above five milliseconds is retained and bounded by the largest baseline-to-baseline difference plus five milliseconds. Baseline standard deviation above two milliseconds for any query position, excluding the first typing cycle, makes the result undecided. Facet selection and scrolling require median and p95 differences within five milliseconds for native work and combined drawing. Facet rebuilding is reported from native loading and changed-capture events.",
+  "budgetEvaluation": "Typing work and drawing use six cycles, excluding the first from decisions. Four pairs supply twenty warm differences per query position. Exact binomial sign-test median bounds apply per position and per scenario. Lower bounds above five milliseconds fail; scenario upper bounds or position medians above five milliseconds are undecided. Candidate p95 more than five milliseconds above baseline per scenario is also undecided. Every individual pair above five milliseconds is retained without deciding alone. Facet selection and scrolling retain median and p95 limits of five milliseconds.",
   "changedCaptureMeasurement": {
     "captures": 10,
     "distinctCaptureIdentities": true,
@@ -45,7 +45,7 @@
     "reviewRequired": true
   },
   "nativeMeasurementsAvailable": false,
-  "reviewAccepted": true,
+  "reviewAccepted": false,
   "loadingMeasurement": {
     "nativeStart": "CaptureLibraryModel.show entry for library/open",
     "nativeEnd": "corpus_ready for all 1900 captures",

@@ -22,8 +22,6 @@
     "missing_query_position_rejected",
     "log_rotation_rejected",
     "dropped_events_rejected",
-    "excessive_baseline_spread_undecided",
-    "excessive_baseline_spread_with_slow_candidate_undecided",
     "image_write_rejected"
   ]
 }
