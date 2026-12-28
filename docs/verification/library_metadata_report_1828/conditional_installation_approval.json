@@ -1,6 +1,6 @@
 {
   "approval": {
-    "installationAllowed": true,
+    "installationAllowed": false,
     "candidateBuild": "1798446855",
     "signedArchiveSHA256": "1372c9114c835243398231c9f050fbd9b3323fe0ee7d19942dfa7719ff69d116",
     "migrationAuditSHA256": "436d6f63369c070e4447219c0ab0b7f5ed425c4333c9ad6a052ef105e4e42d0b",
@@ -15,9 +15,10 @@
     "conditionsRevalidatedReceipt": "installation_preapproval_validation.json",
     "conditionsRevalidatedReceiptSHA256": "a75810047d5f8f0062dba76a1ca96292c428698b7102f332adbeafc8255b09b5",
     "installerSHA256": "23e8ebddf6a61709504fba566c5cad5823a866e72d8a1cd8c81373bf63d61cc3",
-    "guardCorrectionApprovalMessageId": "message:mcp:27693ee8-16a6-4a7e-840e-9471e0e528bc:thread-send:ad16b5ba-38e5-4aec-8152-09fad2708f7b"
+    "guardCorrectionApprovalMessageId": "message:mcp:27693ee8-16a6-4a7e-840e-9471e0e528bc:thread-send:ad16b5ba-38e5-4aec-8152-09fad2708f7b",
+    "withdrawalReason": "Readiness and return completion repair requires new review"
   },
-  "approvalSHA256": "f6e6cc4df0003e35154dfec5f70d74f4a87e717f582f0c48e74f2f6c32a3b5d1",
+  "approvalSHA256": "cef91456decc4a19f969240d556c8d1adb4611497ae1b21b3fad6b3dd34231cc",
   "operation": {
     "id": "upshot-report-1828-approved-installation",
     "owner": "upshot-report-1828",
@@ -45,8 +46,9 @@
     "include_files": []
   },
   "operationSHA256": "60b422afd8b0033fe374c9a5d31cde11bf17c97d5e243978b7acee0dcf53202b",
-  "submitted": false,
+  "submitted": true,
   "submissionOwner": "Operations Lead",
   "operationRecordUsesPortableHomePath": true,
-  "exactGuardCorrectionApproved": true
+  "exactGuardCorrectionApproved": true,
+  "outcome": "Returned to original application; readiness cleanup repair pending"
 }
