@@ -1,0 +1,21 @@
+{
+  "job": "fcc1e89d9ad3fcc4647fffc689eacceb",
+  "statusAtSubmission": "queued",
+  "profile": "perf-bench",
+  "operation": "upshot-report-1828-representative-eight-run-performance-and-additional-workloads",
+  "enqueuedUnixMilliseconds": 1798442426062,
+  "manifestSHA256": "4220efccffe405e96658bf75627ee2cd2ae400bd12853c8e8df97385dec45b78",
+  "filesVerifiedOnRentedMac": 31,
+  "baselineSource": "a2f0278",
+  "candidateSource": "f61de9b09b0655189f44b21dcb235cf49037d5ea",
+  "prerequisites": [
+    "492e7358685d8e090eda437e892b79e2",
+    "f7ba965d13cb045bc93db5c379d12acc",
+    "befe205c5a5b2b72a4b2aa2d3a798630",
+    "ab6b751db942d8c1f3af5aad24115dea"
+  ],
+  "queueReason": "benchmark",
+  "rawSubmissionSHA256": "7cac829a86c6c176914c66652b2fbae00e895bf625b1d80061ef93c2bf5f12fa",
+  "nativeResultsAvailable": false,
+  "productionSigningApproved": false
+}

@@ -1,5 +1,5 @@
 {
-  "status": "native_preparation_partially_passed_measurement_not_accepted",
+  "status": "native_preparation_passed_measurement_method_accepted",
   "receipts": [
     {
       "job": "31d5335fc9a80fe732a364a9c463b876",
@@ -81,6 +81,15 @@
       "exitCode": 1,
       "stdoutSHA256": "8c63fba4f0a34fca54c3910a43cbb725ff911eb7994f06000a6ad7ac4503f509",
       "stderrSHA256": "ff62f19e4a5b9daa61155304c334928d1b65745d3921170c8520713e33fcad15"
+    },
+    {
+      "job": "f7ba965d13cb045bc93db5c379d12acc",
+      "operation": "upshot-report-1828-native-cancellation-canonical-runtime-identity",
+      "status": "completed",
+      "exitCode": 0,
+      "stdoutSHA256": "45fd215c59f7c41b83b336d477d675d4590281ee7b8a88c8f62aa391bb2f5271",
+      "stderrSHA256": "f260d9ba1f7546197fe4527d4141ad4a3b7e698c9dd1cfa08e815d46ef7e083c",
+      "expectedInterruptedRuntimeFailure": true
     }
   ],
   "completePreferenceRecovery": true,
@@ -272,10 +281,10 @@
     "sourceInputsChanged": false
   },
   "latestOptimizedBuildPassed": true,
-  "latestCancellationVerified": false,
-  "latestCancellationReceipt": "performance_cancellation_identity_receipt.json",
+  "latestCancellationVerified": true,
+  "latestCancellationReceipt": "performance_native_cancellation_receipt.json",
   "currentProgramHashesVerifiedOnRentedMac": {
-    "sha256": "f6937e69c1f2f24ef64ab55e9532c9a9ed39d7487eaf14f09ba3e233b09d44e3",
+    "sha256": "4220efccffe405e96658bf75627ee2cd2ae400bd12853c8e8df97385dec45b78",
     "files": 31
   }
 }

@@ -3,10 +3,10 @@
   "scope": "Disposable copies; original programs and production source preserved.",
   "nativeMeasurements": false,
   "targetSHA256": {
-    "compare_results.mjs": "44287455f7e64aeae6bd2491b707730e2f335094aad299443635a8d779760b2b",
+    "compare_results.mjs": "2e0f4195e35d9f6d9432f95b9ef109ad8f74014093bf3a2c9b431844017e9179",
     "measurement_statistics.mjs": "7d03127f96705d59d18eba68b6ba62832d986c76dd2cb89b8b5d8898e7f4610f",
     "native_result_count.mjs": "6807d7f133c05e7c9167c0bf39062e643964c564283f20b0e834877c6e0d3311",
-    "verify_comparison_pipeline.mjs": "b34cb2d9fbcbd4b96e8e606246cd45bcf16df89e43b19f776b0580a07c552304"
+    "verify_comparison_pipeline.mjs": "7a8b4fcbdf44e5756bde29be5b94d486d88eec4bb944f67b1bcf6c93b6174ad1"
   },
   "plantedDefects": [
     {
@@ -38,6 +38,18 @@
       "rejected": true,
       "exitCode": 1,
       "failure": "excessive_baseline_spread was accepted"
+    },
+    {
+      "plantedDefect": "drawing_required_for_each_scroll_step",
+      "rejected": true,
+      "exitCode": 1,
+      "failure": "Some scroll steps may have no drawing when the run records drawing"
+    },
+    {
+      "plantedDefect": "scroll_phase_without_drawing_accepted",
+      "rejected": true,
+      "exitCode": 1,
+      "failure": "missing_scroll_drawing_phase was accepted"
     }
   ],
   "restoredProgramPassed": true

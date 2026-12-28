@@ -1,7 +1,7 @@
 {
-  "status": "revised_program_review_and_canonical_identity_cancellation_pending",
-  "measurementApproved": false,
-  "manifestSHA256": "f6937e69c1f2f24ef64ab55e9532c9a9ed39d7487eaf14f09ba3e233b09d44e3",
+  "status": "native_comparison_submitted_awaiting_completion",
+  "measurementApproved": true,
+  "manifestSHA256": "4220efccffe405e96658bf75627ee2cd2ae400bd12853c8e8df97385dec45b78",
   "baselineSource": "a2f0278",
   "candidateSource": "f61de9b09b0655189f44b21dcb235cf49037d5ea",
   "order": [
@@ -27,9 +27,9 @@
     "loadingAndLogBuild": "492e7358685d8e090eda437e892b79e2",
     "resultCountDiagnostic": "8bd8bfaa38fce5feb5c412569d93a353"
   },
-  "nativeMeasurementJob": null,
+  "nativeMeasurementJob": "fcc1e89d9ad3fcc4647fffc689eacceb",
   "productionSigningApproved": false,
-  "nativeCancellationVerified": false,
+  "nativeCancellationVerified": true,
   "originalPreparationPassed": true,
   "manifestSHA256DescribesPreviousRevision": false,
   "resultCountDiagnosticPassed": true,
@@ -38,5 +38,7 @@
   "nativeCountObservationPassedInTyping": true,
   "runtimeIdentityGeneratedValidation": "passed",
   "remoteProgramHashesVerified": true,
-  "nativeWorkAndDrawingEventsObservedInFirstScenario": true
+  "nativeWorkAndDrawingEventsObservedInFirstScenario": true,
+  "submissionFailure": "unsupported queue_reason timing-benchmark; declared values include benchmark",
+  "submissionFailureResolved": true
 }

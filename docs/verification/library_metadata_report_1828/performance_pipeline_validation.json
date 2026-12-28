@@ -5,6 +5,7 @@
   "results": [
     "debounce_only_variation_accepted",
     "no_match_zero_drawing_accepted",
+    "some_scroll_steps_without_drawing_accepted",
     "search_work_regression_rejected",
     "drawing_regression_rejected",
     "facet_regression_rejected",
@@ -14,6 +15,7 @@
     "missing_search_events_rejected",
     "missing_drawing_events_rejected",
     "missing_scroll_events_rejected",
+    "missing_scroll_drawing_phase_rejected",
     "missing_loading_facets_rejected",
     "scroll_regression_rejected",
     "missing_query_position_rejected",

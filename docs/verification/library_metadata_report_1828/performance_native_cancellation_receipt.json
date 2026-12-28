@@ -1,0 +1,14 @@
+{
+  "job": "f7ba965d13cb045bc93db5c379d12acc",
+  "operation": "upshot-report-1828-native-cancellation-canonical-runtime-identity",
+  "status": "completed",
+  "exitCode": 0,
+  "stdoutSHA256": "45fd215c59f7c41b83b336d477d675d4590281ee7b8a88c8f62aa391bb2f5271",
+  "stderrSHA256": "f260d9ba1f7546197fe4527d4141ad4a3b7e698c9dd1cfa08e815d46ef7e083c",
+  "expectedInterruptedRuntimeFailure": true,
+  "nativeCancellationDelivered": true,
+  "applicationStopped": true,
+  "configurationRestored": true,
+  "defaultsRestored": true,
+  "allGeneratedImagesUnchanged": true
+}

@@ -1,0 +1,14 @@
+{
+  "previousManifestSHA256": "f906bcbebcf71cda52153e64c955cc817c1cf79fd3a7e789339464e53287c9f9",
+  "newManifestSHA256": "4220efccffe405e96658bf75627ee2cd2ae400bd12853c8e8df97385dec45b78",
+  "reason": "Queue submission rejected before creating a job: unsupported queue_reason enum value.",
+  "changes": [
+    {
+      "file": "comparison_operation.json",
+      "beforeSHA256": "99729b07c26d71156c67deabef364fb5e1979e6655b5d06cb10c7ce1503278e1",
+      "afterSHA256": "2c6a014ac2f63ae24fb966ee53d95121cb56a64a76eedd7d62fc4abdff1d2300",
+      "before": "{\n  \"id\": \"upshot-report-1828-representative-eight-run-performance-and-additional-workloads\",\n  \"owner\": \"upshot-report-1828\",\n  \"application\": \"upshot-report-1828\",\n  \"profile\": \"perf-bench\",\n  \"priority\": 10,\n  \"cwd\": \"/tmp/agent_temporary/upshot_report_1828\",\n  \"argv\": [\n    \"/bin/sh\",\n    \"-c\",\n    \"set -eu\\n\\\"$HOME/.local/bin/node\\\" performance/revised/verify_program_hashes.mjs\\n\\\"$HOME/.local/bin/node\\\" performance/revised/run_comparison.mjs\\n\"\n  ],\n  \"environment\": {},\n  \"timeout_seconds\": 7200,\n  \"max_queue_seconds\": 28800,\n  \"result_directory\": \"/tmp/agent_temporary/upshot_report_1828/performance_results\",\n  \"parameters\": {},\n  \"required_files\": [],\n  \"after\": [\n    \"492e7358685d8e090eda437e892b79e2\",\n    \"f7ba965d13cb045bc93db5c379d12acc\",\n    \"befe205c5a5b2b72a4b2aa2d3a798630\",\n    \"ab6b751db942d8c1f3af5aad24115dea\"\n  ],\n  \"restart_safe\": false,\n  \"resumable\": false,\n  \"force_heavy\": false,\n  \"queue_reason\": \"timing-benchmark\",\n  \"include_files\": []\n}\n",
+      "after": "{\n  \"id\": \"upshot-report-1828-representative-eight-run-performance-and-additional-workloads\",\n  \"owner\": \"upshot-report-1828\",\n  \"application\": \"upshot-report-1828\",\n  \"profile\": \"perf-bench\",\n  \"priority\": 10,\n  \"cwd\": \"/tmp/agent_temporary/upshot_report_1828\",\n  \"argv\": [\n    \"/bin/sh\",\n    \"-c\",\n    \"set -eu\\n\\\"$HOME/.local/bin/node\\\" performance/revised/verify_program_hashes.mjs\\n\\\"$HOME/.local/bin/node\\\" performance/revised/run_comparison.mjs\\n\"\n  ],\n  \"environment\": {},\n  \"timeout_seconds\": 7200,\n  \"max_queue_seconds\": 28800,\n  \"result_directory\": \"/tmp/agent_temporary/upshot_report_1828/performance_results\",\n  \"parameters\": {},\n  \"required_files\": [],\n  \"after\": [\n    \"492e7358685d8e090eda437e892b79e2\",\n    \"f7ba965d13cb045bc93db5c379d12acc\",\n    \"befe205c5a5b2b72a4b2aa2d3a798630\",\n    \"ab6b751db942d8c1f3af5aad24115dea\"\n  ],\n  \"restart_safe\": false,\n  \"resumable\": false,\n  \"force_heavy\": false,\n  \"queue_reason\": \"benchmark\",\n  \"include_files\": []\n}\n"
+    }
+  ]
+}

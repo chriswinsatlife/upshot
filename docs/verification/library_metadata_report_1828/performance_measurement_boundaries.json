@@ -45,7 +45,7 @@
     "reviewRequired": true
   },
   "nativeMeasurementsAvailable": false,
-  "reviewAccepted": false,
+  "reviewAccepted": true,
   "loadingMeasurement": {
     "nativeStart": "CaptureLibraryModel.show entry for library/open",
     "nativeEnd": "corpus_ready for all 1900 captures",
@@ -55,7 +55,7 @@
   },
   "nativeEventPresence": {
     "requiredForEveryBudgetMetric": true,
-    "exception": "Drawing may have zero events for a query with zero results."
+    "exception": "Drawing may have zero events for a query with zero results. Scrolling requires work events per step and drawing events across the run; a scroll step with zero drawing events must have zero drawing duration."
   },
   "logIntegrity": {
     "maximumBytesInBothTimingApplications": 67108864,

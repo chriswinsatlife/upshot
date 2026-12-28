@@ -1,0 +1,24 @@
+{
+  "accepted": true,
+  "candidateSource": "f61de9b09b0655189f44b21dcb235cf49037d5ea",
+  "programManifestSHA256": "4220efccffe405e96658bf75627ee2cd2ae400bd12853c8e8df97385dec45b78",
+  "authorizationSource": {
+    "threadId": "mcp:launch:4bfac4c6a567cdec03a86c4425b84cea971ec42249885fbac952075cc6a19a57",
+    "itemId": "turn-item:provider:claudeAgent:native-item:toolu_012WVgUksAN54huFHdZLUXHB",
+    "messageId": "message:mcp:5b4a1d85-5534-40e7-9f68-85b1acf54d79:thread-send:991579ee-322a-413b-98ac-3eaa58eda02d"
+  },
+  "previousReviewedManifestSHA256": "f6937e69c1f2f24ef64ab55e9532c9a9ed39d7487eaf14f09ba3e233b09d44e3",
+  "scope": "Measurement only; signing and installation remain paused.",
+  "requiredCorrection": "Native drawing events are required across each scrolling run, with zero duration on steps having zero events. Typing and category-click event requirements remain unchanged.",
+  "onlyAuthorizedProgramChanges": [
+    "compare_results.mjs",
+    "runtime_performance.mjs",
+    "verify_comparison_pipeline.mjs"
+  ],
+  "generatedPipelinePassed": true,
+  "plantedDefectsRejected": 7,
+  "nativeCancellationPassed": true,
+  "productionSigningApproved": false,
+  "reason": "Operations Lead verified the exact three-file scrolling correction and declaration-only queue-reason repair in the continuing substantive review.",
+  "lastConditionallyAcceptedManifestSHA256": "f906bcbebcf71cda52153e64c955cc817c1cf79fd3a7e789339464e53287c9f9"
+}
