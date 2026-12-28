@@ -1,0 +1,24 @@
+{
+  "status": "passed_fixture_validation",
+  "job": "b40073dc49578da5f4786d6e71fc9ae3",
+  "nativeValidatorBuildJob": "bd65fa5dc772685a33c2ce22c7b88858",
+  "fixtureValidatorSourceSHA256": "451332073ab34ccbc6def37131fc9ffd000dac47ab179ff8483ca2d0f5628d00",
+  "argumentPathResolvedBeforeInvocation": true,
+  "savedRecords": 1900,
+  "currentRecords": 1897,
+  "deferredRecords": 3,
+  "skippedRecords": 0,
+  "imageMetadataWrites": 0,
+  "assertionsRetained": [
+    "Every saved fingerprint equals the production fingerprint of its displayed file",
+    "Every saved source identity equals its displayed file identity",
+    "All records have completed recognition and model classification",
+    "Loaded current and deferred counts match the generated corpus",
+    "No record is skipped and no image metadata write occurs"
+  ],
+  "stderrEmpty": true,
+  "performanceMeasurementsProduced": false,
+  "finalPerformanceJob": "3cfe5da43de2b12823c53a13ddc21afd",
+  "finalPerformanceResult": "pending_automatic_delivery",
+  "signingAndInstallation": "paused"
+}
