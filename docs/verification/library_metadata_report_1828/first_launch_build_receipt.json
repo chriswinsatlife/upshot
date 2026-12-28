@@ -1,0 +1,51 @@
+{
+  "job": "8dfcfc341cb02b5f88b66a11de00155e",
+  "exitCode": 0,
+  "status": "release_application_and_large_image_inputs_built",
+  "sourceRevision": "f61de9b09b0655189f44b21dcb235cf49037d5ea",
+  "optimization": "Release",
+  "generatedImagesOnly": true,
+  "allSavedRecordsInitiallyLackPixelFingerprint": true,
+  "shape": {
+    "count": 1860,
+    "megapixels": 4631.147567999959,
+    "encodedMB": 963.078759,
+    "pixelArea": {
+      "p10": 0.08,
+      "median": 0.95,
+      "p90": 7.720704,
+      "maximum": 7.720704
+    },
+    "encodedSize": {
+      "p10": 27635,
+      "median": 189638,
+      "p90": 1298408,
+      "maximum": 9844180
+    }
+  },
+  "referenceShape": {
+    "count": 1860,
+    "megapixels": 4633,
+    "encodedMB": 749,
+    "pixelArea": {
+      "p10": 0.08,
+      "median": 0.95,
+      "p90": 7.72,
+      "maximum": 7.72
+    },
+    "encodedSize": {
+      "median": 142000,
+      "p90": 1000000,
+      "maximum": 8400000
+    }
+  },
+  "pixelAreaDifferencePercent": -0.03998342326874127,
+  "encodedVolumeDifferencePercent": 28.581943791722296,
+  "encodedSizeMatch": false,
+  "encodedSizeNote": "Generated files are larger than the recorded compressed-file distribution; exact generated values are retained for first-launch review. Pixel count and pixel-area quantiles closely match the requested distribution.",
+  "measurementPending": true,
+  "signingApproved": false,
+  "installationApproved": false,
+  "stdoutSHA256": "5403faadf5b75dcde86e158c4c74e24ea064cfe6fd465182107bf072a5542c21",
+  "stderrEmpty": true
+}

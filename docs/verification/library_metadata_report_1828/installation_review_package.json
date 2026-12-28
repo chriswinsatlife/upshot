@@ -115,5 +115,13 @@
     "verifiedLocally": true,
     "executed": false
   },
-  "candidateBuild": "1798446855"
+  "candidateBuild": "1798446855",
+  "firstLaunchPreparation": {
+    "receipt": "first_launch_build_receipt.json",
+    "buildSucceeded": true,
+    "measurementPending": true,
+    "encodedSizeMatch": false,
+    "matchedFixtureGenerationJob": "102df9d0ec39a17443796fae3b9964da",
+    "originalMeasurementAcceptance": "Supplementary evidence only"
+  }
 }
