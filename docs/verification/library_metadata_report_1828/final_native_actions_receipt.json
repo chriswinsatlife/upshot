@@ -1,0 +1,55 @@
+{
+  "job": "1a8093bac7e75328c4b714128254b339",
+  "sourceRevision": "f61de9b09b0655189f44b21dcb235cf49037d5ea",
+  "status": "passed",
+  "exitCode": 0,
+  "quickLook": {
+    "deliberateRecognitions": 1,
+    "currentText": "ORIGINAL CAPTURE",
+    "oldTextRemoved": true,
+    "passiveRefreshDidNotRepeat": true
+  },
+  "annotate": {
+    "deliberateRecognitions": 1,
+    "currentText": "ORIGINAL CAPTURE",
+    "oldTextRemoved": true,
+    "passiveRefreshDidNotRepeat": true
+  },
+  "generatedImages": 10,
+  "unchangedDigestsAndDates": true,
+  "imageWrites": 0,
+  "scale": 2,
+  "originalDisplayRestored": true,
+  "images": [
+    {
+      "file": "final_native_actions/preview_window_0.png",
+      "width": 1844,
+      "height": 670,
+      "sha256": "a4c8afffd92266d175b7b6389521ad2be5b95825c1c2eec9fa4a4c791667f432",
+      "nativeSizeInspected": true
+    },
+    {
+      "file": "final_native_actions/preview_window_1.png",
+      "width": 2584,
+      "height": 1744,
+      "sha256": "e3367388d46f4f046688e4c927ca5b7e6ad95c188cdc130dcfdfaa854f0d14e4",
+      "nativeSizeInspected": true
+    },
+    {
+      "file": "final_native_actions/annotate_window_0.png",
+      "width": 2424,
+      "height": 1744,
+      "sha256": "8877ab4f7caace4af0c3b45cbde92ceca7fd29d06a81bd4f427997cd5479ffb4",
+      "nativeSizeInspected": true
+    },
+    {
+      "file": "final_native_actions/annotate_window_1.png",
+      "width": 2452,
+      "height": 1612,
+      "sha256": "68f4923e627a957aebfcad9a463bd0ecdf3e77f7e286142d5bac03355eaeb275",
+      "nativeSizeInspected": true
+    }
+  ],
+  "stdoutSHA256": "f1db2c8b5e9df808fce02188e0ce695a3a9c9f638a2c03e3cbeda859109b93d6",
+  "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+}

@@ -57,9 +57,9 @@
     },
     {
       "name": "Quick Look and Annotate actions",
-      "status": "open",
+      "status": "done",
       "job": "1a8093bac7e75328c4b714128254b339",
-      "scope": "Final-source native repeat required; earlier action evidence is retained but does not close this item."
+      "scope": "Final-source native Quick Look and Annotate actions each performed exactly one deliberate recognition, returned current text, removed old text and avoided passive repeats; all ten image digests and dates remained unchanged."
     },
     {
       "name": "Overlapping reads and interrupted migration",
@@ -87,5 +87,6 @@
     }
   ],
   "applicationSourceChanged": false,
-  "packageApproved": false
+  "packageApproved": false,
+  "prePackageNativeEvidenceComplete": true
 }
