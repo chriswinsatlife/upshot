@@ -1,0 +1,17 @@
+{
+  "status": "passed_generated_pipeline_validation",
+  "nativeMeasurements": false,
+  "firstCycleDisclosedSeparately": true,
+  "results": [
+    "debounce_only_variation_accepted",
+    "search_work_regression_rejected",
+    "drawing_regression_rejected",
+    "facet_regression_rejected",
+    "facet_rebuild_regression_rejected",
+    "scroll_regression_rejected",
+    "missing_query_position_rejected",
+    "log_rotation_rejected",
+    "dropped_events_rejected",
+    "image_write_rejected"
+  ]
+}

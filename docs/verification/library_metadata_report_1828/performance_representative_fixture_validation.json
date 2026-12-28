@@ -1,0 +1,26 @@
+{
+  "status": "passed_generated_shape_validation",
+  "nativeImageDecodingVerified": false,
+  "results": [
+    {
+      "historicalCount": 3,
+      "currentWithHistory": 0,
+      "deferredWithoutHistory": 38,
+      "inferred": 1859,
+      "records": 1900,
+      "queryCountsValidated": true,
+      "tailOnlyAtEnd": true,
+      "allLineBoxesPresent": true
+    },
+    {
+      "historicalCount": 41,
+      "currentWithHistory": 41,
+      "deferredWithoutHistory": 0,
+      "inferred": 1859,
+      "records": 1900,
+      "queryCountsValidated": true,
+      "tailOnlyAtEnd": true,
+      "allLineBoxesPresent": true
+    }
+  ]
+}

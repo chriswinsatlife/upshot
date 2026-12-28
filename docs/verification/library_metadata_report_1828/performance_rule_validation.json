@@ -1,0 +1,29 @@
+{
+  "status": "passed_generated_rule_validation",
+  "nativeMeasurements": false,
+  "results": [
+    {
+      "noiseMilliseconds": 0,
+      "trials": 500,
+      "identicalRejected": 0,
+      "uniformSevenMillisecondSlowdownRejected": 500,
+      "oneEightMillisecondPositionRejected": 500
+    },
+    {
+      "noiseMilliseconds": 2,
+      "trials": 500,
+      "identicalRejected": 0,
+      "uniformSevenMillisecondSlowdownRejected": 500,
+      "oneEightMillisecondPositionRejected": 500
+    },
+    {
+      "noiseMilliseconds": 4,
+      "trials": 500,
+      "identicalRejected": 0,
+      "uniformSevenMillisecondSlowdownRejected": 500,
+      "oneEightMillisecondPositionRejected": 500
+    }
+  ],
+  "isolatedLargeOutlierRejected": true,
+  "rule": "Per-position median difference and overall p95 within five milliseconds; every pair above five milliseconds reported and bounded by maximum baseline-to-baseline difference plus five milliseconds."
+}
