@@ -1,0 +1,32 @@
+{
+  "status": "passed",
+  "scope": "Disposable copies of revised comparison program; no production source or reviewed program changed.",
+  "nativeMeasurements": false,
+  "plantedDefects": [
+    {
+      "plantedDefect": "debounce_substituted_for_search_work",
+      "rejected": true,
+      "exitCode": 1,
+      "failure": "Debounce variation must not substitute for search work"
+    },
+    {
+      "plantedDefect": "budget_result_suppressed",
+      "rejected": true,
+      "exitCode": 1,
+      "failure": "search_work_regression was accepted"
+    },
+    {
+      "plantedDefect": "facet_rebuild_budget_omitted",
+      "rejected": true,
+      "exitCode": 1,
+      "failure": "facet_rebuild_regression was accepted"
+    },
+    {
+      "plantedDefect": "rotated_log_accepted",
+      "rejected": true,
+      "exitCode": 1,
+      "failure": "log_rotation was accepted"
+    }
+  ],
+  "restoredProgramPassed": true
+}
