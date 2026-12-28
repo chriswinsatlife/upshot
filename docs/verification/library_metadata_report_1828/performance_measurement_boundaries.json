@@ -1,0 +1,25 @@
+{
+  "queryMetric": {
+    "start": "CaptureLibraryModel.scheduleSearch entry",
+    "end": "CaptureLibraryModel.apply after visible index and selection updates",
+    "includesSearchDebounceMilliseconds": 150,
+    "framePresentationCompletionObserved": false
+  },
+  "nativeInputWallMetric": {
+    "start": "Before refcap type command",
+    "end": "After canonical query_applied event is read",
+    "includesCommandTransport": true,
+    "includesLogPolling": true
+  },
+  "additionalNativeSpans": [
+    "visible_main",
+    "facets_main",
+    "apply_main",
+    "cell_configure",
+    "highlight_analysis",
+    "scroll_main"
+  ],
+  "budgetEvaluation": "Each query_applied observation is paired by round, cycle, and prefix; every additional elapsed duration must be at most five milliseconds. Aggregate medians and p95 must also stay within five milliseconds.",
+  "reviewRequirement": "Assess whether this boundary and the additional native spans satisfy the requested per-keystroke, facet, and scrolling comparison before accepting timing evidence.",
+  "nativeMeasurementsAvailable": false
+}
