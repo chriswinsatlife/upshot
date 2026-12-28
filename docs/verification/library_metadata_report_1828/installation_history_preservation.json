@@ -1,0 +1,18 @@
+{
+  "beforeInstallation": {
+    "phase": "before_installation",
+    "readOnly": true,
+    "historyFiles": 1952,
+    "allHistorySignaturesSHA256": "16e29c46377c6d2d0c42c465536b2aeb3ee76b6b303b6d059afee49e49b37648",
+    "historySignatureSHA256": "c3ece588c37a72035a13c1c7c5d0a28b41687e9229aa6cc52157f55fba9c4f12"
+  },
+  "equalToAcceptedActualDataRehearsal": true,
+  "privateBaselineRemainsOnLocalMac": true,
+  "privateCaptureIdentitiesIncluded": false,
+  "afterInstallationPending": true,
+  "program": {
+    "file": "record_installation_history.mjs",
+    "sha256": "8599f2bac6fcc8604ca1b81c2809cb303409d58d3636befb3eed384b180e9998",
+    "source": "import assert from 'node:assert/strict';\nimport {readFileSync,writeFileSync,existsSync} from 'node:fs';\nimport {homedir} from 'node:os';\nimport {dirname,join} from 'node:path';\nimport {fileURLToPath} from 'node:url';\nimport {directorySignature,signature,sha,canonical} from './production_migration/create_migration_cohort.mjs';\nconst root=dirname(fileURLToPath(import.meta.url)),mode=process.argv[2];\nassert(['before','after'].includes(mode));\nconst support=join(homedir(),'Library/Application Support/Upshot');\nconst baseline=join(root,'private_installation_history_before.json');\nconst current={files:directorySignature(join(support,'History')),history:signature(join(support,'history.json'))};\nif(mode==='before'){\n assert(!existsSync(baseline),'Preserve the original preinstallation evidence');\n writeFileSync(baseline,JSON.stringify(current),{flag:'wx',mode:0o600});\n const receipt={phase:'before_installation',readOnly:true,historyFiles:Object.keys(current.files).length,allHistorySignaturesSHA256:sha(canonical(current.files)),historySignatureSHA256:sha(canonical(current.history))};\n writeFileSync(join(root,'installation_history_before_receipt.json'),JSON.stringify(receipt,null,2)+'\\n');console.log(JSON.stringify(receipt));\n}else{\n const before=JSON.parse(readFileSync(baseline));\n const removed=Object.keys(before.files).filter(name=>!Object.hasOwn(current.files,name));\n const added=Object.keys(current.files).filter(name=>!Object.hasOwn(before.files,name));\n const changed=Object.keys(before.files).filter(name=>Object.hasOwn(current.files,name)&&canonical(before.files[name])!==canonical(current.files[name]));\n const receipt={phase:'after_installation',readOnly:true,beforeFiles:Object.keys(before.files).length,afterFiles:Object.keys(current.files).length,removedFiles:removed.length,addedFiles:added.length,changedFiles:changed.length,allHistoryDigestsAndNanosecondIdentitiesUnchanged:removed.length===0&&added.length===0&&changed.length===0,historyEntryFileUnchanged:canonical(before.history)===canonical(current.history),allHistorySignaturesSHA256:sha(canonical(current.files)),historySignatureSHA256:sha(canonical(current.history))};\n writeFileSync(join(root,'installation_history_after_receipt.json'),JSON.stringify(receipt,null,2)+'\\n');console.log(JSON.stringify(receipt));\n assert(receipt.allHistoryDigestsAndNanosecondIdentitiesUnchanged&&receipt.historyEntryFileUnchanged,'History evidence differs; preserve the records and report counts');\n}\n"
+  }
+}
