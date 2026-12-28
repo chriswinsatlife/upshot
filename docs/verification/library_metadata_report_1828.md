@@ -5,9 +5,9 @@ approval_status: task authorized; document not individually reviewed
 
 # Library Metadata Repair
 
-Environment report 1828 remains open, with installation paused until native verification and a comparison of actual searchable terms establish the corrected candidate's behavior.
+Environment report 1828 remains open. Native migration, query semantics, repeated application behavior, and live Quick Look and Annotate execution passed. Focused visible-Library query verification, corrected signing, installation, and installed-app evidence remain pending.
 
-Following rejection of the earlier decision under the human timing requirement, Astra's reassessment permits implementation and isolated verification to resume; the revised code remains unverified and uninstalled.
+Implementation and isolated verification resumed after Astra's reassessment. The verification results below cover the corrected candidate, which remains uninstalled.
 
 Astra's subsequent assessment rejects the 45 deferred losses and requires preserving every prior indexed field separately until that field has a source-validated, durably saved replacement. Withdrawal for targeted captures is acceptable only with substantiated source invalidation; the edit flag alone does not establish when editing occurred. The revised implementation separates indexed fields and "Library" display forms, tracks authoritative replacements, retains outstanding history alongside current OCR, and guards stale queued reads. It records concrete recognition reasons without treating uncertain timing as proof of a later edit. These additions require new native execution, a revised counts-only audit, and application verification. Installation remains paused.
 
@@ -30,6 +30,12 @@ The filtered-selection repeat passed both live actions. Quick Look and Annotate 
 Quick Look exposed the expected text accessibility value during the stable-window repeat. The following selection accepted a one-result count while that result still belonged to the preceding query. The gate now requires exactly one result bearing the requested capture name. The full native action sequence is queued again with that gate and unchanged behavioral and image-integrity assertions. Application termination, preference restoration, and original-display restoration completed after the failed repeat.
 
 The complete repeat with the requested-name gate passed both actions, every recognition-count and image-integrity assertion, and restoration. Native images now show “ORIGINAL CAPTURE” in both [Quick Look](library_metadata_report_1828/library-quick-look/library-quick-look.png) and [Upshot Annotate](library_metadata_report_1828/library-annotate/library-annotate.png); both were inspected at their captured scale. The images and exact dimensions are retained with the other verification evidence. A focused live Library query run remains queued to observe old-text result removal and retention of current text, names, and outstanding historical titles through the visible search field.
+
+## Installation Candidate
+
+Release compilation produced build 1798425132 with the regular application identifier and update support enabled. Archive integrity passed, and its SHA-256 matched after transfer. The rented build products were removed after archiving. The [build receipt](library_metadata_report_1828/candidate_build_receipt.json) identifies the candidate archive.
+
+The first admitted local signing attempt stopped before notarization because its default designated requirement differed from the installed Xcode-export requirement. Nothing was uploaded or installed. The signing procedure now explicitly preserves the installed requirement, retains strict equality and entitlement comparisons, and additionally verifies the candidate against that requirement. It removes only its own incomplete, unnotarized signing output before repeating. Operations Lead requires the pending visible-Library query to pass before admitting the signing repeat. The installed app remains build 1798383853.
 
 ## Preserved Data
 

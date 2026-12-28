@@ -1,0 +1,16 @@
+{
+  "review_status": "build and transfer verified; installation pending",
+  "approval_status": "task authorized",
+  "build": "1798425132",
+  "identifier": "co.chrisyork.upshot",
+  "archiveSHA256": "7374548a1fb276ba3b6ceaaccdb019321b72df5244f2ea21b52797a0894bece0",
+  "buildExecution": "0263736cfc0f75a8c2be32042018f5d2",
+  "archiveIntegrityVerified": true,
+  "transferredSHA256Verified": true,
+  "remoteBuildProductsRemoved": true,
+  "installedBuild": "1798383853",
+  "candidateInstalled": false,
+  "signingAttempt": "f2c0b34c00173b6ac07c226201842ebd",
+  "signingAttemptStoppedBeforeNotarization": true,
+  "signingRepairPendingLiveQueryPass": true
+}
