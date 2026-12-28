@@ -8,9 +8,9 @@
     "runtime": "8da1c4f753de6351343b18deb177e2d5",
     "visibleSearch": "dc8feeaf0370b5533ab31af051b2196d",
     "nativeStates": "b943f7086c422accf1ce98af7f22da61",
-    "performance": "cancelled_before_repair",
+    "performance": "06ee479239ae6a616335187fe45cb595",
     "results": "pending_automatic_delivery",
-    "unsignedCandidate": "cancelled_before_repair",
+    "unsignedCandidate": "c5c6acfc4b5226ee0f66de908a11a535",
     "recovery": "9267988cb18d6a7e64b2a6d7b9e0edea",
     "failedStartupRestoration": "909b7ccfbd1b33139b8bbb9405f3f318",
     "temporaryTimingApplicationPreparation": "b34358ac2977887fdcedffb1d5eabbe7"
@@ -36,5 +36,5 @@
     "analysisEnabledAfterReturn": false,
     "requiresOperationsLeadAdmission": true
   },
-  "performanceDecision": "awaiting_Operations_Lead"
+  "performanceDecision": "accepted_by_Operations_Lead_for_disposable_timing_copies"
 }

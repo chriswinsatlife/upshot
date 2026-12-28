@@ -1,0 +1,9 @@
+{
+  "generatedLogRecords": 500,
+  "quotedAndEscapedFieldsPreserved": true,
+  "missingNonfiniteAndNegativeDurationsRejected": true,
+  "everyObservedKeystrokeBudgetVerified": true,
+  "fiveMillisecondDifferenceAccepted": true,
+  "singleSixMillisecondDifferenceRejectedWithUnchangedAggregateMedians": true,
+  "nativePerformanceMeasurements": false
+}
