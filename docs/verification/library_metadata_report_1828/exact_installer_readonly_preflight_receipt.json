@@ -1,0 +1,17 @@
+{
+  "readOnlyPreflightPassed": true,
+  "installerSHA256": "23e8ebddf6a61709504fba566c5cad5823a866e72d8a1cd8c81373bf63d61cc3",
+  "statusThroughCLI": true,
+  "runningApplicationInspection": true,
+  "installedAndCandidatePlists": true,
+  "installedAndCandidateRequirementsAndEntitlements": true,
+  "installedAndCandidateStrictSignatureVerification": true,
+  "staplerAndGatekeeper": true,
+  "preferencesAndConfiguration": true,
+  "exactAuditedCaptureSelection": true,
+  "currentAndPreservedLogEvidence": true,
+  "firstAndRepeatedIdleGuards": true,
+  "productionMutationPerformed": false,
+  "job": "9d8406fd5bd9335d50a3ff8e9639bb1e",
+  "readinessRepairStillPending": true
+}
