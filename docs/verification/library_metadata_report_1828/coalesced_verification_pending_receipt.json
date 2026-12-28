@@ -5,15 +5,15 @@
   "jobs": {
     "linux": "e4f2291bebf527f0835da85086ac0af5",
     "builds": "dffe7eace667bcb168b8b37d29b0a49f",
-    "runtime": "d9eaa9b4d250916a1511ce55c7954491",
-    "visibleSearch": "255bce2af0bf13e54f9a71b4a9a289ba",
+    "runtime": "7ca34eab18c2a3505131d92873b902f7",
+    "visibleSearch": "0e564c40c3c23b5764b4c04776e7675f",
     "nativeStates": "b943f7086c422accf1ce98af7f22da61",
     "performance": "cancelled_for_method_review",
     "results": "pending_automatic_delivery",
     "unsignedCandidate": "cancelled_for_method_review",
-    "recovery": "1a331752ecce5b43e57cfd5c4fc5c110",
-    "failedStartupRestoration": "d7a53aa9847d985a8f05c78dbd8477a6",
-    "temporaryTimingApplicationPreparation": "b34358ac2977887fdcedffb1d5eabbe7"
+    "recovery": "8f17833c6c330a0c2a1a7bf267cce54e",
+    "failedStartupRestoration": "ab6b751db942d8c1f3af5aad24115dea",
+    "temporaryTimingApplicationPreparation": "492e7358685d8e090eda437e892b79e2"
   },
   "signingAndInstallation": "paused",
   "sourceCopiesMatched": true,
@@ -41,5 +41,7 @@
   "linuxVerification": "passed",
   "linuxReceipt": "coalesced_linux_receipt.json",
   "developmentAndOptimizedBuilds": "passed",
-  "buildReceipt": "coalesced_build_receipt.json"
+  "buildReceipt": "coalesced_build_receipt.json",
+  "runtimeBehaviorReceipt": "coalesced_runtime_receipt.json",
+  "independentRestorationReceipt": "performance_native_preparation_receipt.json"
 }

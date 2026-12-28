@@ -58,12 +58,15 @@
   ],
   "stderrEmpty": true,
   "overlappingRequestsPerformedOneRecognition": true,
-  "cleanupLimitation": "The original defaults import merged extra keys; complete preference restoration is verified in a separately queued repeat.",
+  "cleanupLimitation": "The original run merged added preference keys. Independent recovery and failed-startup restoration have passed; the complete runtime sequence with strict restoration still awaits its result.",
   "completeRestorationJobs": {
-    "recovery": "1a331752ecce5b43e57cfd5c4fc5c110",
-    "failedStartupCleanup": "d7a53aa9847d985a8f05c78dbd8477a6",
-    "runtime": "d9eaa9b4d250916a1511ce55c7954491",
-    "visibleSearch": "255bce2af0bf13e54f9a71b4a9a289ba"
+    "recovery": "8f17833c6c330a0c2a1a7bf267cce54e",
+    "failedStartupCleanup": "ab6b751db942d8c1f3af5aad24115dea",
+    "runtime": "7ca34eab18c2a3505131d92873b902f7",
+    "visibleSearch": "0e564c40c3c23b5764b4c04776e7675f"
   },
-  "signingAndInstallation": "paused"
+  "signingAndInstallation": "paused",
+  "stdoutSHA256": "fb6f2a72cb705da1ead0195d068e8b24e4d14c350b3f585b78a89d4075a93d5c",
+  "independentRecoveryAndFailedStartupRestorationVerified": true,
+  "independentRestorationReceipt": "performance_native_preparation_receipt.json"
 }
