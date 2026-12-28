@@ -30,7 +30,7 @@ final class CaptureLibraryIndex {
         }
         return result
     }
-    @ObservationIgnored private var deferredRequests: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var deferredRequests: [String: Task<Bool, Never>] = [:]
 
     private(set) var revision = 0
 
@@ -229,10 +229,17 @@ final class CaptureLibraryIndex {
     @discardableResult
     func analyzeDeferredCapture(_ id: String) async -> Bool {
         await ensureLoaded()
-        if let request = deferredRequests[id] {
-            await request.value
-            return true
+        if let request = deferredRequests[id] { return await request.value }
+        guard deferredAnalyses[id] != nil else { return false }
+        let request = Task {
+            defer { deferredRequests[id] = nil }
+            return await performDeferredCaptureRead(id)
         }
+        deferredRequests[id] = request
+        return await request.value
+    }
+
+    private func performDeferredCaptureRead(_ id: String) async -> Bool {
         if let record = deferredAnalyses[id] {
             let validated = await store.validateSources(current: [:], deferred: [id: record])
             if deferredAnalyses[id] == record { deferredAnalyses[id] = validated.deferred[id] }
@@ -248,63 +255,58 @@ final class CaptureLibraryIndex {
             CaptureLibraryModel.shared.refresh()
             return false
         }
-        let request = Task {
-            defer { deferredRequests[id] = nil }
-            if latestItems == nil { await CaptureLibraryModel.shared.ensureItemsLoaded() }
-            guard let item = latestItemsByID[id],
-                  let expectedIdentity = deferredAnalyses[id]?.deferredAnalysis?.identity else { return }
-            if deferredAnalyses[id]?.deferredAnalysis?.historicalSearch != nil || deferredAnalyses[id]?.deferredAnalysis?.automaticRecognitionState != nil {
-                await updateHistoricalAttempt(id, state: .running)
-                let deferred = deferredAnalyses[id]?.deferredAnalysis
-                guard (deferred?.automaticRecognitionState ?? deferred?.historicalSearch?.state) == .running else { return }
-            }
-            readingCaptureIDs.insert(id)
-            defer { readingCaptureIDs.remove(id) }
-            let work = Task.detached(priority: .userInitiated) {
-                await CaptureLibraryAnalyzer.read(item, previous: nil)
-            }
-            guard let result = await work.value, result.analysis.textRecognitionNeedsRetry != true else {
-                await updateHistoricalAttempt(id, state: .failed)
-                return
-            }
-            let matchesSource = await Task.detached(priority: .utility) {
-                expectedIdentity.matchesSource(at: item.fileURL, pixelFingerprint: result.analysis.pixelFingerprint)
-                    && result.analysis.matchesSource(at: item.fileURL)
-            }.value
-            guard matchesSource,
-                  ScreenshotHistoryStore.shared.items.contains(where: {
-                      $0.id.uuidString == id && $0.url.standardizedFileURL == item.fileURL.standardizedFileURL
-                        && (deferredAnalyses[id]?.deferredAnalysis?.historicalSearch == nil || !$0.hasEdits)
-                  }),
-                  ScreenshotMetadataWriter.fingerprint(at: item.fileURL) == result.analysis.fingerprint else {
-                deferredAnalyses[id] = nil
-                revision &+= 1
-                CaptureSearchCoordinator.scheduleSync()
-                CaptureLibraryModel.shared.refresh()
-                return
-            }
-            var accepted = result.analysis
-            accepted.historicalSearch = deferredAnalyses[id]?.deferredAnalysis?.historicalSearch
-            accepted.historicalSearch?.state = .completed
-            accepted.retireHistoricalFields(accepted.authoritativeSearchFields ?? [])
-            guard await store.save(accepted, featurePrint: result.featurePrint) else {
-                await updateHistoricalAttempt(id, state: .failed)
-                return
-            }
-            deferredAnalyses[id] = nil
-            analyses[id] = accepted
-            revision &+= 1
-            CaptureLibraryModel.shared.indexDidChange(changed: [id])
-            CaptureSearchCoordinator.scheduleSync()
-            if result.analysis.classifier != .model, !result.analysis.modelDeclined,
-               CaptureLibraryAnalyzer.isModelAvailable, isDueForSorting(item) {
-                sortQueue.append(item)
-                updateCounts()
-                if runner == nil { runner = Task { await drain() } }
-            }
+        if latestItems == nil { await CaptureLibraryModel.shared.ensureItemsLoaded() }
+        guard let item = latestItemsByID[id],
+              let expectedIdentity = deferredAnalyses[id]?.deferredAnalysis?.identity else { return true }
+        if deferredAnalyses[id]?.deferredAnalysis?.historicalSearch != nil || deferredAnalyses[id]?.deferredAnalysis?.automaticRecognitionState != nil {
+            await updateHistoricalAttempt(id, state: .running)
+            let deferred = deferredAnalyses[id]?.deferredAnalysis
+            guard (deferred?.automaticRecognitionState ?? deferred?.historicalSearch?.state) == .running else { return true }
         }
-        deferredRequests[id] = request
-        await request.value
+        readingCaptureIDs.insert(id)
+        defer { readingCaptureIDs.remove(id) }
+        let work = Task.detached(priority: .userInitiated) {
+            await CaptureLibraryAnalyzer.read(item, previous: nil)
+        }
+        guard let result = await work.value, result.analysis.textRecognitionNeedsRetry != true else {
+            await updateHistoricalAttempt(id, state: .failed)
+            return true
+        }
+        let matchesSource = await Task.detached(priority: .utility) {
+            expectedIdentity.matchesSource(at: item.fileURL, pixelFingerprint: result.analysis.pixelFingerprint)
+                && result.analysis.matchesSource(at: item.fileURL)
+        }.value
+        guard matchesSource,
+              ScreenshotHistoryStore.shared.items.contains(where: {
+                  $0.id.uuidString == id && $0.url.standardizedFileURL == item.fileURL.standardizedFileURL
+                    && (deferredAnalyses[id]?.deferredAnalysis?.historicalSearch == nil || !$0.hasEdits)
+              }),
+              ScreenshotMetadataWriter.fingerprint(at: item.fileURL) == result.analysis.fingerprint else {
+            deferredAnalyses[id] = nil
+            revision &+= 1
+            CaptureSearchCoordinator.scheduleSync()
+            CaptureLibraryModel.shared.refresh()
+            return true
+        }
+        var accepted = result.analysis
+        accepted.historicalSearch = deferredAnalyses[id]?.deferredAnalysis?.historicalSearch
+        accepted.historicalSearch?.state = .completed
+        accepted.retireHistoricalFields(accepted.authoritativeSearchFields ?? [])
+        guard await store.save(accepted, featurePrint: result.featurePrint) else {
+            await updateHistoricalAttempt(id, state: .failed)
+            return true
+        }
+        deferredAnalyses[id] = nil
+        analyses[id] = accepted
+        revision &+= 1
+        CaptureLibraryModel.shared.indexDidChange(changed: [id])
+        CaptureSearchCoordinator.scheduleSync()
+        if result.analysis.classifier != .model, !result.analysis.modelDeclined,
+           CaptureLibraryAnalyzer.isModelAvailable, isDueForSorting(item) {
+            sortQueue.append(item)
+            updateCounts()
+            if runner == nil { runner = Task { await drain() } }
+        }
         return true
     }
 
