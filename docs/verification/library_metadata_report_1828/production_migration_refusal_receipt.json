@@ -1,0 +1,16 @@
+{
+  "passed": true,
+  "originalSourceRevision": "a2f0278100bb5b5051bf470b1dbefc6abb3da06d",
+  "initialSelectedCaptures": 41,
+  "changedEditStatesAfterStop": 1,
+  "verifiedBackupsBeforeRefusal": true,
+  "refusalReasonCode": "audited_inputs_changed_before_selection",
+  "applicationSwapped": false,
+  "migrationListCreated": false,
+  "applicationUnchanged": true,
+  "indexUnchangedBeforeRestart": true,
+  "originalApplicationRestarted": true,
+  "externalHistoryChangeRetained": true,
+  "allImageFilesAndDatesUnchanged": true,
+  "analysisRemainedDisabled": true
+}

@@ -1,5 +1,5 @@
 {
-  "status": "waiting_for_refusal_application_sequence",
+  "status": "ready_for_operations_lead_package_review",
   "approval": {
     "signingAllowed": false,
     "installationAllowed": false
@@ -228,7 +228,7 @@
   "oldApplicationBackupPreserved": true,
   "firstLaunchAcceptedByOperationsLead": true,
   "migrationBlock": {
-    "status": "open",
+    "status": "preinstallation_evidence_complete",
     "required": [
       "Create the exact audited migration list in the installer after the application stops and a fresh index backup is verified",
       "Run unchanged-source loadAll against two copied live indexes with and without that list, with all original data preserved",
@@ -311,10 +311,13 @@
       "realInputsUnchanged": true
     },
     "refusalAfterStop": {
-      "status": "pending",
+      "status": "done",
       "job": "263e94b7a0941e9e9d2ececdb3008a6f",
       "originalApplicationSource": "a2f0278100bb5b5051bf470b1dbefc6abb3da06d",
-      "scope": "Changed history edit state after stop; refuse before swap or list creation and restart the original application unchanged."
+      "scope": "Changed history edit state after stop; refuse before swap or list creation and restart the original application unchanged.",
+      "passed": true,
+      "receipt": "production_migration_refusal_receipt.json",
+      "cleanupReceipt": "production_migration_refusal_cleanup_receipt.json"
     },
     "installationEvidenceValidation": {
       "passed": true,
@@ -340,6 +343,19 @@
         "previousSHA256": "dd9c58ab815034c4b4a935c373fd106a78772887dde82583d24f07150fd8b7a4",
         "currentSHA256": "bd7f110dd2fd2c4b6abf8f4c0ce6b14bd381929a29c251787ff14fca88fcc9fd"
       }
-    ]
+    ],
+    "reconstructedFinalProgramsExactly": true
+  },
+  "postAcceptancePrivateCleanup": {
+    "pending": true,
+    "preserveThroughInstallation": [
+      "Latest defining 41-capture receipt",
+      "production_migration/private_audit.json"
+    ],
+    "removeAfterAcceptance": [
+      "private_selection_*.json and paired stderr files",
+      "Superseded private audit copies"
+    ],
+    "preserveOriginalBackups": true
   }
 }

@@ -113,14 +113,15 @@
     },
     {
       "name": "Refused installation restarts the unchanged original application",
-      "status": "pending",
+      "status": "done",
       "job": "263e94b7a0941e9e9d2ececdb3008a6f",
-      "scope": "Changed history edit state after stop; refuse before swap or list creation and restart the original application unchanged."
+      "scope": "Changed history edit state after stop; refuse before swap or list creation and restart the original application unchanged.",
+      "receipt": "production_migration_refusal_receipt.json"
     }
   ],
   "applicationSourceChanged": false,
   "packageApproved": false,
-  "prePackageNativeEvidenceComplete": false,
+  "prePackageNativeEvidenceComplete": true,
   "firstLaunchReviewPending": false,
-  "prePackageComplete": false
+  "prePackageComplete": true
 }
