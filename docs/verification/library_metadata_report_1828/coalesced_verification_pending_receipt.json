@@ -1,0 +1,36 @@
+{
+  "status": "pending_execution_results",
+  "sourceRevision": "f61de9b09b0655189f44b21dcb235cf49037d5ea",
+  "sourceIndexSHA256": "b1c2145bc1fe3c699c9d974292e1d36ab65621fdb96f6b8603f4f506d5d3d998",
+  "jobs": {
+    "linux": "e4f2291bebf527f0835da85086ac0af5",
+    "builds": "dffe7eace667bcb168b8b37d29b0a49f",
+    "runtime": "8da1c4f753de6351343b18deb177e2d5",
+    "visibleSearch": "dc8feeaf0370b5533ab31af051b2196d",
+    "nativeStates": "b943f7086c422accf1ce98af7f22da61",
+    "performance": "3cfe5da43de2b12823c53a13ddc21afd",
+    "results": "pending_automatic_delivery",
+    "unsignedCandidate": "5384c5b50927a83ff444af3d03f747f9"
+  },
+  "signingAndInstallation": "paused",
+  "sourceCopiesMatched": true,
+  "releaseBuildRequires": [
+    "repeated_runtime",
+    "visible_search",
+    "native_states",
+    "native_performance"
+  ],
+  "installationPreparation": {
+    "executed": false,
+    "syntaxParsed": true,
+    "scriptSHA256": "4e27481bbcf416e13f38cf339038312dbee973aa7f4d01ee2d5d265c08073209",
+    "signingScriptSHA256": "5e753b5edf4a04fdf5aa04c0d22ab6294d500766f32848a1a554ed52368d785c",
+    "applicationBackup": "Application Support/Upshot/Application Backups/build_1798383853_before_<candidate_build>_report_1828/Upshot.app",
+    "indexBackup": "Application Support/Upshot/Library Index Backups/report_1828_before_build_<candidate_build>/Library Index",
+    "returnPreservesPostCandidateIndex": true,
+    "historyReplaced": false,
+    "analysisEnabledAfterInstall": true,
+    "analysisEnabledAfterReturn": false,
+    "requiresOperationsLeadAdmission": true
+  }
+}
