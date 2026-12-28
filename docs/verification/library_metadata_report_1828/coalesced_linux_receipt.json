@@ -1,0 +1,25 @@
+{
+  "status": "passed",
+  "job": "e4f2291bebf527f0835da85086ac0af5",
+  "sourceRevision": "f61de9b09b0655189f44b21dcb235cf49037d5ea",
+  "sourceIndexSHA256": "b1c2145bc1fe3c699c9d974292e1d36ab65621fdb96f6b8603f4f506d5d3d998",
+  "exitCode": 0,
+  "coverage": {
+    "allSwiftSyntaxParsed": true,
+    "screenshotSaveTransactions": [
+      "commit",
+      "rollback",
+      "new_file_cleanup",
+      "staging_failure",
+      "annotation_removal"
+    ],
+    "editorAssertions": 361,
+    "renderSourceFiles": 56,
+    "generatedSourceParity": true
+  },
+  "stdoutSHA256": "814bd0bcac88af928279470f1767846f316d36edc1c563e12eb47c7841774e6c",
+  "stderrSHA256": "3de6eac508a2c95104515ce73ea083bee1cd133381ccb940427ace0d5731e9d6",
+  "stderrContainsEnvironmentSetup": true,
+  "nativeApplicationVerification": false,
+  "performanceAcceptance": false
+}
