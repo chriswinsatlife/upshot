@@ -1,0 +1,49 @@
+{
+  "status": "passed",
+  "job": "b75b825d191631f7c59d3301804f78a4",
+  "sourceRevision": "f61de9b09b0655189f44b21dcb235cf49037d5ea",
+  "exitCode": 0,
+  "result": {
+    "nativeForcedCrashRecovery": true,
+    "alreadyEditedStartup": true,
+    "unchangedImageReturnExport": true,
+    "analysisOffRecognitions": 1,
+    "automatic": {
+      "ocr": 3,
+      "writes": 0
+    },
+    "afterInvalidation": {
+      "ocr": 0,
+      "writes": 0
+    },
+    "finalStart": {
+      "ocr": 0,
+      "writes": 0
+    },
+    "sharedOverlappingRequests": 2,
+    "searchDuringRequest": true,
+    "recoverableAppRefreshFailure": true,
+    "cliFiltersAndHistoricalProvenance": true,
+    "explicitFailedAttempts": 2,
+    "historicalSearchPreserved": true,
+    "metadataUnchangedDuringMigration": true,
+    "generatedImagesAccountedFor": 10,
+    "deliberateImageReplacement": 1,
+    "deliberateImageRemoval": 1,
+    "deliberateOwnershipReplacement": 1
+  },
+  "cleanup": {
+    "applicationStopped": true,
+    "configurationRestored": true,
+    "defaultsRestored": true
+  },
+  "stdoutSHA256": "f81486121d8cdfa3c67f2e2830922054a6507cf118fa3ecf0625da20f41bab45",
+  "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "scope": {
+    "crashRecovery": "Forced termination after a durably saved deferred result; saved text remains after restart.",
+    "editedStartup": "A unique old-only probe matches before editing and is absent on startup after pixel revision and hasEdits. Direct current-source OCR returns the edited text before and after the crash.",
+    "exports": "The image-return JPEG is byte-identical before and after migration and multiple restarts for an unchanged source.",
+    "directCurrentSourceReads": "Two deliberate edited-capture OCR requests are separate from indexed-recognition event counts."
+  },
+  "productionInstalledRuntimeVerified": false
+}

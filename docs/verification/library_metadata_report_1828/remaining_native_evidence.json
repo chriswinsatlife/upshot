@@ -21,7 +21,7 @@
     },
     {
       "name": "Crash recovery",
-      "status": "open",
+      "status": "done",
       "job": "b75b825d191631f7c59d3301804f78a4",
       "scope": "A previously saved deferred result and current source reads remain correct after forced termination and restart."
     },
@@ -39,7 +39,7 @@
     },
     {
       "name": "Unchanged exports",
-      "status": "open",
+      "status": "done",
       "job": "b75b825d191631f7c59d3301804f78a4",
       "scope": "Byte equality of image-return JPEG before and after migration/restart, with source image digest preservation."
     },
@@ -51,7 +51,7 @@
     },
     {
       "name": "Startup of already edited captures",
-      "status": "open",
+      "status": "done",
       "job": "b75b825d191631f7c59d3301804f78a4",
       "scope": "Unique prior OCR probe matches before the closed-app edit and is absent on restart; on-demand current OCR is correct before and after forced termination. This direct read is separate from saved deferred analysis."
     },
