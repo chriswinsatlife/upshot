@@ -146,6 +146,8 @@ final class CaptureLibraryModel {
     @ObservationIgnored private var searchTask: Task<Void, Never>?
     @ObservationIgnored private var visibleIndices: [String: Int] = [:]
     @ObservationIgnored private var itemsByID: [String: CaptureLibraryItem] = [:]
+    @ObservationIgnored private var validatedAnalyses: [String: CaptureAnalysis] = [:]
+    @ObservationIgnored private var validatedHistoricalSearch: [String: CaptureHistoricalSearch] = [:]
     @ObservationIgnored private var renderItemOverrides: [String: CaptureLibraryItem] = [:]
 
     @ObservationIgnored private var corpus: [String: String] = [:]
@@ -240,18 +242,22 @@ final class CaptureLibraryModel {
             } onCancel: { scan.cancel() }
             guard !Task.isCancelled else { return }
             let result = renderItemOverrides.isEmpty ? scanned : scanned.map(applyingRenderOverride)
+            await CaptureLibraryIndex.shared.refreshSourceValidation()
+            guard !Task.isCancelled else { return }
             items = result
             itemsByID = Dictionary(result.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            CaptureLibraryIndex.shared.sync(result)
+            updateAnalysisSnapshot()
             screenshotCount = result.lazy.filter { !$0.isVideo }.count
             updateFacets()
             updateVisibleItems()
             rebuildCorpus(changed: [])
             isLoading = false
-            CaptureLibraryIndex.shared.sync(result)
         }
     }
 
     func indexDidChange(changed: Set<String>) {
+        updateAnalysisSnapshot()
         updateFacets()
         rebuildCorpus(changed: changed)
         if case .category = scope { updateVisibleItems() }
@@ -264,7 +270,7 @@ final class CaptureLibraryModel {
         corpusTask?.cancel()
         let analyses = validatedAnalyses
         let live = Set(items.map(\.id))
-        let historical = CaptureLibraryIndex.shared.historicalSearch
+        let historical = validatedHistoricalSearch
         let stale = items.filter { corpusItems[$0.id] != $0 || corpus[$0.id] == nil || pendingCorpusIDs.contains($0.id) }
         guard !stale.isEmpty || corpus.count != live.count else { return }
         corpusTask = Task {
@@ -284,12 +290,13 @@ final class CaptureLibraryModel {
         }
     }
 
-    private var validatedAnalyses: [String: CaptureAnalysis] {
+    private func updateAnalysisSnapshot() {
         var result: [String: CaptureAnalysis] = [:]
         for item in items {
             if let analysis = CaptureLibraryIndex.shared.analysis(for: item) { result[item.id] = analysis }
         }
-        return result
+        validatedAnalyses = result
+        validatedHistoricalSearch = CaptureLibraryIndex.shared.historicalSearch
     }
 
     private func updateFacets() {
@@ -330,7 +337,7 @@ final class CaptureLibraryModel {
         let tokens = CaptureLibrarySearch.tokens(searchText)
         let analyses = validatedAnalyses
         let invalidAnalysisIDs = Set(CaptureLibraryIndex.shared.analyses.keys).subtracting(analyses.keys)
-        let historical = CaptureLibraryIndex.shared.historicalSearch
+        let historical = validatedHistoricalSearch
         let scoped = items.filter { item in
             switch scope ?? .kind(.all) {
             case .kind(let filter): filter == .all || (filter == .recordings ? item.isVideo : !item.isVideo)
@@ -458,6 +465,7 @@ extension CaptureLibraryModel {
         scope = .kind(.all)
         items = fixtureItems
         itemsByID = Dictionary(uniqueKeysWithValues: fixtureItems.map { ($0.id, $0) })
+        updateAnalysisSnapshot()
         renderItemOverrides = itemsByID
         screenshotCount = fixtureItems.filter { !$0.isVideo }.count
         updateFacets()

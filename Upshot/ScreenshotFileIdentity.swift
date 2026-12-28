@@ -14,6 +14,19 @@ nonisolated struct ScreenshotFileIdentity: Codable, Sendable, Equatable {
         Double(modifiedSeconds) + Double(modifiedNanoseconds) / 1_000_000_000
     }
 
+    func hasSameContentAttributes(as other: Self) -> Bool {
+        device == other.device && inode == other.inode && size == other.size
+            && modifiedSeconds == other.modifiedSeconds && modifiedNanoseconds == other.modifiedNanoseconds
+    }
+
+    func matchesSource(at url: URL, pixelFingerprint: String?) -> Bool {
+        guard let current = Self.read(url), hasSameContentAttributes(as: current) else { return false }
+        guard current != self, let pixelFingerprint else { return true }
+        guard CaptureImageFingerprint.pixels(at: url) == pixelFingerprint,
+              let after = Self.read(url), current.hasSameContentAttributes(as: after) else { return false }
+        return after == current || CaptureImageFingerprint.pixels(at: url) == pixelFingerprint
+    }
+
     static func read(_ url: URL) -> Self? {
         var value = stat()
         guard lstat(url.path, &value) == 0, value.st_mode & S_IFMT == S_IFREG else { return nil }
@@ -40,6 +53,7 @@ nonisolated struct CaptureHistoricalSearch: Codable, Sendable, Equatable {
     var observedIdentity: ScreenshotFileIdentity?
     var indexedFields: [String: String]?
     var libraryFields: [String: String]?
+    var pixelFingerprint: String?
 
     var fields: [String: String] { indexedFields ?? (text.isEmpty ? [:] : ["ocr_text": text]) }
     var fieldNames: [String] { fields.keys.sorted() }

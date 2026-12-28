@@ -50,7 +50,7 @@ nonisolated struct CaptureAnalysisRepair {
         if let historical = analysis.historicalSearch {
             guard let row = history[analysis.id], row.hasEdits != true,
                   historyDirectory.appendingPathComponent(row.fileName).standardizedFileURL == URL(fileURLWithPath: originalPath).standardizedFileURL,
-                  ScreenshotFileIdentity.read(URL(fileURLWithPath: originalPath)) == historical.observedIdentity else { return .needsRecognition(reason: "historical_identity_or_ownership_invalid") }
+                  historical.observedIdentity?.matchesSource(at: URL(fileURLWithPath: originalPath), pixelFingerprint: analysis.pixelFingerprint) == true else { return .needsRecognition(reason: "historical_identity_or_ownership_invalid") }
         }
         let imageURL = URL(fileURLWithPath: originalPath)
         guard let identity = ScreenshotFileIdentity.read(imageURL),
@@ -62,12 +62,23 @@ nonisolated struct CaptureAnalysisRepair {
                     return .needsRecognition(reason: "deferred_ownership_invalid")
                 }
             }
-            return identity == deferred.identity ? .deferred(analysis) : .needsRecognition(reason: "deferred_source_identity_changed")
+            guard deferred.identity.matchesSource(at: imageURL, pixelFingerprint: analysis.pixelFingerprint) else {
+                return .needsRecognition(reason: "deferred_source_identity_changed")
+            }
+            var updated = analysis
+            updated.deferredAnalysis?.identity = identity
+            updated.deferredAnalysis?.historicalSearch?.observedIdentity = identity
+            return .deferred(updated)
         }
         if let expected = analysis.sourceIdentity ?? analysis.metadataRepair?.inferredIdentity, expected != identity {
-            guard let pixelFingerprint = analysis.pixelFingerprint,
-                  CaptureImageFingerprint.pixels(at: imageURL) == pixelFingerprint,
-                  ScreenshotFileIdentity.read(imageURL) == identity else { return .needsRecognition(reason: "source_identity_or_pixels_changed") }
+            let unchanged: Bool
+            if expected.hasSameContentAttributes(as: identity) {
+                unchanged = expected.matchesSource(at: imageURL, pixelFingerprint: analysis.pixelFingerprint)
+            } else {
+                unchanged = analysis.pixelFingerprint.map { CaptureImageFingerprint.pixels(at: imageURL) == $0 } == true
+                    && ScreenshotFileIdentity.read(imageURL) == identity
+            }
+            guard unchanged else { return .needsRecognition(reason: "source_identity_or_pixels_changed") }
             var updated = analysis
             updated.sourceIdentity = identity
             updated.fingerprint = fingerprint
@@ -111,12 +122,10 @@ nonisolated struct CaptureAnalysisRepair {
         }
         let expectedMethod = imageURL.pathExtension.lowercased() == "png" ? "png_lossless_reencode" : "lossless_copy"
         let expectedOCR = analysis.text.isEmpty ? "false" : "true"
-        let changedMilliseconds = (Double(identity.changedSeconds) * 1000 + Double(identity.changedNanoseconds) / 1_000_000).rounded()
         guard event.fields["capture_id"] == analysis.id,
               event.fields["method"] == expectedMethod,
               event.fields["xmp_capture_id_verified"] == "true",
               event.fields["has_ocr"] == expectedOCR,
-              changedMilliseconds <= (event.time.timeIntervalSince1970 * 1000).rounded(),
               !candidates.contains(where: { $0.time >= savedAt && $0.name != "screenshot_file_metadata_written" }),
               !candidates.contains(where: { $0.time > event.time && $0.fields["capture_id"] == analysis.id }) else {
             return deferAnalysis(analysis, identity: identity, savedAt: savedAt, reason: "conflicting_write_provenance")
@@ -130,6 +139,8 @@ nonisolated struct CaptureAnalysisRepair {
         var repaired = analysis
         repaired.metadataRepair = CaptureMetadataRepairProvenance(originalFingerprint: analysis.fingerprint,
             originalIndexSaveTime: savedAt, writeEventTime: event.time, inferredIdentity: identity)
+        repaired.sourceIdentity = identity
+        repaired.pixelFingerprint = CaptureImageFingerprint.pixels(at: imageURL)
         repaired.fingerprint = fingerprint
         return .inferred(repaired)
     }

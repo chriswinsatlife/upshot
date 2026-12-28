@@ -94,8 +94,9 @@ nonisolated enum CaptureHistoricalSearchMigration {
             guard !entry.fields.isEmpty, let row = history[id], row.hasEdits != true, !entry.hasEdits, entry.id == id,
                   URL(fileURLWithPath: entry.path).standardizedFileURL == historyDirectory.appendingPathComponent(row.fileName).standardizedFileURL else { continue }
             guard let identity = cohort?.identities[id],
-                  ScreenshotFileIdentity.read(historyDirectory.appendingPathComponent(row.fileName)) == identity else { continue }
-            result[id] = (identity, entry.text, entry.state)
+                  let current = ScreenshotFileIdentity.read(historyDirectory.appendingPathComponent(row.fileName)),
+                  identity.hasSameContentAttributes(as: current) else { continue }
+            result[id] = (current, entry.text, entry.state)
         }
         return result
     }

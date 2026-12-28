@@ -43,13 +43,17 @@ nonisolated struct CaptureSearchRecord: Sendable {
     var historicalSearchState: String?
     var historicalSearchFields: [String: String]?
     var validationIdentity: ScreenshotFileIdentity?
+    var validationPixelFingerprint: String?
 
     func addingHistoricalSearch(_ historical: CaptureHistoricalSearch?) -> Self {
         var record = self
         record.historicalSearchText = historical?.text
         record.historicalSearchState = historical?.provenance
         record.historicalSearchFields = historical?.fields
-        if let historical { record.validationIdentity = historical.observedIdentity }
+        if let historical {
+            record.validationIdentity = historical.observedIdentity
+            record.validationPixelFingerprint = historical.pixelFingerprint
+        }
         return record
     }
 
@@ -67,6 +71,7 @@ nonisolated struct CaptureSearchRecord: Sendable {
         record.colors = analysis?.colors ?? []
         record.imageLabels = analysis?.imageLabels ?? []
         record.validationIdentity = analysis?.sourceIdentity ?? analysis?.metadataRepair?.inferredIdentity
+        record.validationPixelFingerprint = analysis?.pixelFingerprint
         return record
     }
 
@@ -203,9 +208,16 @@ actor CaptureSearchDatabase {
     private var currentViewReady = false
     private var queryFailed = false
     private var validatedFiles: [String: ScreenshotFileIdentity] = [:]
+    private var validatedPixels: [String: String] = [:]
 
     private var filesUnchanged: Bool {
-        validatedFiles.allSatisfy { ScreenshotFileIdentity.read(URL(fileURLWithPath: $0.key)) == $0.value }
+        for (path, expected) in validatedFiles {
+            let url = URL(fileURLWithPath: path)
+            guard expected.matchesSource(at: url, pixelFingerprint: validatedPixels[path]),
+                  let current = ScreenshotFileIdentity.read(url) else { return false }
+            if current != expected { validatedFiles[path] = current }
+        }
+        return true
     }
     func updateHistoricalState(id: String, state: CaptureHistoricalSearch.State) -> Bool {
         var succeeded = false
@@ -358,10 +370,12 @@ actor CaptureSearchDatabase {
         }
 
         let expected = records.compactMap { record in record.validationIdentity.map { (record.path, $0) } }
-        guard expected.allSatisfy({ ScreenshotFileIdentity.read(URL(fileURLWithPath: $0.0)) == $0.1 }) else { return false }
+        let pixels = Dictionary(records.compactMap { record in record.validationPixelFingerprint.map { (record.path, $0) } }, uniquingKeysWith: { first, _ in first })
+        guard expected.allSatisfy({ $0.1.matchesSource(at: URL(fileURLWithPath: $0.0), pixelFingerprint: pixels[$0.0]) }) else { return false }
         committed = exec("COMMIT;")
         if committed {
             validatedFiles = Dictionary(expected, uniquingKeysWith: { first, _ in first })
+            validatedPixels = pixels
             currentViewReady = true
         }
         return committed
@@ -963,7 +977,7 @@ enum CaptureSearchCoordinator {
                 recordingID = nil
                 packagePath = nil
             }
-            let analysis = analyses[libraryID].flatMap { item.isVideo || $0.matchesSource(at: item.url) ? $0 : nil }
+            let analysis = analyses[libraryID]
             let source = item.source
             records.append(CaptureSearchRecord(
                 id: item.id.uuidString,
@@ -1049,6 +1063,7 @@ enum CaptureSearchCoordinator {
     static func syncNow() async -> Bool {
         await CaptureLibraryIndex.shared.ensureLoaded()
         guard CaptureLibraryIndex.shared.isLoaded else { return false }
+        await CaptureLibraryIndex.shared.refreshSourceValidation()
         let records = snapshotRecords()
         return await CaptureSearchDatabase.shared.sync(records: records)
     }

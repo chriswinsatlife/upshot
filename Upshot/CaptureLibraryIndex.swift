@@ -12,16 +12,20 @@ final class CaptureLibraryIndex {
     private(set) var analyses: [String: CaptureAnalysis] = [:]
     private var deferredAnalyses: [String: CaptureAnalysis] = [:]
     var historicalSearch: [String: CaptureHistoricalSearch] {
+        let records = analyses.merging(deferredAnalyses, uniquingKeysWith: { _, deferred in deferred })
+            .filter { $0.value.historicalSearch != nil || $0.value.deferredAnalysis?.historicalSearch != nil }
+        guard !records.isEmpty else { return [:] }
+        let owners = Dictionary(ScreenshotHistoryStore.shared.items.map { ($0.id.uuidString, $0) }, uniquingKeysWith: { first, _ in first })
         var result: [String: CaptureHistoricalSearch] = [:]
-        for (id, analysis) in analyses.merging(deferredAnalyses, uniquingKeysWith: { _, deferred in deferred }) {
-            if let latestItems, !latestItems.contains(where: { $0.id == id }) { continue }
-            guard var historical = analysis.historicalSearch ?? analysis.deferredAnalysis?.historicalSearch,
-                  let identity = historical.observedIdentity ?? analysis.deferredAnalysis?.identity,
+        for (id, analysis) in records {
+            guard var historical = analysis.historicalSearch ?? analysis.deferredAnalysis?.historicalSearch else { continue }
+            if latestItems != nil, latestItemsByID[id] == nil { continue }
+            guard let identity = historical.observedIdentity ?? analysis.deferredAnalysis?.identity,
                   let separator = analysis.fingerprint.lastIndex(of: ":"),
-                  let owner = ScreenshotHistoryStore.shared.items.first(where: { $0.id.uuidString == id }), !owner.hasEdits,
-                  owner.url.standardizedFileURL == URL(fileURLWithPath: String(analysis.fingerprint[..<separator])).standardizedFileURL,
-                  ScreenshotFileIdentity.read(URL(fileURLWithPath: String(analysis.fingerprint[..<separator]))) == identity else { continue }
+                  let owner = owners[id], !owner.hasEdits,
+                  owner.url.standardizedFileURL == URL(fileURLWithPath: String(analysis.fingerprint[..<separator])).standardizedFileURL else { continue }
             historical.observedIdentity = identity
+            historical.pixelFingerprint = analysis.pixelFingerprint
             result[id] = historical
         }
         return result
@@ -43,6 +47,8 @@ final class CaptureLibraryIndex {
 
     @ObservationIgnored private(set) var isLoaded = false
     @ObservationIgnored private var latestItems: [CaptureLibraryItem]?
+    @ObservationIgnored private var latestItemsByID: [String: CaptureLibraryItem] = [:]
+    @ObservationIgnored private var skippedRecordIDs: Set<String> = []
     @ObservationIgnored private var readQueue: [CaptureLibraryItem] = []
     @ObservationIgnored private var sortQueue: [CaptureLibraryItem] = []
 
@@ -60,7 +66,7 @@ final class CaptureLibraryIndex {
     private init() {}
 
     func analysis(for item: CaptureLibraryItem) -> CaptureAnalysis? {
-        analyses[item.id].flatMap { item.isVideo || $0.matchesSource(at: item.fileURL) ? $0 : nil }
+        analyses[item.id].flatMap { item.isVideo || $0.fingerprint == item.thumbnailKey ? $0 : nil }
     }
 
     func isReadingText(for id: String) -> Bool {
@@ -101,11 +107,8 @@ final class CaptureLibraryIndex {
             defer { loadTask = nil }
             do {
             let loaded = try await store.loadAll()
-            analyses = loaded.current.filter { _, analysis in
-                guard analysis.sourceIdentity != nil || analysis.metadataRepair != nil,
-                      let separator = analysis.fingerprint.lastIndex(of: ":") else { return true }
-                return analysis.matchesSource(at: URL(fileURLWithPath: String(analysis.fingerprint[..<separator])))
-            }
+            analyses = loaded.current
+            skippedRecordIDs = await store.skippedRecordIDs
             deferredAnalyses = loaded.deferred
             auditedIdentities = loaded.cohort
             isLoaded = true
@@ -122,6 +125,24 @@ final class CaptureLibraryIndex {
         }
     }
 
+    func refreshSourceValidation() async {
+        guard isLoaded else { return }
+        let current = analyses
+        let deferred = deferredAnalyses
+        let validated = await store.validateSources(current: current, deferred: deferred)
+        var changed: Set<String> = []
+        for (id, original) in current where analyses[id] == original {
+            if validated.current[id] != original { analyses[id] = validated.current[id]; changed.insert(id) }
+        }
+        for (id, original) in deferred where deferredAnalyses[id] == original {
+            if validated.deferred[id] != original { deferredAnalyses[id] = validated.deferred[id]; changed.insert(id) }
+        }
+        if !changed.isEmpty {
+            revision &+= 1
+            CaptureLibraryModel.shared.indexDidChange(changed: changed)
+        }
+    }
+
     func settingsDidChange() {
         if let latestItems { sync(latestItems) }
     }
@@ -133,6 +154,7 @@ final class CaptureLibraryIndex {
 
     func sync(_ items: [CaptureLibraryItem]) {
         latestItems = items
+        latestItemsByID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         guard isLoaded else { load(); return }
         let live = Set(items.lazy.map(\.id))
 
@@ -157,19 +179,16 @@ final class CaptureLibraryIndex {
         var reads: [CaptureLibraryItem] = []
         var sorts: [CaptureLibraryItem] = []
         var unsortedExisting = 0
-        for item in items where item != inFlight && !unreadable.contains(item.thumbnailKey) {
+        for item in items where item != inFlight && !unreadable.contains(item.thumbnailKey) && !skippedRecordIDs.contains(item.id) {
             if deferredRequests[item.id] != nil { continue }
             if let deferred = deferredAnalyses[item.id]?.deferredAnalysis {
-                if ScreenshotFileIdentity.read(item.fileURL) == deferred.identity {
-                    if (deferred.automaticRecognitionState ?? deferred.historicalSearch?.state) == .pending { reads.append(item) }
-                    continue
-                }
-                deferredAnalyses[item.id] = nil
+                if (deferred.automaticRecognitionState ?? deferred.historicalSearch?.state) == .pending { reads.append(item) }
+                continue
             }
             let analysis = analyses[item.id] ?? unpublished[item.id]
             guard let analysis,
                   analysis.version == CaptureAnalysis.currentVersion,
-                  analysis.fingerprint == item.thumbnailKey, analysis.matchesSource(at: item.fileURL),
+                  analysis.fingerprint == item.thumbnailKey,
                   analysis.textRecognitionNeedsRetry != true,
                   analysis.textRecognitionNeedsRetry != nil || !analysis.lines.isEmpty else {
                 let previousPath = analysis.flatMap { record in
@@ -180,7 +199,7 @@ final class CaptureLibraryIndex {
                     "analysis_present": String(analysis != nil),
                     "version_current": String(analysis?.version == CaptureAnalysis.currentVersion),
                     "fingerprint_matches": String(analysis?.fingerprint == item.thumbnailKey),
-                    "source_matches": String(analysis?.matchesSource(at: item.fileURL) == true),
+                    "source_matches": String(analysis?.fingerprint == item.thumbnailKey),
                     "retry": analysis?.textRecognitionNeedsRetry.map(String.init) ?? "unknown",
                     "path_matches": String(previousPath == item.fileURL.path)
                 ])
@@ -214,12 +233,15 @@ final class CaptureLibraryIndex {
             await request.value
             return true
         }
+        if let record = deferredAnalyses[id] {
+            let validated = await store.validateSources(current: [:], deferred: [id: record])
+            if deferredAnalyses[id] == record { deferredAnalyses[id] = validated.deferred[id] }
+        }
         guard let record = deferredAnalyses[id] else { return false }
-        guard let deferred = record.deferredAnalysis,
+        guard record.deferredAnalysis != nil,
               let separator = record.fingerprint.lastIndex(of: ":"),
               let owner = ScreenshotHistoryStore.shared.items.first(where: { $0.id.uuidString == id }),
-              owner.url.standardizedFileURL == URL(fileURLWithPath: String(record.fingerprint[..<separator])).standardizedFileURL,
-              ScreenshotFileIdentity.read(owner.url) == deferred.identity else {
+              owner.url.standardizedFileURL == URL(fileURLWithPath: String(record.fingerprint[..<separator])).standardizedFileURL else {
             deferredAnalyses[id] = nil
             revision &+= 1
             CaptureSearchCoordinator.scheduleSync()
@@ -229,9 +251,8 @@ final class CaptureLibraryIndex {
         let request = Task {
             defer { deferredRequests[id] = nil }
             if latestItems == nil { await CaptureLibraryModel.shared.ensureItemsLoaded() }
-            guard let item = latestItems?.first(where: { $0.id == id }),
-                  let expectedIdentity = deferredAnalyses[id]?.deferredAnalysis?.identity,
-                  ScreenshotFileIdentity.read(item.fileURL) == expectedIdentity else { return }
+            guard let item = latestItemsByID[id],
+                  let expectedIdentity = deferredAnalyses[id]?.deferredAnalysis?.identity else { return }
             if deferredAnalyses[id]?.deferredAnalysis?.historicalSearch != nil || deferredAnalyses[id]?.deferredAnalysis?.automaticRecognitionState != nil {
                 await updateHistoricalAttempt(id, state: .running)
                 let deferred = deferredAnalyses[id]?.deferredAnalysis
@@ -246,7 +267,11 @@ final class CaptureLibraryIndex {
                 await updateHistoricalAttempt(id, state: .failed)
                 return
             }
-            guard ScreenshotFileIdentity.read(item.fileURL) == expectedIdentity,
+            let matchesSource = await Task.detached(priority: .utility) {
+                expectedIdentity.matchesSource(at: item.fileURL, pixelFingerprint: result.analysis.pixelFingerprint)
+                    && result.analysis.matchesSource(at: item.fileURL)
+            }.value
+            guard matchesSource,
                   ScreenshotHistoryStore.shared.items.contains(where: {
                       $0.id.uuidString == id && $0.url.standardizedFileURL == item.fileURL.standardizedFileURL
                         && (deferredAnalyses[id]?.deferredAnalysis?.historicalSearch == nil || !$0.hasEdits)
@@ -345,7 +370,7 @@ final class CaptureLibraryIndex {
                     accepted.pixelFingerprint = await Task.detached(priority: .utility) { CaptureImageFingerprint.pixels(at: fileURL) }.value
                 }
                 guard await store.save(accepted, featurePrint: result.featurePrint) else { continue }
-                if !item.isVideo, auditedIdentities[item.id] != accepted.sourceIdentity {
+                if !item.isVideo, accepted.sourceIdentity.map({ auditedIdentities[item.id]?.hasSameContentAttributes(as: $0) }) != true {
                     let payload = CaptureFileMetadataPayload(
                         captureID: item.id,
                         title: result.analysis.title ?? item.source?.windowTitle ?? item.name,
@@ -406,10 +431,8 @@ final class CaptureLibraryIndex {
         publishTask = nil
         guard !unpublished.isEmpty else { return }
         let changed = Set(unpublished.keys)
-        let validated = unpublished.filter { _, analysis in
-            guard analysis.sourceIdentity != nil || analysis.metadataRepair != nil,
-                  let separator = analysis.fingerprint.lastIndex(of: ":") else { return true }
-            return analysis.matchesSource(at: URL(fileURLWithPath: String(analysis.fingerprint[..<separator])))
+        let validated = unpublished.filter { id, analysis in
+            latestItemsByID[id].map { $0.isVideo || $0.thumbnailKey == analysis.fingerprint } ?? true
         }
         analyses.merge(validated) { _, new in new }
         unpublished = [:]
@@ -449,95 +472,153 @@ actor CaptureLibraryIndexStore {
         repairLogsDirectory = logsDirectory ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Upshot")
     }
 
+    private(set) var skippedRecordIDs: Set<String> = []
+
     func loadAll() throws -> (current: [String: CaptureAnalysis], deferred: [String: CaptureAnalysis], cohort: [String: ScreenshotFileIdentity]) {
         let manager = FileManager.default
+        skippedRecordIDs = []
         guard manager.fileExists(atPath: directory.path) else { return ([:], [:], [:]) }
         let files = try manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
             .filter { $0.lastPathComponent.range(of: #"^[a-f0-9]{32}\.json$"#, options: .regularExpression) != nil }
-        let priorRows = try CaptureHistoricalSearchMigration.previousRows(directory: directory)
-        if files.isEmpty {
-            guard !priorRows.values.contains(where: { $0.requiresAnalysis && manager.fileExists(atPath: $0.path) }) else {
-                throw CaptureHistoricalSearchMigration.Failure.incompleteImport
-            }
-            return ([:], [:], [:])
-        }
+        if files.isEmpty, !manager.fileExists(atPath: repairHistoryURL.path) { return ([:], [:], [:]) }
         _ = try JSONDecoder().decode([CaptureAnalysisRepair.HistoryEntry].self, from: Data(contentsOf: repairHistoryURL))
         let repair = CaptureAnalysisRepair(historyURL: repairHistoryURL, historyDirectory: repairHistoryDirectory, logsDirectory: repairLogsDirectory)
-        let previousText = try CaptureHistoricalSearchMigration.previousSearchText(directory: directory, historyDirectory: repairHistoryDirectory, history: repair.history)
-        let cohort = try CaptureHistoricalSearchMigration.cohort(in: directory)
+        let priorRows: [String: CaptureHistoricalSearchMigration.PriorSearchRow]
+        do { priorRows = try CaptureHistoricalSearchMigration.previousRows(directory: directory) }
+        catch {
+            priorRows = [:]
+            AppLog.event("library", "capture_library_prior_search_unreadable", fields: ["error": AppLog.error(error)])
+        }
+        let cohort: CaptureHistoricalSearchCohort?
+        do { cohort = try CaptureHistoricalSearchMigration.cohort(in: directory) }
+        catch {
+            cohort = nil
+            AppLog.event("library", "capture_library_migration_cohort_unreadable", fields: ["error": AppLog.error(error)])
+        }
+        let previousText = (try? CaptureHistoricalSearchMigration.previousSearchText(directory: directory,
+            historyDirectory: repairHistoryDirectory, history: repair.history, cohortOverride: cohort)) ?? [:]
+        let owners = Dictionary(repair.history.keys.map { (url($0, "json").lastPathComponent, $0) }, uniquingKeysWith: { first, _ in first })
         let decoder = JSONDecoder()
         var result: [String: CaptureAnalysis] = [:]
         var deferred: [String: CaptureAnalysis] = [:]
         var inferredCount = 0
         var recognitionCount = 0
         var recognizedIDs: Set<String> = []
-        for file in files where file.pathExtension == "json" {
-            let analysis = try decoder.decode(CaptureAnalysis.self, from: Data(contentsOf: file))
-            let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
-            guard let savedAt = attributes[.modificationDate] as? Date else { throw CaptureHistoricalSearchMigration.Failure.incompleteImport }
-            switch repair.resolve(analysis, savedAt: savedAt) {
-            case .valid(let current): result[current.id] = current
-            case .inferred(let repaired):
-                result[repaired.id] = repaired
-                inferredCount += 1
-                guard save(repaired, featurePrint: nil) else { throw CaptureHistoricalSearchMigration.Failure.incompleteImport }
-            case .deferred(var record):
-                if record.deferredAnalysis?.historicalSearch != nil || record.deferredAnalysis?.automaticRecognitionState != nil {
-                    guard cohort != nil else { throw CaptureHistoricalSearchMigration.Failure.incompleteImport }
-                }
-                if record.deferredAnalysis?.historicalSearch == nil, let prior = priorRows[record.id],
-                   !prior.fields.isEmpty, prior.id == record.id, !prior.hasEdits,
-                   let row = repair.history[record.id], row.hasEdits != true,
-                   URL(fileURLWithPath: prior.path).standardizedFileURL == repairHistoryDirectory.appendingPathComponent(row.fileName).standardizedFileURL {
-                    guard previousText[record.id] != nil else { throw CaptureHistoricalSearchMigration.Failure.incompleteImport }
-                }
-                if record.deferredAnalysis?.historicalSearch == nil,
-                   let (identity, text, state) = previousText[record.id], identity == record.deferredAnalysis?.identity {
-                    var libraryFields: [String: String] = ["ocr_text": analysis.text, "keywords": analysis.keywords.joined(separator: "\n")]
-                    libraryFields["category"] = analysis.category?.title
-                    libraryFields["ai_title"] = analysis.title
-                    record.deferredAnalysis?.historicalSearch = CaptureHistoricalSearch(text: text, state: state, observedIdentity: identity, indexedFields: priorRows[record.id]?.fields, libraryFields: libraryFields)
-                }
-                if record.deferredAnalysis?.historicalSearch?.state == .running {
-                    record.deferredAnalysis?.historicalSearch?.state = .failed
-                }
-                if record.deferredAnalysis?.automaticRecognitionState == .running {
-                    record.deferredAnalysis?.automaticRecognitionState = .failed
-                }
-                if record != analysis, !save(record, featurePrint: nil) {
+        for file in files {
+            var recordID = owners[file.lastPathComponent]
+            do {
+                let analysis = try decoder.decode(CaptureAnalysis.self, from: Data(contentsOf: file))
+                recordID = analysis.id
+                guard file.lastPathComponent == url(analysis.id, "json").lastPathComponent else {
                     throw CaptureHistoricalSearchMigration.Failure.incompleteImport
                 }
-                deferred[record.id] = record
-            case .needsRecognition(let reason):
-                recognitionCount += 1
-                recognizedIDs.insert(analysis.id)
-                if let identity = cohort?.identities[analysis.id], let row = repair.history[analysis.id],
-                   ScreenshotFileIdentity.read(repairHistoryDirectory.appendingPathComponent(row.fileName)) == identity {
-                    var record = analysis
-                    record.deferredAnalysis = CaptureDeferredAnalysis(identity: identity, originalIndexSaveTime: savedAt,
-                        reason: reason, automaticRecognitionState: .pending)
-                    guard save(record, featurePrint: nil) else { throw CaptureHistoricalSearchMigration.Failure.incompleteImport }
-                    deferred[record.id] = record
+                if !analysis.id.hasPrefix("recording:"), repair.history[analysis.id] == nil {
+                    throw CaptureHistoricalSearchMigration.Failure.incompleteImport
                 }
+                let attributes = try manager.attributesOfItem(atPath: file.path)
+                guard let savedAt = attributes[.modificationDate] as? Date else { throw CaptureHistoricalSearchMigration.Failure.incompleteImport }
+                switch repair.resolve(analysis, savedAt: savedAt) {
+                case .valid(let current):
+                    let normalized = addingCurrentSourceBaseline(current)
+                    if normalized != analysis, !save(normalized, featurePrint: nil) { throw CaptureHistoricalSearchMigration.Failure.incompleteImport }
+                    result[current.id] = normalized
+                case .inferred(let repaired):
+                    let normalized = addingCurrentSourceBaseline(repaired)
+                    guard save(normalized, featurePrint: nil) else { throw CaptureHistoricalSearchMigration.Failure.incompleteImport }
+                    result[repaired.id] = normalized
+                    inferredCount += 1
+                case .deferred(var record):
+                    if record.deferredAnalysis?.historicalSearch != nil || record.deferredAnalysis?.automaticRecognitionState != nil {
+                        guard cohort?.identities[record.id] != nil else { throw CaptureHistoricalSearchMigration.Failure.incompleteImport }
+                    }
+                    if record.deferredAnalysis?.historicalSearch == nil, let prior = priorRows[record.id],
+                       !prior.fields.isEmpty, prior.id == record.id, !prior.hasEdits,
+                       let row = repair.history[record.id], row.hasEdits != true,
+                       URL(fileURLWithPath: prior.path).standardizedFileURL == repairHistoryDirectory.appendingPathComponent(row.fileName).standardizedFileURL {
+                        guard previousText[record.id] != nil else { throw CaptureHistoricalSearchMigration.Failure.incompleteImport }
+                    }
+                    if record.deferredAnalysis?.historicalSearch == nil,
+                       let (identity, text, state) = previousText[record.id],
+                       record.deferredAnalysis?.identity.hasSameContentAttributes(as: identity) == true {
+                        var libraryFields: [String: String] = ["ocr_text": analysis.text, "keywords": analysis.keywords.joined(separator: "\n")]
+                        libraryFields["category"] = analysis.category?.title
+                        libraryFields["ai_title"] = analysis.title
+                        record.deferredAnalysis?.identity = identity
+                        record.deferredAnalysis?.historicalSearch = CaptureHistoricalSearch(text: text, state: state, observedIdentity: identity,
+                            indexedFields: priorRows[record.id]?.fields, libraryFields: libraryFields)
+                    }
+                    if record.deferredAnalysis?.historicalSearch?.state == .running { record.deferredAnalysis?.historicalSearch?.state = .failed }
+                    if record.deferredAnalysis?.automaticRecognitionState == .running { record.deferredAnalysis?.automaticRecognitionState = .failed }
+                    record = addingCurrentSourceBaseline(record)
+                    if record != analysis, !save(record, featurePrint: nil) { throw CaptureHistoricalSearchMigration.Failure.incompleteImport }
+                    deferred[record.id] = record
+                case .needsRecognition(let reason):
+                    recognitionCount += 1
+                    recognizedIDs.insert(analysis.id)
+                    if let expected = cohort?.identities[analysis.id], let row = repair.history[analysis.id],
+                       let identity = ScreenshotFileIdentity.read(repairHistoryDirectory.appendingPathComponent(row.fileName)),
+                       expected.hasSameContentAttributes(as: identity) {
+                        var record = analysis
+                        record.deferredAnalysis = CaptureDeferredAnalysis(identity: identity, originalIndexSaveTime: savedAt,
+                            reason: reason, automaticRecognitionState: .pending)
+                        record = addingCurrentSourceBaseline(record)
+                        guard save(record, featurePrint: nil) else { throw CaptureHistoricalSearchMigration.Failure.incompleteImport }
+                        deferred[record.id] = record
+                    }
+                }
+            } catch {
+                if let recordID { skippedRecordIDs.insert(recordID) }
+                AppLog.event("library", "capture_library_index_entry_skipped", fields: [
+                    "record": recordID.map(AppLog.identifier) ?? file.deletingPathExtension().lastPathComponent,
+                    "error": AppLog.error(error)
+                ])
             }
         }
         for (id, prior) in priorRows where prior.requiresAnalysis && manager.fileExists(atPath: prior.path) {
-            if repair.history[id] == nil {
-                let owners = repair.history.values.filter {
-                    $0.id != id && repairHistoryDirectory.appendingPathComponent($0.fileName).standardizedFileURL == URL(fileURLWithPath: prior.path).standardizedFileURL
-                }
-                if owners.count == 1 { continue }
-                throw CaptureHistoricalSearchMigration.Failure.incompleteImport
-            }
-            guard result[id] != nil || deferred[id] != nil || recognizedIDs.contains(id) else {
-                throw CaptureHistoricalSearchMigration.Failure.incompleteImport
-            }
+            guard result[id] == nil, deferred[id] == nil, !recognizedIDs.contains(id), !skippedRecordIDs.contains(id) else { continue }
+            skippedRecordIDs.insert(id)
+            AppLog.event("library", "capture_library_index_entry_skipped", fields: ["record": AppLog.identifier(id), "reason": "missing_analysis_or_history_entry"])
         }
         AppLog.event("library", "capture_library_index_reconciled", fields: [
             "current": String(result.count), "inferred_metadata_only": String(inferredCount),
-            "deferred": String(deferred.count), "targeted_recognition": String(recognitionCount)
+            "deferred": String(deferred.count), "targeted_recognition": String(recognitionCount), "skipped": String(skippedRecordIDs.count)
         ])
         return (result, deferred, cohort?.identities ?? [:])
+    }
+
+    func validateSources(current: [String: CaptureAnalysis], deferred: [String: CaptureAnalysis]) -> (current: [String: CaptureAnalysis], deferred: [String: CaptureAnalysis]) {
+        func validated(_ records: [String: CaptureAnalysis]) -> [String: CaptureAnalysis] {
+            var result: [String: CaptureAnalysis] = [:]
+            for (id, record) in records {
+                guard let separator = record.fingerprint.lastIndex(of: ":") else { continue }
+                let source = URL(fileURLWithPath: String(record.fingerprint[..<separator]))
+                if id.hasPrefix("recording:") { result[id] = record; continue }
+                if let deferred = record.deferredAnalysis {
+                    guard deferred.identity.matchesSource(at: source, pixelFingerprint: record.pixelFingerprint) else { continue }
+                } else if !record.matchesSource(at: source) { continue }
+                let updated = addingCurrentSourceBaseline(record)
+                if updated != record, !save(updated, featurePrint: nil) { continue }
+                result[id] = updated
+            }
+            return result
+        }
+        return (validated(current), validated(deferred))
+    }
+
+    private func addingCurrentSourceBaseline(_ analysis: CaptureAnalysis) -> CaptureAnalysis {
+        guard !analysis.id.hasPrefix("recording:"), let separator = analysis.fingerprint.lastIndex(of: ":") else { return analysis }
+        let source = URL(fileURLWithPath: String(analysis.fingerprint[..<separator]))
+        guard let identity = ScreenshotFileIdentity.read(source) else { return analysis }
+        var updated = analysis
+        if updated.pixelFingerprint == nil { updated.pixelFingerprint = CaptureImageFingerprint.pixels(at: source) }
+        if updated.deferredAnalysis != nil {
+            updated.deferredAnalysis?.identity = identity
+            updated.deferredAnalysis?.historicalSearch?.observedIdentity = identity
+            updated.deferredAnalysis?.historicalSearch?.pixelFingerprint = updated.pixelFingerprint
+        } else { updated.sourceIdentity = identity }
+        updated.historicalSearch?.observedIdentity = identity
+        updated.historicalSearch?.pixelFingerprint = updated.pixelFingerprint
+        return updated
     }
 
     @discardableResult
@@ -746,10 +827,12 @@ extension CaptureLibraryIndex {
             return (deferred?.automaticRecognitionState ?? deferred?.historicalSearch?.state) == .running ? id : nil
         })
         latestItems = nil
+        latestItemsByID = [:]
         unsortedExistingCount = fixtureUnsortedExistingCount
         readingCount = fixtureReadingCount
         sortingCount = 0
         isLoaded = true
         revision &+= 1
+        CaptureLibraryModel.shared.indexDidChange(changed: Set(fixtureAnalyses.keys).union(fixtureDeferredAnalyses.keys))
     }
 }

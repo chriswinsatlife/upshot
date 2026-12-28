@@ -5,7 +5,7 @@ approval_status: task authorized; document not individually reviewed
 
 # Library Metadata Repair
 
-Environment report 1828 remains open. Native migration, query semantics, repeated application behavior, and live Quick Look and Annotate execution passed. Focused visible-Library query verification, corrected signing, installation, and installed-app evidence remain pending.
+Environment report 1828 remains open. The preceding candidate passed native migration, query semantics, repeated application behavior, live actions, and visible Library queries. Operations Lead subsequently found three blocking defects. Their current repairs require new execution and performance evidence before signing or installation resumes.
 
 Implementation and isolated verification resumed after Astra's reassessment. The verification results below cover the corrected candidate, which remains uninstalled.
 
@@ -36,6 +36,16 @@ The complete repeat with the requested-name gate passed both actions, every reco
 Release compilation produced build 1798425132 with the regular application identifier and update support enabled. Archive integrity passed, and its SHA-256 matched after transfer. The rented build products were removed after archiving. The [build receipt](library_metadata_report_1828/candidate_build_receipt.json) identifies the candidate archive.
 
 The first admitted local signing attempt stopped before notarization because its default designated requirement differed from the installed Xcode-export requirement. Nothing was uploaded or installed. The signing procedure now explicitly preserves the installed requirement, retains strict equality and entitlement comparisons, and additionally verifies the candidate against that requirement. It removes only its own incomplete, unnotarized signing output before repeating. Operations Lead requires the pending visible-Library query to pass before admitting the signing repeat. The installed app remains build 1798383853.
+
+## Blocking Review Repairs
+
+Signing and installation are stopped. The admitted signing repeat preserved the installed requirement and entitlements, then stopped because the configured notarization profile was unavailable. Nothing was uploaded or installed. The earlier successful notarization route remains to be recovered from execution records after the blocking source repairs pass.
+
+- File status changes alone no longer establish changed image content. The repair compares device, inode, size, and modification time, uses the status-change time to trigger pixel comparison, and records prospective pixel baselines for accepted and deferred analyses. These baselines do not establish historical generation provenance.
+- Index loading isolates unreadable entries, missing analysis records, orphaned history references, and unavailable cohort evidence. It logs and preserves affected records while loading the rest. Failed folder or history reads can still stop loading. Skipped records do not enter automatic recognition.
+- Search and facet updates use cached analysis and historical-search dictionaries. Source-file validation moves to the index actor during refresh, and cell rendering uses the scanned fingerprint. The earlier repeated history scans and file-state reads on every search update are removed.
+
+The repairs remain unverified. Required execution includes Preview opening, Finder tags, and attribute changes during search and before restart for current, inferred, and deferred records; isolated bad-record and crash-recovery cases; and a 1,900-item comparison with the installed source version on the rented Mac. The permitted regression is at most five milliseconds per keystroke. Linux execution for this work remains serial.
 
 ## Preserved Data
 

@@ -16,6 +16,7 @@ nonisolated enum CaptureLibraryAnalyzer {
 
     static func read(_ item: CaptureLibraryItem, previous: CaptureAnalysis?) async -> Result? {
         let identity = ScreenshotFileIdentity.read(item.fileURL)
+        let pixelFingerprint = item.isVideo ? nil : CaptureImageFingerprint.pixels(at: item.fileURL)
         let canReusePrevious = previous?.fingerprint == item.thumbnailKey && (item.isVideo || previous?.matchesSource(at: item.fileURL) == true)
         let frames: [CGImage]
         do {
@@ -99,9 +100,9 @@ nonisolated enum CaptureLibraryAnalyzer {
             analysis.classifier = .rules
         }
         if !item.isVideo {
-            analysis.pixelFingerprint = CaptureImageFingerprint.pixels(at: item.fileURL)
-            guard let identity, ScreenshotFileIdentity.read(item.fileURL) == identity else { return nil }
-            analysis.sourceIdentity = identity
+            analysis.pixelFingerprint = pixelFingerprint
+            guard let identity, identity.matchesSource(at: item.fileURL, pixelFingerprint: pixelFingerprint) else { return nil }
+            analysis.sourceIdentity = ScreenshotFileIdentity.read(item.fileURL)
         }
         return Result(analysis: analysis, featurePrint: featurePrint)
     }

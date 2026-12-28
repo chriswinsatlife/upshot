@@ -153,7 +153,7 @@ nonisolated struct CaptureAnalysis: Codable, Sendable, Equatable {
     func matchesSource(at url: URL) -> Bool {
         guard ScreenshotMetadataWriter.fingerprint(at: url) == fingerprint else { return false }
         if let expected = sourceIdentity ?? metadataRepair?.inferredIdentity {
-            return ScreenshotFileIdentity.read(url) == expected
+            return expected.matchesSource(at: url, pixelFingerprint: pixelFingerprint)
         }
         return true
     }
