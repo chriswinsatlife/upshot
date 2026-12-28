@@ -40,7 +40,7 @@
   },
   "nativeEvidence": "remaining_native_evidence.json",
   "productionArchiveBuildJob": "72dae59d7053c099d786c394170166a2",
-  "firstLaunchMeasurementJob": "6e6e8579278f0762752e082f855ea92e",
+  "firstLaunchMeasurementJob": "a01e86e7ec5eb4770ad2e519209ff60e",
   "programs": [
     {
       "file": "sign_local_candidate.mjs",
@@ -122,6 +122,8 @@
     "measurementPending": true,
     "encodedSizeMatch": false,
     "matchedFixtureGenerationJob": "102df9d0ec39a17443796fae3b9964da",
-    "originalMeasurementAcceptance": "Supplementary evidence only"
-  }
+    "originalMeasurementAcceptance": "Supplementary evidence only",
+    "matchedMeasurementJob": "a01e86e7ec5eb4770ad2e519209ff60e"
+  },
+  "firstLaunchSupplementaryReceipt": "first_launch_supplementary_receipt.json"
 }

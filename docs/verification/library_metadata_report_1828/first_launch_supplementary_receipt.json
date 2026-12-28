@@ -1,0 +1,121 @@
+{
+  "job": "6e6e8579278f0762752e082f855ea92e",
+  "exitCode": 0,
+  "status": "supplementary_measurement_completed",
+  "acceptanceEligible": false,
+  "reason": "Compressed-file distribution exceeded the requested reference; matched fixtures and a new run are required.",
+  "sourceRevision": "f61de9b09b0655189f44b21dcb235cf49037d5ea",
+  "runs": [
+    {
+      "stage": "first",
+      "loadedFromProcessStartMilliseconds": 22653.97705078125,
+      "cli": {
+        "code": 0,
+        "signal": null,
+        "fromLaunchMilliseconds": 22975.26825,
+        "requestMilliseconds": 21473.333459
+      },
+      "physicalFootprint": {
+        "peak": 165250152,
+        "afterLoading": 105890848,
+        "growth": 165168160,
+        "actualMinimumIntervalMilliseconds": 50.0970003195107,
+        "actualMaximumIntervalMilliseconds": 60.13699993491173,
+        "samples": 435
+      },
+      "maximumMainHeartbeatGapMilliseconds": 541.899458039552,
+      "firstVisibleDuringLoadMilliseconds": 3123.842125,
+      "savedBefore": 0,
+      "savedAfter": 1860,
+      "pixelComputations": 1860,
+      "unchangedImages": true,
+      "zeroRecognitionAndImageWrites": true
+    },
+    {
+      "stage": "second",
+      "loadedFromProcessStartMilliseconds": 2981.10986328125,
+      "cli": {
+        "code": 0,
+        "signal": null,
+        "fromLaunchMilliseconds": 3403.9375839999993,
+        "requestMilliseconds": 2869.426833999998
+      },
+      "physicalFootprint": {
+        "peak": 108921864,
+        "afterLoading": 107004936,
+        "growth": 90030248,
+        "actualMinimumIntervalMilliseconds": 50.18599983304739,
+        "actualMaximumIntervalMilliseconds": 55.267000105232,
+        "samples": 75
+      },
+      "maximumMainHeartbeatGapMilliseconds": 138.18437466397882,
+      "firstVisibleDuringLoadMilliseconds": 2072.404542,
+      "savedBefore": 1860,
+      "savedAfter": 1860,
+      "pixelComputations": 0,
+      "unchangedImages": true,
+      "zeroRecognitionAndImageWrites": true
+    },
+    {
+      "stage": "interrupt",
+      "loadedFromProcessStartMilliseconds": null,
+      "cli": {
+        "code": null,
+        "signal": "SIGTERM",
+        "fromLaunchMilliseconds": 3487.1646669999973,
+        "requestMilliseconds": 2967.946833000002
+      },
+      "physicalFootprint": {
+        "peak": 162743376,
+        "afterLoading": null,
+        "growth": 143917296,
+        "actualMinimumIntervalMilliseconds": 50.3239999525249,
+        "actualMaximumIntervalMilliseconds": 55.15200039371848,
+        "samples": 64
+      },
+      "maximumMainHeartbeatGapMilliseconds": 131.4311665482819,
+      "firstVisibleDuringLoadMilliseconds": 2068.0104589999974,
+      "savedBefore": 0,
+      "savedAfter": 210,
+      "pixelComputations": 211,
+      "unchangedImages": true,
+      "zeroRecognitionAndImageWrites": true
+    },
+    {
+      "stage": "resume",
+      "loadedFromProcessStartMilliseconds": 19222.376953125,
+      "cli": {
+        "code": 0,
+        "signal": null,
+        "fromLaunchMilliseconds": 19475.215041999996,
+        "requestMilliseconds": 18936.747834
+      },
+      "physicalFootprint": {
+        "peak": 168002664,
+        "afterLoading": 108200968,
+        "growth": 150094112,
+        "actualMinimumIntervalMilliseconds": 50.13499967753887,
+        "actualMaximumIntervalMilliseconds": 55.201000068336725,
+        "samples": 375
+      },
+      "maximumMainHeartbeatGapMilliseconds": 153.35087524726987,
+      "firstVisibleDuringLoadMilliseconds": 2082.7701670000024,
+      "savedBefore": 210,
+      "savedAfter": 1860,
+      "pixelComputations": 1650,
+      "unchangedImages": true,
+      "zeroRecognitionAndImageWrites": true
+    }
+  ],
+  "cleanup": {
+    "applicationStopped": true,
+    "defaultsRestored": true,
+    "configurationRestored": true,
+    "executionFailed": false
+  },
+  "evidenceArchive": "first_launch_supplementary_evidence.tar.gz",
+  "evidenceSHA256": "b566fb57af016ac2a53461f24ab9c4f2b5b8c6c718c55432593e42a645c3bbbb",
+  "samplingMetadataCorrection": "The raw requestedIntervalMilliseconds field says 20; measured intervals were 50.1 to 60.2 milliseconds. The actual samples satisfy the required maximum of 100 milliseconds. The matched run compiles and fingerprints the sampler from frozen source immediately before execution.",
+  "pendingMatchedRun": true,
+  "installationAllowed": false
+}

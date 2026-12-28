@@ -76,8 +76,8 @@
     {
       "name": "Representative large-image first launch",
       "status": "open",
-      "job": "6e6e8579278f0762752e082f855ea92e",
-      "scope": "Release run over 1,860 generated PNGs without saved pixel fingerprints, memory and visible Library evidence, forced termination/resume, and second launch."
+      "job": "a01e86e7ec5eb4770ad2e519209ff60e",
+      "scope": "Size-matched generated PNGs, final-source Release application, frozen measurement inputs and freshly compiled sampler; loading, memory, native visible/search states, interruption recovery and second launch."
     },
     {
       "name": "Installed classification disposition and privacy permissions",
