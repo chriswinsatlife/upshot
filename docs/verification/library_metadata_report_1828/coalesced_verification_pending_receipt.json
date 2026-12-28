@@ -39,5 +39,7 @@
   "performanceDecision": "prior_16_476_second_approval_rejected_under_human_ten_minute_rule",
   "originalRuntimeBehavior": "passed_two_repetitions",
   "linuxVerification": "passed",
-  "linuxReceipt": "coalesced_linux_receipt.json"
+  "linuxReceipt": "coalesced_linux_receipt.json",
+  "developmentAndOptimizedBuilds": "passed",
+  "buildReceipt": "coalesced_build_receipt.json"
 }

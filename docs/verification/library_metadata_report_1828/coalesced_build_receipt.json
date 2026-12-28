@@ -1,0 +1,22 @@
+{
+  "status": "passed",
+  "job": "dffe7eace667bcb168b8b37d29b0a49f",
+  "sourceRevision": "f61de9b09b0655189f44b21dcb235cf49037d5ea",
+  "exitCode": 0,
+  "development": {
+    "scheme": "Upshot Dev",
+    "configuration": "Debug Dev",
+    "adHocSigned": true
+  },
+  "optimized": {
+    "scheme": "Upshot",
+    "configuration": "Release",
+    "developmentBundleIdentifier": true,
+    "adHocSigned": true
+  },
+  "stdoutSHA256": "9ddafdd0567ff31621658616d4ef67785a8b797fde93d0ecbce527862ccd7e5d",
+  "stderrEmpty": true,
+  "nativeRuntimeAcceptance": false,
+  "performanceAcceptance": false,
+  "productionCandidateSigning": false
+}

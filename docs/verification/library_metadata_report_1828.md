@@ -5,6 +5,8 @@ approval_status: task authorized; document not individually reviewed
 
 # Library Metadata Repair
 
+The shared-task repair passed both [development and optimized application builds](library_metadata_report_1828/coalesced_build_receipt.json), with empty standard error. Both used development identities. This compilation evidence does not complete native runtime, performance, production signing, or installation acceptance.
+
 The shared-task repair passed [Linux source verification](library_metadata_report_1828/coalesced_linux_receipt.json). Swift syntax parsing, screenshot-save commit and rollback paths, cleanup and annotation removal, 361 editor assertions, and generated render-source parity passed. The verified index source matches the recorded repair digest. These results supply no native interaction or performance acceptance.
 
 The next performance revision remains unapproved. Review identified an empty facet-rebuilding measurement during category clicks, insufficient changed-capture observations, and the risk of log rotation. The revised caller records ten different saved analysis updates, separates category-click work from actual rebuilding, and rejects absent native events. It reports initial loading and baseline variation; standard deviation above two milliseconds for a query position, excluding its first cycle, makes the result undecided. The temporary timing applications alone receive a larger log limit. The next native build is queued.
