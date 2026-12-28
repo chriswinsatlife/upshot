@@ -1,0 +1,21 @@
+{
+  "sourceRevision": "6666cfa",
+  "platform": "macOS arm64",
+  "scheme": "Upshot Dev",
+  "configuration": "Debug Dev",
+  "signing": "ad hoc",
+  "exitCode": 0,
+  "compilationPassed": true,
+  "nativeBehaviorVerified": false,
+  "performanceVerified": false,
+  "compilerLogSHA256": "23eb3cf11daadbdfd643c1a259e8f1f71f7d3306555e9a99fdc4b4eab784ef67",
+  "compilerEvidence": [
+    "SwiftCompile normal arm64 Compiling\\ ScreenshotFileIdentity.swift,\\ ScreenshotHistoryStore.swift,\\ ScreenshotMetadataWriter.swift /tmp/agent_temporary/upshot_report_1828/historical_fields/source/Upshot/ScreenshotFileIdentity.swift /tmp/agent_temporary/upshot_report_1828/historical_fields/source/Upshot/ScreenshotHistoryStore.swift /tmp/agent_temporary/upshot_report_1828/historical_fields/source/Upshot/ScreenshotMetadataWriter.swift (in target 'Upshot' from project 'Upshot')",
+    "SwiftCompile normal arm64 /tmp/agent_temporary/upshot_report_1828/historical_fields/source/Upshot/ScreenshotFileIdentity.swift (in target 'Upshot' from project 'Upshot')",
+    "SwiftCompile normal arm64 Compiling\\ CaptureLibraryInspector.swift,\\ CaptureLibraryModel.swift,\\ CaptureLibrarySearch.swift /tmp/agent_temporary/upshot_report_1828/historical_fields/source/Upshot/CaptureLibraryInspector.swift /tmp/agent_temporary/upshot_report_1828/historical_fields/source/Upshot/CaptureLibraryModel.swift /tmp/agent_temporary/upshot_report_1828/historical_fields/source/Upshot/CaptureLibrarySearch.swift (in target 'Upshot' from project 'Upshot')",
+    "SwiftCompile normal arm64 /tmp/agent_temporary/upshot_report_1828/historical_fields/source/Upshot/CaptureLibraryModel.swift (in target 'Upshot' from project 'Upshot')",
+    "SwiftCompile normal arm64 Compiling\\ CaptureLibraryAnalyzer.swift,\\ CaptureLibraryCollection.swift,\\ CaptureLibraryIndex.swift /tmp/agent_temporary/upshot_report_1828/historical_fields/source/Upshot/CaptureLibraryAnalyzer.swift /tmp/agent_temporary/upshot_report_1828/historical_fields/source/Upshot/CaptureLibraryCollection.swift /tmp/agent_temporary/upshot_report_1828/historical_fields/source/Upshot/CaptureLibraryIndex.swift (in target 'Upshot' from project 'Upshot')",
+    "SwiftCompile normal arm64 /tmp/agent_temporary/upshot_report_1828/historical_fields/source/Upshot/CaptureLibraryIndex.swift (in target 'Upshot' from project 'Upshot')",
+    "** BUILD SUCCEEDED **"
+  ]
+}
