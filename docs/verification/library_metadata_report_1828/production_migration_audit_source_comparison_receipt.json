@@ -1,0 +1,60 @@
+{
+  "files": [
+    {
+      "name": "AgentJSON.swift",
+      "originalSHA256": "1113fe5b40219832b42403e347ac9d79d1df36f9f4ad679fef09a665c8e80a43",
+      "finalSHA256": "1113fe5b40219832b42403e347ac9d79d1df36f9f4ad679fef09a665c8e80a43",
+      "identical": true
+    },
+    {
+      "name": "CaptureAnalysisRepair.swift",
+      "originalSHA256": "1927532a98b4cf9d4fde932706291ad17c69968580a673c6fc0f8964e0cabca6",
+      "finalSHA256": "77f84d63025caa8d33a997a144215de86021d47d8346ea285cafb45cf15932fd",
+      "identical": false
+    },
+    {
+      "name": "CaptureHistoricalSearchMigration.swift",
+      "originalSHA256": "95bdca77d45727bfb9174a31cffb6a39e33fbc360b162137076fcab0e2be3098",
+      "finalSHA256": "437e93be0be7443ca4bcb1c5f9604adf138d9fe98523a94ba66b34ba26e1500a",
+      "identical": false
+    },
+    {
+      "name": "CaptureImageFingerprint.swift",
+      "originalSHA256": "8875fd1b074e6e0676a5207e8e5e4cf9b761c61b5f60c43b89fe7709e919640f",
+      "finalSHA256": "8875fd1b074e6e0676a5207e8e5e4cf9b761c61b5f60c43b89fe7709e919640f",
+      "identical": true
+    },
+    {
+      "name": "CaptureLibraryAnalysis.swift",
+      "originalSHA256": "5d469c0a81ef792f29780b8d05a8c6d185d565ea4a4668849914813f7c2ecb26",
+      "finalSHA256": "536cad2e8213665399102ab04ea2516183edda360baf89ca9e0bf0fe8b2a7ebe",
+      "identical": false
+    },
+    {
+      "name": "CaptureVisualTraits.swift",
+      "originalSHA256": "3e0471bb7ea928b4dd7c07fe209a8c8fb2794fbfe64bf733c7398c2d634b0e45",
+      "finalSHA256": "3e0471bb7ea928b4dd7c07fe209a8c8fb2794fbfe64bf733c7398c2d634b0e45",
+      "identical": true
+    },
+    {
+      "name": "ScreenshotEditFileTransaction.swift",
+      "originalSHA256": "990ad1ba037e6fb8d8878fb6d44b1479e04cc8f8830222bcdb588d1d9b2a70c2",
+      "finalSHA256": "990ad1ba037e6fb8d8878fb6d44b1479e04cc8f8830222bcdb588d1d9b2a70c2",
+      "identical": true
+    },
+    {
+      "name": "ScreenshotFileIdentity.swift",
+      "originalSHA256": "89dcb20d121194576aec89d0375f6cdbeae6b28eac575f4438fbae63c6116940",
+      "finalSHA256": "d71f8c8895a262708ac30ba77198a9a43466406e61f2a2600af7e96b7c441a96",
+      "identical": false
+    },
+    {
+      "name": "ScreenshotMetadataWriter.swift",
+      "originalSHA256": "a3780a3ef2968e114291f8096ffb18f2a7c81c76fe8cacb0864ed89c109e1ce6",
+      "finalSHA256": "a3780a3ef2968e114291f8096ffb18f2a7c81c76fe8cacb0864ed89c109e1ce6",
+      "identical": true
+    }
+  ],
+  "metadataMatchFunctionUnchanged": true,
+  "comparisonUsesOriginalRepairLogicWithFinalSharedTypes": true
+}
