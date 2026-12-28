@@ -141,6 +141,36 @@
       "windowLevel": -2147483624,
       "path": "alert-library-search-unavailable/alert-library-search-unavailable-dark.png",
       "sha256": "e35fbd1c5a28732d80eb6a849a54495a9a7da5e30a22f359e40eac9d7ca37df6"
+    },
+    {
+      "state": "library-quick-look",
+      "name": "library-quick-look",
+      "appearance": "dark",
+      "captureMethod": "screencaptureWindow",
+      "scale": 2,
+      "pixelWidth": 1844,
+      "pixelHeight": 670,
+      "windowPointWidth": 810,
+      "windowPointHeight": 223,
+      "includesWindowShadow": true,
+      "path": "library-quick-look/library-quick-look.png",
+      "sha256": "a4c8afffd92266d175b7b6389521ad2be5b95825c1c2eec9fa4a4c791667f432",
+      "execution": "e82f48e5137bb9c493dd1508ffd4c0f6"
+    },
+    {
+      "state": "library-annotate",
+      "name": "library-annotate",
+      "appearance": "dark",
+      "captureMethod": "screencaptureWindow",
+      "scale": 2,
+      "pixelWidth": 2424,
+      "pixelHeight": 1744,
+      "windowPointWidth": 1100,
+      "windowPointHeight": 760,
+      "includesWindowShadow": true,
+      "path": "library-annotate/library-annotate.png",
+      "sha256": "8877ab4f7caace4af0c3b45cbde92ceca7fd29d06a81bd4f427997cd5479ffb4",
+      "execution": "e82f48e5137bb9c493dd1508ffd4c0f6"
     }
   ]
 }

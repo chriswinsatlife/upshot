@@ -20,5 +20,7 @@
   },
   "passiveOpeningRecognitionCount": 0,
   "originalDisplayRestored": true,
-  "visualCaptureRepeatPending": true
+  "visualCaptureRepeatPending": false,
+  "repeatExecution": "e82f48e5137bb9c493dd1508ffd4c0f6",
+  "nativeActionImagesInspected": true
 }

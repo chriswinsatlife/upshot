@@ -29,6 +29,8 @@ The filtered-selection repeat passed both live actions. Quick Look and Annotate 
 
 Quick Look exposed the expected text accessibility value during the stable-window repeat. The following selection accepted a one-result count while that result still belonged to the preceding query. The gate now requires exactly one result bearing the requested capture name. The full native action sequence is queued again with that gate and unchanged behavioral and image-integrity assertions. Application termination, preference restoration, and original-display restoration completed after the failed repeat.
 
+The complete repeat with the requested-name gate passed both actions, every recognition-count and image-integrity assertion, and restoration. Native images now show “ORIGINAL CAPTURE” in both [Quick Look](library_metadata_report_1828/library-quick-look/library-quick-look.png) and [Upshot Annotate](library_metadata_report_1828/library-annotate/library-annotate.png); both were inspected at their captured scale. The images and exact dimensions are retained with the other verification evidence. A focused live Library query run remains queued to observe old-text result removal and retention of current text, names, and outstanding historical titles through the visible search field.
+
 ## Preserved Data
 
 Backup at `~/Library/Application Support/Upshot/Library Index Backups/report_1828_20261227_1528/Library Index` contains 3,740 files and 1,868 valid analysis records; migration evidence uses original live analysis-file dates rather than backup-copy dates.
