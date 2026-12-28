@@ -1,0 +1,23 @@
+diff --git a/run_actual_rehearsal.mjs b/run_actual_rehearsal.mjs
+index 5c3a857..d7571d1 100644
+--- a/run_actual_rehearsal.mjs
++++ b/run_actual_rehearsal.mjs
+@@ -56,12 +56,16 @@ try{
+  const migration=createMigrationCohort({...options,destination:copies.with});
+  assert.equal(migration.count,41);
+  assert(!existsSync(join(copies.without,cohortName)));
+- const prefs=JSON.parse(execute('/usr/bin/plutil',['-convert','json','-o','-','-'],execute('/usr/bin/defaults',['export','co.chrisyork.upshot','-'])));
++ phase='read_library_preferences';
++ const sortExisting=execute('/usr/bin/defaults',['read','co.chrisyork.upshot','librarySortExistingCaptures']).trim();
++ assert(['0','1','true','false'].includes(sortExisting),'Invalid existing sorting preference');
++ const autoSortSince=Number(execute('/usr/bin/defaults',['read','co.chrisyork.upshot','libraryAutoSortSince']).trim());
++ assert(Number.isFinite(autoSortSince)&&autoSortSince>0,'Invalid existing automatic sorting date');
+  const results={};
+  for(const label of ['with','without']){
+   phase=label+'_cohort_load';
+   results[label]=await run({mode:'load',index:copies[label],support,logs,
+-   sortExisting:Boolean(prefs.librarySortExistingCaptures),autoSortSince:Number(prefs.libraryAutoSortSince)||Date.now()/1000-978307200},label);
++   sortExisting:sortExisting==='1'||sortExisting==='true',autoSortSince},label);
+   console.log(JSON.stringify({phase:label,...results[label]}));
+  }
+  phase='preserved_input_verification';

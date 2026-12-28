@@ -1,0 +1,37 @@
+{
+  "nativeExit": 0,
+  "nativeSignal": null,
+  "nativeReasonCode": null,
+  "processed": null,
+  "selected": 41,
+  "readableSelected": 41,
+  "onlyInAudit": 0,
+  "onlyInNative": 0,
+  "onlyInAuditFinalReasons": {},
+  "onlyInAuditOriginalReasons": {},
+  "onlyInNativeFinalReasons": {},
+  "onlyInNativeOriginalReasons": {},
+  "originalScopeFinalResolutions": {
+    "inferred": 1817,
+    "targeted": 38,
+    "deferred": 3
+  },
+  "originalScopeOriginalResolutions": {
+    "inferred": 1817,
+    "targeted": 38,
+    "deferred": 3
+  },
+  "selectedOutsideOriginalScreenshotScope": 0,
+  "selectedVideoEntries": 0,
+  "selectedRecordingRecords": 0,
+  "metadataWriteEvidence": {
+    "byLogFile": {
+      "upshot.log": 1817,
+      "upshot.log.1": 0,
+      "upshot.log.2": 0,
+      "upshot.log.3": 0
+    },
+    "matchedInferredCaptures": 1817,
+    "inferredWithWriteTime": 1817
+  }
+}
