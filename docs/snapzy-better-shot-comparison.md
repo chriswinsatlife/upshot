@@ -54,7 +54,7 @@ method: static code reading by three subagents; nothing built or run
 
 ## Sharing and Storage
 
-- Upshot: self-hosted Cloudflare Worker, which is not in the repository, plus a Library with Vision feature-print similarity search and Apple Intelligence categories.
+- Upshot: self-hosted Cloudflare Worker in `share_worker/`, plus a Library with Vision feature-print similarity search and Apple Intelligence categories.
 - Snapzy: S3, R2, and Google Drive, with expiry and encrypted credential transfer, and GRDB history.
 - Better Shot: direct R2 upload plus a stateless Next.js share viewer.
 - Filename templates: Snapzy and Better Shot have token templates. Upshot uses a fixed `Upshot_` timestamp name.

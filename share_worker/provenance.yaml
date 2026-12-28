@@ -1,0 +1,7 @@
+source_repository: fayazara/screendrop-worker
+source_commit: ec4e1738017214ded5a83d10ea2dcb8fb36f4066
+excluded_files:
+  - AGENTS.md
+  - DEPLOY.md
+  - public/logo.png
+changes: renamed from Screendrop to Upshot, with the Upshot icon and a new README setup section

@@ -51,6 +51,14 @@ nonisolated final class RecordingStudioExporter: @unchecked Sendable {
         var audioClips: [RecordingAudioClip] = []
         var mediaDirectory: URL?
 
+        var outputPixelScale: Double {
+            deliveryOptions.scalesRetinaToOne && sourcePixelScale.isFinite ? max(1, sourcePixelScale) : 1
+        }
+
+        var outputSourceSize: CGSize {
+            CGSize(width: canvasSize.width / outputPixelScale, height: canvasSize.height / outputPixelScale)
+        }
+
         init(
             screenURL: URL,
             cameraURL: URL?,
@@ -221,9 +229,8 @@ nonisolated final class RecordingStudioExporter: @unchecked Sendable {
             duration: CMTime(seconds: clipTimeline.duration, preferredTimescale: 600)
         )
 
-        let pixelScale = configuration.deliveryOptions.scalesRetinaToOne && configuration.sourcePixelScale.isFinite
-            ? max(1, configuration.sourcePixelScale) : 1
-        let sourceSize = CGSize(width: configuration.canvasSize.width / pixelScale, height: configuration.canvasSize.height / pixelScale)
+        let pixelScale = configuration.outputPixelScale
+        let sourceSize = configuration.outputSourceSize
         let outputSize: CGSize
         if configuration.deliveryOptions.format == .gif, let size = configuration.deliveryOptions.gifSize {
             outputSize = size.outputSize(for: sourceSize)
@@ -714,7 +721,7 @@ nonisolated final class RecordingStudioExporter: @unchecked Sendable {
         return directory.appendingPathComponent("\(UUID().uuidString).\(container.fileExtension)")
     }
 
-    private static func outputSize(
+    static func outputSize(
         source: CGSize,
         settings: VideoCompressionSettings
     ) throws -> CGSize {

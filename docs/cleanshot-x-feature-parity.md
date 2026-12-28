@@ -96,7 +96,7 @@ Upshot status uses three values. Present means the Upshot source implements it. 
 
 ## Cloud
 
-- Hosted CleanShot Cloud account with sign in: not found. Upshot uploads to a self-hosted Cloudflare Worker deployed from fayazara/screendrop-worker.
+- Hosted CleanShot Cloud account with sign in: not found. Upshot uploads to a self-hosted Cloudflare Worker deployed from `share_worker/`.
 
 ## Advanced
 

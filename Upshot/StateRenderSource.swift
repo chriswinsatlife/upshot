@@ -372,12 +372,11 @@ enum StateRenderSource {
             ("struct SettingsAnnotatePane: View {", 3),
         ],
         "Upshot/SettingsCloudPane.swift": [
-            ("struct CloudSettingsPane: View {", 6),
-            ("struct PingResponse: Decodable { let version: String? }", 375),
-            ("private enum ConnectionStatus: Equatable {", 399),
-            ("private struct WorkerVersionManifest: Decodable {", 406),
-            ("private struct SetupVideoPlayer: NSViewRepresentable {", 412),
-            ("private enum CredentialField: Hashable {", 428),
+            ("struct CloudSettingsPane: View {", 4),
+            ("struct PingResponse: Decodable { let version: String? }", 335),
+            ("private enum ConnectionStatus: Equatable {", 359),
+            ("private struct WorkerVersionManifest: Decodable {", 366),
+            ("private enum CredentialField: Hashable {", 371),
         ],
         "Upshot/SettingsGeneralPane.swift": [
             ("struct SettingsGeneralPane: View {", 5),

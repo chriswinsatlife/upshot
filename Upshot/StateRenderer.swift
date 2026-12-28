@@ -163,7 +163,6 @@ struct StateRenderManifest: Codable {
 enum StateRenderer {
     static var isRequested: Bool { UpshotStorage.isRenderingStates }
     static var scenario = ""
-    static var fixtureVideoURL: URL?
     nonisolated static let desktopLevel = Int(CGWindowLevelForKey(.desktopWindow))
     nonisolated static var renderLevel: NSWindow.Level { NSWindow.Level(rawValue: desktopLevel - 1) }
     static let captureMethod = "screenCaptureKitDisplayFrame"
@@ -273,7 +272,6 @@ enum StateRenderer {
         _ = try StateRenderDisplay.frame
         UserDefaults.standard.setVolatileDomain(StateRenderer.frameworkDefaults, forName: UserDefaults.argumentDomain)
         let fixtures = try await StateRenderFixtures.make()
-        fixtureVideoURL = fixtures.project.screenURL
         try StateRenderDesktop.install(fixtureImage: fixtures.image)
         let definitions = StateRenderCatalog.states(fixtures: fixtures)
         let duplicateNames = Dictionary(grouping: definitions, by: \.name).filter { $0.value.count > 1 }.keys.sorted()

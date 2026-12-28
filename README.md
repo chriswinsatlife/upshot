@@ -305,9 +305,9 @@ Transcript cuts update the video timeline and captions together and remain undoa
 
 Studio exports the complete composition-screen, camera, backgrounds, zooms, cursor, click effects, keystrokes, captions, edits, speed changes, and selected audio-in one render.
 
-Export Options includes quality, codec, resolution, format, **30 / 60 fps**, **Motion blur**, and audio. The defaults remain 60 fps with motion blur enabled. Choose 30 fps and turn motion blur off to reduce rendering work, or keep either feature independently. Confirmed options are remembered for new recordings and saved with the project; Share uses the same project settings. Existing projects retain their original 60 fps and blur behavior until you change them.
+Export Options includes quality, codec, resolution, format, **30 / 60 fps**, **Motion blur**, and audio. The defaults remain 60 fps with motion blur enabled. Choose 30 fps and turn motion blur off to reduce rendering work, or keep either feature independently. Confirmed options are remembered for new recordings and saved with the project; Share uses the same project settings, except that shared videos are always H.264 MP4 files. Existing projects retain their original 60 fps and blur behavior until you change them.
 
-Export and Share show progress, can be cancelled, and report completion. Renders are cached against the project state, including frame rate and motion blur, so exporting or sharing the same edit again can reuse finished work.
+Export and Share show progress, can be cancelled, and report completion. Exports are cached against the project state, including frame rate and motion blur, so exporting the same edit again reuses finished work. Sharing reuses that export only when the project's codec is H.264 and its format is MP4.
 
 Studio uses Metal to accelerate eligible motion-blur frames. Blur-on uses a one-frame shutter at the selected frame rate; blur-off draws the screen once at each frame's camera position. Core Graphics remains available for unsupported frames and devices. See [export performance](docs/export-performance.md) for the rendering policy, benchmarks, and comparison workflow.
 
@@ -328,35 +328,22 @@ Cloud sharing is optional, self-hosted, and Cloudflare-first:
 
 Shared recordings get a Loom-style page:
 
-- A video player with captions, playback speed, theater mode, and thumbnail previews while scrubbing.
+- A video player with captions, playback speed, picture-in-picture, and thumbnail previews while scrubbing.
 - A synced, searchable transcript that follows playback and seeks when clicked.
 - Comments that can be attached to moments in the video.
 - View counts, a poster image, and rich previews when the link is pasted into chat.
 
 Shared screenshots use a clean viewer with copy and download actions.
 
-The companion Worker lives at:
+Comments and likes appear only after GitHub or Google sign-in is configured on the Worker, because each comment and like belongs to a signed-in viewer. [Comment sign-in](share_worker/README.md#comment-sign-in-required-oauth) describes the setup.
 
-[github.com/fayazara/screendrop-worker](https://github.com/fayazara/screendrop-worker)
-
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/fayazara/screendrop-worker)
+The Worker's code is in [share_worker](share_worker).
 
 ### Cloud Setup
 
-The fastest setup is built into Upshot:
-
-1. Open **Settings → Cloud**.
-2. Copy the generated upload token.
-3. Click **Deploy to Cloudflare**.
-4. Paste the token when Cloudflare asks for the `UPLOAD_TOKEN` secret.
-5. After deployment, copy the Worker URL back into Upshot.
-6. Click **Verify Connection**.
-
-The deploy flow provisions the R2 and D1 bindings used by the Worker. For a manual deployment, configure the Worker with those bindings and store the token as a Worker secret:
-
-```bash
-npx wrangler secret put UPLOAD_TOKEN
-```
+1. Follow [Set Up](share_worker/README.md#set-up) to deploy the Worker to your Cloudflare account. The deploy command creates the R2 bucket, D1 database, and upload token.
+2. Open **Settings → Cloud** and paste the Worker URL and upload token that the command prints.
+3. Click **Verify**.
 
 Upshot verifies the Worker URL and token before enabling uploads.
 
@@ -365,7 +352,7 @@ Upshot verifies the Worker URL and token before enabling uploads.
 1. Upshot sends the file to the Worker with `PUT /api/upload`.
 2. The Worker validates the bearer token, streams the file to R2, and writes its metadata to D1.
 3. The Worker returns a share URL. Upshot copies it and stores it in the local Library.
-4. For edited recordings, Upshot uploads the rendered final cut-not the raw screen master.
+4. For edited recordings, Upshot uploads the rendered final cut-not the raw screen master. Shared videos are always H.264 in an MP4 file, because some browsers cannot play HEVC. A shared video larger than 4096 pixels on its longest edge is scaled down to 3840 pixels.
 5. Upshot then adds best-effort video sidecars: a title, poster, transcript remapped to the edited timeline, and a storyboard sprite used for scrub previews.
 
 The share link works as soon as the main upload finishes and becomes richer as the sidecars arrive.

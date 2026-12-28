@@ -95,7 +95,9 @@ final class CloudUploader: NSObject {
                 if !requiresRendering {
                     destination = session.screenURL
                 } else if exportOptions == nil, exportAppearance == nil,
-                          let existing = session.freshFinalURL(matching: document) {
+                          document?.exportSettings?.playsInBrowsers == true,
+                          let existing = session.freshFinalURL(matching: document),
+                          existing.pathExtension == VideoExportContainer.mp4.fileExtension {
                     destination = existing
                 } else {
                     configuration = try await RecordingSessionRenderer.makeConfiguration(for: session)
@@ -111,6 +113,9 @@ final class CloudUploader: NSObject {
             var result: CloudUploadResult
             if var configuration {
                 configuration.deliveryOptions.format = .video
+                let projectSettings = configuration.exportSettings
+                configuration.exportSettings = try projectSettings.playableInBrowsers(sourceSize: configuration.outputSourceSize)
+                let matchesProjectSettings = configuration.exportSettings == projectSettings
                 let source = GrowingCloudUploadSource()
                 configuration.growingUploadSource = source
                 let container = configuration.exportSettings.effectiveContainer
@@ -140,12 +145,15 @@ final class CloudUploader: NSObject {
                     try Task.checkCancellation()
                     source.finished(rendered)
                     result = try await uploading
-                    if let session {
+                    if let session, matchesProjectSettings {
                         destination = try session.installFinalVideo(movingFrom: rendered, renderedFrom: document)
                     } else {
                         destination = rendered
                     }
-                    scheduleSidecarUpload(uploadID: result.id, fileURL: destination, title: title, creds: creds, removeFileAfterUpload: session == nil)
+                    scheduleSidecarUpload(
+                        uploadID: result.id, fileURL: destination, session: session, isEditedCut: true,
+                        title: title, creds: creds, removeFileAfterUpload: destination == rendered
+                    )
                     temporaryURL = nil
                 } catch {
                     source.failed(error)
@@ -160,16 +168,28 @@ final class CloudUploader: NSObject {
                 if !isVideo, strippedUploadURL == nil {
                     throw CloudUploadError.metadataRemovalFailed
                 }
+                let convertedVideoURL = isVideo ? try await BrowserPlayableVideoFile.temporaryConversion(of: destination) : nil
                 defer {
-                    if let strippedUploadURL { try? FileManager.default.removeItem(at: strippedUploadURL) }
+                    for temporaryURL in [strippedUploadURL, convertedVideoURL].compactMap(\.self) {
+                        try? FileManager.default.removeItem(at: temporaryURL)
+                    }
                 }
+                let filename = convertedVideoURL == nil
+                    ? destination.lastPathComponent
+                    : destination.deletingPathExtension().lastPathComponent + "." + VideoExportContainer.mp4.fileExtension
                 result = try await Self.streamUpload(
-                    fileURL: strippedUploadURL ?? destination, filename: destination.lastPathComponent, contentType: mimeType,
+                    fileURL: strippedUploadURL ?? convertedVideoURL ?? destination, filename: filename,
+                    contentType: convertedVideoURL == nil ? mimeType : "video/mp4",
                     mediaType: isVideo ? "video" : "image", width: dimensions?.width, height: dimensions?.height,
                     duration: metadata.duration, title: title, socialEnabled: socialEnabled,
                     creds: creds, progress: report
                 )
-                if isVideo { scheduleSidecarUpload(uploadID: result.id, fileURL: destination, title: title, creds: creds) }
+                if isVideo {
+                    scheduleSidecarUpload(
+                        uploadID: result.id, fileURL: destination, session: session,
+                        isEditedCut: session.map { destination != $0.screenURL } ?? false, title: title, creds: creds
+                    )
+                }
             }
             try Task.checkCancellation()
             let currentCredentials = CloudCredentialStore.shared.snapshot()
@@ -245,21 +265,22 @@ final class CloudUploader: NSObject {
         AppLog.event("recording", "cloud_share_notes_uploaded")
     }
 
-    /// Ships the share-page extras (poster, title, transcript) after the
-    /// video itself is up. Best-effort and detached: the share link is
-    /// already usable, sidecars enrich the page when they land.
-    private func scheduleSidecarUpload(uploadID: String, fileURL: URL, title: String?, creds: CloudCredentials, removeFileAfterUpload: Bool = false) {
-        let item = ScreenshotHistoryStore.shared.items.first {
-            $0.url.standardizedFileURL == fileURL.standardizedFileURL
-        }
-        let sessionDirectory = item?.recordingSession?.directoryURL
-        let createdAt = item?.createdAt ?? Date()
+    private func scheduleSidecarUpload(
+        uploadID: String, fileURL: URL, session: RecordingSession?, isEditedCut: Bool,
+        title: String?, creds: CloudCredentials, removeFileAfterUpload: Bool = false
+    ) {
+        let createdAt = session?.loadCaptureManifest()?.createdAt
+            ?? ScreenshotHistoryStore.shared.items.first {
+                $0.url.standardizedFileURL == fileURL.standardizedFileURL
+            }?.createdAt
+            ?? Date()
         Task.detached(priority: .utility) {
             defer { if removeFileAfterUpload { try? FileManager.default.removeItem(at: fileURL) } }
             await CloudSidecarUploader.uploadVideoSidecars(
                 uploadID: uploadID,
                 uploadedFileURL: fileURL,
-                sessionDirectory: sessionDirectory,
+                session: session,
+                isEditedCut: isEditedCut,
                 createdAt: createdAt,
                 customTitle: title,
                 creds: creds

@@ -1,6 +1,4 @@
 import AppKit
-import AVKit
-import Security
 import SwiftUI
 
 struct CloudSettingsPane: View {
@@ -17,14 +15,13 @@ struct CloudSettingsPane: View {
 
     @State private var deployedWorkerVersion: String?
     @State private var latestWorkerVersion: String?
-    @State private var updateGuideURL = "https://github.com/fayazara/screendrop-worker#updating-your-worker"
+    @State private var updateGuideURL = Self.setupGuideURL
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focusedCredentialField: CredentialField?
 
-    private static let versionManifestURL = "https://raw.githubusercontent.com/fayazara/screendrop-worker/main/version.json"
-    private static let workerRepositoryURL = "https://github.com/fayazara/screendrop-worker"
-    private static let deployToCloudflareURL = "https://deploy.workers.cloudflare.com/?url=https://github.com/fayazara/screendrop-worker"
+    private static let versionManifestURL = "https://raw.githubusercontent.com/chriswinsatlife/upshot/main/share_worker/version.json"
+    private static let setupGuideURL = "https://github.com/chriswinsatlife/upshot/tree/main/share_worker#readme"
 
     private var isWorkerOutdated: Bool {
         guard let deployed = deployedWorkerVersion, let latest = latestWorkerVersion else {
@@ -41,18 +38,15 @@ struct CloudSettingsPane: View {
     var body: some View {
         InterfaceFormPage {
             InterfaceSection("Cloudflare Worker", footer: connectionFailureMessage, footerIsCritical: true) {
-                uploadTokenRow
-
                 InterfaceRow("Worker") {
-                    Button("View on GitHub") {
-                        Self.open(Self.workerRepositoryURL)
-                    }
-                    Button("Deploy to Cloudflare") {
-                        Self.open(Self.deployToCloudflareURL)
+                    Button("Open Setup Guide") {
+                        Self.open(Self.setupGuideURL)
                     }
                 }
 
                 workerURLRow
+
+                uploadTokenRow
 
                 if isWorkerOutdated, let deployed = deployedWorkerVersion, let latest = latestWorkerVersion {
                     InterfaceRow("Worker update available") {
@@ -66,13 +60,9 @@ struct CloudSettingsPane: View {
 
             InterfaceSection(nil) {
                 DisclosureGroup(isExpanded: $setupGuideExpanded.animation(reduceMotion ? nil : .fold)) {
-                    InterfaceRow("1. Copy the upload token") {}
-                    InterfaceRow("2. Click Deploy to Cloudflare and paste the token") {}
-                    InterfaceRow("3. Paste the worker URL and click Verify") {}
-                    SetupVideoPlayer()
-                        .frame(height: 200)
-                        .clipShape(RoundedRectangle(cornerRadius: Radius.thumbnail, style: .continuous))
-                        .padding(.vertical, Space.xs)
+                    InterfaceRow("1. Open the setup guide and deploy the worker") {}
+                    InterfaceRow("2. Paste the printed worker URL and upload token") {}
+                    InterfaceRow("3. Click Verify") {}
                 } label: {
                     InterfaceRowLabel("Setup Guide")
                 }
@@ -104,10 +94,6 @@ struct CloudSettingsPane: View {
                 }
                 .disabled(uploadToken.isEmpty)
                 .motion(.morphQuick, value: tokenCopied)
-
-                Button("Regenerate") {
-                    regenerateToken()
-                }
             }
 
             Group {
@@ -215,7 +201,7 @@ struct CloudSettingsPane: View {
     private func loadFromStore() {
         if UpshotStorage.isRenderingStates {
             workerURL = StateRenderer.scenario.contains("configured") || StateRenderer.scenario.contains("connected") || StateRenderer.scenario.contains("failed") ? "https://uploads.example.com" : ""
-            uploadToken = String(repeating: "0", count: 64)
+            uploadToken = workerURL.isEmpty ? "" : String(repeating: "0", count: 64)
             setupGuideExpanded = workerURL.isEmpty
             workerStatus = StateRenderer.scenario.contains("connected") ? .connected : StateRenderer.scenario.contains("failed") ? .failed("Could not connect to the worker.") : .unchecked
             if StateRenderer.scenario.contains("update") {
@@ -231,27 +217,9 @@ struct CloudSettingsPane: View {
 
         setupGuideExpanded = workerURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
 
-        if uploadToken.isEmpty {
-            let token = Self.generateToken()
-            uploadToken = token
-            store.uploadToken = token
-        }
-
         DispatchQueue.main.async {
             isLoading = false
         }
-    }
-
-    private static func generateToken() -> String {
-        var bytes = [UInt8](repeating: 0, count: 32)
-        let status = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
-        if status == errSecSuccess {
-            return bytes.map { String(format: "%02x", $0) }.joined()
-        }
-
-        return (UUID().uuidString + UUID().uuidString)
-            .replacingOccurrences(of: "-", with: "")
-            .lowercased()
     }
 
     private func copyToken() {
@@ -262,14 +230,6 @@ struct CloudSettingsPane: View {
             try? await Task.sleep(for: .seconds(2))
             tokenCopied = false
         }
-    }
-
-    private func regenerateToken() {
-        let token = Self.generateToken()
-        uploadToken = token
-        store.uploadToken = token
-        workerStatus = .unchecked
-        copyToken()
     }
 
     private func fieldDidChange() {
@@ -406,23 +366,6 @@ private enum ConnectionStatus: Equatable {
 private struct WorkerVersionManifest: Decodable {
     let version: String
     let updateGuide: String?
-}
-
-
-private struct SetupVideoPlayer: NSViewRepresentable {
-    private static let videoURL = URL(string: "https://static.fayazahmed.com/8130A265-enable-cloud-screendrop.mp4")!
-
-    func makeNSView(context: Context) -> AVPlayerView {
-        let source = UpshotStorage.isRenderingStates ? StateRenderer.fixtureVideoURL : Self.videoURL
-        let player = source.map { AVPlayer(url: $0) } ?? AVPlayer()
-        let playerView = AVPlayerView()
-        playerView.player = player
-        playerView.controlsStyle = .inline
-        playerView.showsFullScreenToggleButton = true
-        return playerView
-    }
-
-    func updateNSView(_ nsView: AVPlayerView, context: Context) {}
 }
 
 private enum CredentialField: Hashable {
