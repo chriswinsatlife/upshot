@@ -1,0 +1,57 @@
+{
+  "sourceRevision": "f61de9b09b0655189f44b21dcb235cf49037d5ea",
+  "job": "79449747d9eaebd791613d6a5a632ad3",
+  "status": "passed",
+  "exitCode": 0,
+  "attributes": {
+    "current": true,
+    "inferred": true,
+    "deferred": true,
+    "openedInPreview": 3,
+    "taggedCaptures": 3,
+    "concurrentQueries": 60,
+    "recognitions": 0,
+    "metadataWrites": 0,
+    "unchangedDigestsAndDates": true,
+    "unchangedFields": true,
+    "analysisEnabledRestart": true
+  },
+  "cases": [
+    {
+      "kind": "corrupt",
+      "healthyCurrentText": true,
+      "healthyFieldsPreserved": true,
+      "affectedRecordPreserved": true,
+      "globalLoadFailures": 0,
+      "recognitions": 0,
+      "metadataWrites": 0,
+      "unchangedImagesAndDates": true,
+      "restartPassed": true
+    },
+    {
+      "kind": "orphan",
+      "healthyCurrentText": true,
+      "healthyFieldsPreserved": true,
+      "affectedRecordPreserved": true,
+      "globalLoadFailures": 0,
+      "recognitions": 0,
+      "metadataWrites": 0,
+      "unchangedImagesAndDates": true,
+      "restartPassed": true
+    },
+    {
+      "kind": "cohort",
+      "healthyCurrentText": true,
+      "healthyFieldsPreserved": true,
+      "affectedRecordPreserved": true,
+      "globalLoadFailures": 0,
+      "recognitions": 0,
+      "metadataWrites": 0,
+      "unchangedImagesAndDates": true,
+      "restartPassed": true
+    }
+  ],
+  "stdoutSHA256": "838f6862779ef9c0c901c13f436eede99d18b88490f49ec3165e800cd338ec52",
+  "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "privateCaptureDataUsed": false
+}
