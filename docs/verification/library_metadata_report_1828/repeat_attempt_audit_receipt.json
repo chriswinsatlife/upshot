@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "captures": 41,
+  "edited": 38,
+  "definingReceiptSHA256": "2b80200b360c868f2eb2728ec124cc47553efcf76eb3dfde70d68d0c2f77dd95",
+  "auditSHA256": "cf1a1b0bbc5f4f15c0c648a99a96c9e0b82535870b51e85197ed0f1b3eb845d3",
+  "originalAuditSHA256": "436d6f63369c070e4447219c0ab0b7f5ed425c4333c9ad6a052ef105e4e42d0b",
+  "originalAuditPreserved": true,
+  "allImageIdentitiesAndContentsUnchanged": true,
+  "allHistoryEntriesAndEditStatesUnchanged": true,
+  "allAnalysisContentsEqualOriginalAuditAndFirstBackup": true,
+  "onlyDerivedAnalysisSignaturesRefreshed": true,
+  "liveIndexUnmodified": true
+}
