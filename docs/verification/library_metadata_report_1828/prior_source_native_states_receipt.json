@@ -1,0 +1,144 @@
+{
+  "status": "passed_prior_source",
+  "sourceRevision": "6666cfa",
+  "job": "aa213e1a50369b9c2bbb4fa4844465b0",
+  "applicationBuildJob": "b0827a939f6ccd089f83d4b5ff1c9aae",
+  "generatedCapturesOnly": true,
+  "images": [
+    {
+      "state": "alert-library-search-unavailable",
+      "appearance": "light",
+      "filename": "alert-library-search-unavailable-light.png",
+      "pixelWidth": 3456,
+      "pixelHeight": 2234,
+      "scale": 2,
+      "captureMethod": "screenCaptureKitDisplayFrame",
+      "sha256": "1ac46b8c4304643d8cd492fc071291db1f8d4e075b8a268e80f4bb50fa19a410",
+      "isolationVerified": true,
+      "functionalContentInspected": true
+    },
+    {
+      "state": "alert-library-search-unavailable",
+      "appearance": "dark",
+      "filename": "alert-library-search-unavailable-dark.png",
+      "pixelWidth": 3456,
+      "pixelHeight": 2234,
+      "scale": 2,
+      "captureMethod": "screenCaptureKitDisplayFrame",
+      "sha256": "e35fbd1c5a28732d80eb6a849a54495a9a7da5e30a22f359e40eac9d7ca37df6",
+      "isolationVerified": true,
+      "functionalContentInspected": true
+    },
+    {
+      "state": "library-historical-search-completed-ocr",
+      "appearance": "light",
+      "filename": "library-historical-search-completed-ocr-light.png",
+      "pixelWidth": 3456,
+      "pixelHeight": 2234,
+      "scale": 2,
+      "captureMethod": "screenCaptureKitDisplayFrame",
+      "sha256": "943d4d4e82b629f2dd7ddf375dfcecc66022e1a78ae0d2963ff8348f9e6f6e66",
+      "isolationVerified": true,
+      "functionalContentInspected": true
+    },
+    {
+      "state": "library-historical-search-completed-ocr",
+      "appearance": "dark",
+      "filename": "library-historical-search-completed-ocr-dark.png",
+      "pixelWidth": 3456,
+      "pixelHeight": 2234,
+      "scale": 2,
+      "captureMethod": "screenCaptureKitDisplayFrame",
+      "sha256": "89fd5fdca77c32558818dd01e9b64a18b2e77bbb4c86159d70eb75bcda3b8163",
+      "isolationVerified": true,
+      "functionalContentInspected": true
+    },
+    {
+      "state": "library-historical-search-failed",
+      "appearance": "light",
+      "filename": "library-historical-search-failed-light.png",
+      "pixelWidth": 3456,
+      "pixelHeight": 2234,
+      "scale": 2,
+      "captureMethod": "screenCaptureKitDisplayFrame",
+      "sha256": "17353119794c9f83f528aafb58597fb24be003346bc2c9388e9c0725a40f6121",
+      "isolationVerified": true,
+      "functionalContentInspected": true
+    },
+    {
+      "state": "library-historical-search-failed",
+      "appearance": "dark",
+      "filename": "library-historical-search-failed-dark.png",
+      "pixelWidth": 3456,
+      "pixelHeight": 2234,
+      "scale": 2,
+      "captureMethod": "screenCaptureKitDisplayFrame",
+      "sha256": "72801e1a8ffe0ea54ab7afd5293c8f214a304baca2cbcbd156be8e89f16a4712",
+      "isolationVerified": true,
+      "functionalContentInspected": true
+    },
+    {
+      "state": "library-historical-search-pending",
+      "appearance": "light",
+      "filename": "library-historical-search-pending-light.png",
+      "pixelWidth": 3456,
+      "pixelHeight": 2234,
+      "scale": 2,
+      "captureMethod": "screenCaptureKitDisplayFrame",
+      "sha256": "dbf7b2b2a74e55f60b63c7ec925f054f21dba1395c275f55e0e0d92be055309a",
+      "isolationVerified": true,
+      "functionalContentInspected": true
+    },
+    {
+      "state": "library-historical-search-pending",
+      "appearance": "dark",
+      "filename": "library-historical-search-pending-dark.png",
+      "pixelWidth": 3456,
+      "pixelHeight": 2234,
+      "scale": 2,
+      "captureMethod": "screenCaptureKitDisplayFrame",
+      "sha256": "8a06fe0f7dd2bc05de1de1ae031ac8f0f49f1c53ea286e92cb999b0fe7c176f6",
+      "isolationVerified": true,
+      "functionalContentInspected": true
+    }
+  ],
+  "observedContent": {
+    "pending": "Selected capture shows Reading text…",
+    "failed": "Selected capture has no Reading text… section while the overall Library reports one other capture reading",
+    "completedOCR": "Selected capture shows Current capture text",
+    "searchUnavailable": "Alert shows the saved-analysis retry message"
+  },
+  "originalDisplayRestored": true,
+  "displayBefore": [
+    {
+      "backing_scale": 1,
+      "display_id": 2,
+      "height_pt": 1080,
+      "height_px": 1080,
+      "is_main": true,
+      "origin_x_pt": 0,
+      "origin_y_pt": 0,
+      "refresh_rate_hz": 120,
+      "width_pt": 1920,
+      "width_px": 1920
+    }
+  ],
+  "displayAfter": [
+    {
+      "backing_scale": 1,
+      "display_id": 2,
+      "height_pt": 1080,
+      "height_px": 1080,
+      "is_main": true,
+      "origin_x_pt": 0,
+      "origin_y_pt": 0,
+      "refresh_rate_hz": 120,
+      "width_pt": 1920,
+      "width_px": 1920
+    }
+  ],
+  "stderrEmpty": true,
+  "nonfatalSandboxExtensionMessages": 4,
+  "latestRepairVerified": false,
+  "latestRepairNativeStatesJob": "b943f7086c422accf1ce98af7f22da61"
+}
