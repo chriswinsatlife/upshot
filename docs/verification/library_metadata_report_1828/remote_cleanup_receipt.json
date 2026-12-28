@@ -1,0 +1,46 @@
+{
+  "allThreeNamedRemoteFoldersRemoved": true,
+  "completeLocalCopiesVerified": true,
+  "fullTreeDigests": [
+    {
+      "name": "upshot_report_1828",
+      "sha256": "e1a06d1c6528fc533b52d072a8c8a1dea9b9bc093c0d28153a961d4ca82c92fc",
+      "files": 33681,
+      "directories": 5171,
+      "symlinks": 90,
+      "specials": 0,
+      "total": 5151549367
+    },
+    {
+      "name": "upshot_1828_migration_v2",
+      "sha256": "568362eb11e9be66bf3cc25cbaf64f70e75558509a65396db52e11d27530a10e",
+      "files": 11882,
+      "directories": 445,
+      "symlinks": 42,
+      "specials": 0,
+      "total": 691006023
+    },
+    {
+      "name": "upshot_1828_refusal",
+      "sha256": "1f566af87f27a1fc83fa4c8653bc04ac266ed4a3698190821d9dea044eff0a4e",
+      "files": 5779,
+      "directories": 131,
+      "symlinks": 12,
+      "specials": 0,
+      "total": 210857842
+    }
+  ],
+  "regularFiles": 51342,
+  "regularFileDataGiB": 5.637680396437645,
+  "remoteMaterialRetained": [],
+  "otherRemoteFoldersTouched": false,
+  "lastDeletionAvailableSpaceIncreaseKiB": 878032,
+  "availableSpaceAfterFinalDeletionKiB": 32197820,
+  "capacityStillBelowWaitingTestRequirement": true,
+  "waitingAgentNotified": true,
+  "localMaterialRetainedFor": [
+    "Return operation and accepted signed application",
+    "Measure-only follow-up 1984: benchmark source, fixtures and results"
+  ],
+  "spaceAttributionLimit": "Other work used the same volume during copying and incremental deletion."
+}

@@ -1,0 +1,32 @@
+{
+  "passed": true,
+  "installedBuild": "1798446855",
+  "readableDecodedNewScreenshots": 2,
+  "sourceFilesUnchangedByDecoding": true,
+  "nextReconciliationFromCopiedInstalledIndex": {
+    "automaticRecognitionPending": 0,
+    "current": 1871,
+    "deferredReadQueue": 0,
+    "deferredWithHistory": 0,
+    "deferredWithoutHistory": 0,
+    "durationSeconds": 4.487900018692017,
+    "inferred": 0,
+    "modelAvailable": true,
+    "normalReadQueue": 0,
+    "normalSortQueue": 0,
+    "observedImageWrites": 0,
+    "potentialImageWritesFromNormalQueues": 0,
+    "skipped": 0,
+    "targetedRecognition": 0
+  },
+  "originalCapturesRecognizedOnce": 41,
+  "originalCapturesAdditionalRecognitions": 0,
+  "originalCapturesImageWrites": 0,
+  "applicationRestarted": false,
+  "analysisEnabledInBothPlaces": true,
+  "classification": {
+    "fallbacks": 0,
+    "outcomes": {},
+    "successfulTextFallbacksWithFailure": 0
+  }
+}

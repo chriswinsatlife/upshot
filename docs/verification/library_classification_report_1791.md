@@ -5,7 +5,7 @@ approval_status: task authorized; document not individually reviewed
 
 # Library Classification Verification
 
-Environment report 1791 remains open. Controlled execution and permission verification passed, while classification evidence from the installed application's log remains pending with the metadata repair.
+Environment report 1791 remains open for an actual combined fallback event from the installed application. The corrected source is installed and controlled execution passed; the current installed observation contains no fallback event.
 
 ## Behavior
 
@@ -41,8 +41,16 @@ The regular Upshot application was updated locally to build 1798383853, notarize
 
 The installed app completed a bounded capture without a Quick Access overlay. Its log recorded `capture_context_probed` with `accessibility_trusted="true"` and `accessibility_window_found="true"`. The installed capture operation succeeded without a permission dialog. Both temporary permission images were removed, and the installed app confirmed the original counts of 1,858 screenshots and 10 recordings.
 
-Library analysis is paused in the installed app while environment report 1828 is repaired. The separate scheduled classification observation is paused. Classification log evidence remains pending and will be recorded with the metadata repair verification.
+During the metadata repair, Library analysis and the separate scheduled classification observation were paused. Build 1798446855 is now installed, with Library analysis enabled in both settings locations.
 
-Read-only inspection of the retained application logs found two sessions identifying installed build 1798383853 and no image-fallback events in those sessions. That observation supplies no installed fallback proof. The report remains open while installation and analysis are paused.
+Earlier read-only inspection found two sessions identifying build 1798383853 and no image-fallback events. That observation supplied no installed fallback proof; the report remained open during the installation and analysis pause.
 
 The controlled generation cases establish classification orchestration and event behavior; they do not represent new classification requests against the five existing captures.
+
+## Installed observation on 28 December 2026
+
+Build 1798446855 is installed from the verified final source. The installed-session log and copied-index native reconciliation show 41 original captures recognized once, zero additional old-capture recognition, zero old-capture image writes, and no pending reconciliation work. Both tested new screenshots fully decoded without changing their source files. The application was not restarted during this observation.
+
+The installed observation recorded zero image-classification fallback events. No new combined fallback event or production safety refusal is claimed. Controlled supplied-outcome cases remain the evidence for those branches; report 1791 stays open for the requested actual combined-event log observation. Existing captures were not resubmitted to manufacture that event.
+
+Installed evidence: [final verification](library_metadata_report_1828/final_installed_verification.json) and [completion receipt](library_metadata_report_1828/installed_completion_receipt.json). Metadata report 1828 is resolved; performance report 1984 remains a separate measure-only follow-up.

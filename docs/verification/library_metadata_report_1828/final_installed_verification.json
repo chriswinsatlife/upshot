@@ -1,0 +1,62 @@
+{
+  "report": 1828,
+  "status": "fixed",
+  "applicationSource": "f61de9b09b0655189f44b21dcb235cf49037d5ea",
+  "installedBuild": "1798446855",
+  "signedArchiveSHA256": "1372c9114c835243398231c9f050fbd9b3323fe0ee7d19942dfa7719ff69d116",
+  "installerSHA256": "9f327a91e792a8cb8ea997c391ed702a4d22885e9a25c2711bf993429cee705b",
+  "installationJob": "fb8592ad60b76d579495efddcad04358",
+  "preflightJob": "ae537070122152f8a72fa3f6f91a2480",
+  "installedObservedByOperationsLead": true,
+  "firstReconciliation": {
+    "inferredMetadataOnly": 1817,
+    "deferred": 41,
+    "skipped": 0,
+    "targetedRecognition": 38
+  },
+  "firstStartRecognitionCount": 43,
+  "originalCapturesRecognizedOnce": 41,
+  "originalCapturesImageWrites": 0,
+  "newPreviouslyUnanalyzedScreenshotsWithInitialMetadataWrites": 2,
+  "newScreenshotsReadable": true,
+  "nextReconciliation": {
+    "automaticRecognitionPending": 0,
+    "current": 1871,
+    "deferredReadQueue": 0,
+    "deferredWithHistory": 0,
+    "deferredWithoutHistory": 0,
+    "durationSeconds": 4.487900018692017,
+    "inferred": 0,
+    "modelAvailable": true,
+    "normalReadQueue": 0,
+    "normalSortQueue": 0,
+    "observedImageWrites": 0,
+    "potentialImageWritesFromNormalQueues": 0,
+    "skipped": 0,
+    "targetedRecognition": 0
+  },
+  "observationScope": "Next store reconciliation executed against a copied installed index with the unchanged native source; live old-capture event counts compared around it. Installed application was not restarted.",
+  "analysisEnabledInBothPlaces": true,
+  "earlierHistoryRowsUnchanged": 1867,
+  "earlierImageFilesUnchanged": 1952,
+  "comparisonAllowsAddedFilesAndRows": true,
+  "originalBackupsAndPreservedLogsKept": true,
+  "returnOperationRetained": true,
+  "privateCleanupReceipt": "private_temporary_cleanup_receipt.json",
+  "remoteCleanupReceipt": "remote_cleanup_receipt.json",
+  "installedReceipt": "installed_completion_receipt.json",
+  "followup1984": {
+    "status": "open",
+    "measureOnly": true,
+    "sourceChangesAuthorized": false,
+    "scope": "Attribute saved-Library loading cost, then changed-capture processing cost; repair remains pending Astra decision."
+  },
+  "report1791": {
+    "status": "open",
+    "installedSourceDelivered": true,
+    "nativeSuppliedOutcomeCasesPassed": true,
+    "installedFallbackEventsObserved": 0,
+    "actualCombinedFallbackLogProofObserved": false,
+    "existingCapturesNotResubmittedForThisObservation": true
+  }
+}

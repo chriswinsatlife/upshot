@@ -1,0 +1,21 @@
+{
+  "removedPrivateTemporaryFiles": 23,
+  "privateSelectionFilesRemaining": 0,
+  "privateAuditCopiesRemaining": 0,
+  "privateHistoryBaselinesRemaining": 0,
+  "returnDependenciesPreserved": [
+    "install_or_return_candidate.mjs",
+    "local_return_operation.json",
+    "installation_approval.json",
+    "release_candidate_final/manifest.json",
+    "signed_candidate/signing_receipt.json",
+    "production_migration/installation_files.mjs",
+    "production_migration/installation_evidence.mjs",
+    "production_migration/create_migration_cohort.mjs",
+    "production_migration/audit_receipt_attempt_2.json",
+    "production_migration/program_receipt.json"
+  ],
+  "originalBackupsAndPreservedLogsUntouched": true,
+  "additionalCopiedPrivateFixtureArtifactsRemoved": 8,
+  "recursiveSelectionAndAuditCleanupCompleted": true
+}
