@@ -1,0 +1,107 @@
+{
+  "preinstallationVerificationPassed": true,
+  "installedVerificationPending": true,
+  "sourceRevision": "f61de9b09b0655189f44b21dcb235cf49037d5ea",
+  "unsignedArchiveSHA256": "aba3cd7c0b9cd724924b21b9df6f19ccc5512cc77116ea449929d6dad05fb5d8",
+  "sourceArchiveSHA256": "2262b2b2fd475dc79ba5c207b3597e1d779c8309db64be66f7a73d94dd536a73",
+  "reviewedPackageSHA256": "51b5bd9da710c099ee8fc77397f395f649d947480a2b8e236c1c64ba65e8d4a5",
+  "programs": [
+    {
+      "file": "sign_local_candidate.mjs",
+      "sha256": "a4275f425035028bfd11077de23835c9c418fcbd892c133a2213a91142542cc7"
+    },
+    {
+      "file": "install_or_return_candidate.mjs",
+      "sha256": "bd7f110dd2fd2c4b6abf8f4c0ce6b14bd381929a29c251787ff14fca88fcc9fd"
+    },
+    {
+      "file": "production_migration/create_migration_cohort.mjs",
+      "sha256": "11d9e5c046f3f7a0ada2f897ab3c512c5de0f50a4b7d217c547b4cc5c6d26f85"
+    },
+    {
+      "file": "production_migration/run_actual_rehearsal.mjs",
+      "sha256": "1862385e6243273c28eb92173b88b68673724dfa9f27b6dfd7235144a262af30"
+    },
+    {
+      "file": "production_migration/MigrationRehearsal.swift",
+      "sha256": "00ccd8f41a09e22b320e0ae9347151e1adf39f2066ccc8213f8b5d2732db2453"
+    },
+    {
+      "file": "production_migration/sources/AuditCaptureAnalysisRepair.swift",
+      "sha256": "64264ee8b4165f1a29c5edee9f404116e2b16f62e3c3a1ecc880c42d1ad60bf7"
+    },
+    {
+      "file": "production_migration/run_generated_application.mjs",
+      "sha256": "a5d4b758a35815632109c9e32d26fe1bfcc7a8aeb8df207931c36bb612a9f1a0"
+    },
+    {
+      "file": "production_migration/property_lists_equal.mjs",
+      "sha256": "58690420272c2d217b6d3b4f7d72c99e402e529dee170d918c8566a1f1cd239f"
+    },
+    {
+      "file": "production_migration/installation_files.mjs",
+      "sha256": "29abb13345b14457d8b0108c55a5b9ae82fe1329785b07201240ecab42b2405c"
+    },
+    {
+      "file": "production_migration/run_installation_return_v2.mjs",
+      "sha256": "e217f902b4afd52913cb7d8aee4ad44d880f9ed0dc5cdce4932f55c40a4fbe13"
+    },
+    {
+      "file": "production_migration/prepare_generated_rehearsal.mjs",
+      "sha256": "9521baa8298c9e775d148a2efc6aae1a6aae25656833ca2742f7c2818822b859"
+    },
+    {
+      "file": "production_migration/GenerateMigrationImage.swift",
+      "sha256": "23ec0968f085ee4bedf60645389ce2cc0720070ac9e604282e5149b616e264b4"
+    },
+    {
+      "file": "production_migration/installation_evidence.mjs",
+      "sha256": "5135107d8538f4f8c72ed367f4927279de11fdaf2385857eb86cd4f59b4849d1"
+    },
+    {
+      "file": "production_migration/run_refused_installation.mjs",
+      "sha256": "0df6170a3ffd8dd720d7ddd5988986aac504e6ac6dcd98d4f17d8701b684385f"
+    }
+  ],
+  "evidence": [
+    {
+      "file": "remaining_native_evidence.json",
+      "sha256": "97a7df72e13c854751b6b8ec97fee8ba9f542a3836aa8f62ddb3c18d3d9f28fd"
+    },
+    {
+      "file": "production_migration_actual_rehearsal_receipt.json",
+      "sha256": "6524e35eb4557b025322f4e9667680ba69639bb96641ef2067203d5bfa3767fd"
+    },
+    {
+      "file": "production_migration_application_sequence_receipt.json",
+      "sha256": "59625adc627e8c97ef88ade171a3a4d3de3caa9cf3b9e0afe32899f5a5291954"
+    },
+    {
+      "file": "production_migration_installation_return_receipt.json",
+      "sha256": "2752945e7588b1cbc669d44b4da706779782d90986732e0448127063ef0a1868"
+    },
+    {
+      "file": "production_migration_installation_return_cleanup_receipt.json",
+      "sha256": "13a4c5e889ebe808d87aa07c497c04b621d059356f7d982deab505afbb2d8827"
+    },
+    {
+      "file": "production_migration_refusal_receipt.json",
+      "sha256": "d8ef09846bac3dbfa4e8aa3851043b201840ff5f468134b31ceb6fb8a36775a9"
+    },
+    {
+      "file": "production_migration_refusal_cleanup_receipt.json",
+      "sha256": "c58c421bab5a742193ccc9f02a2a0de5fc5013eb9ace94054ad5d74a1bbe003a"
+    },
+    {
+      "file": "production_migration_installation_evidence_validation_receipt.json",
+      "sha256": "62a27db53bca0e30d8499cbc27ff0c7a4122cca0276b1abfad7298211449e784"
+    }
+  ],
+  "approvalSource": {
+    "authority": "Operations Lead",
+    "threadId": "mcp:launch:4bfac4c6a567cdec03a86c4425b84cea971ec42249885fbac952075cc6a19a57",
+    "messageId": "message:mcp:27693ee8-16a6-4a7e-840e-9471e0e528bc:thread-send:48216ca7-b9c7-4f0f-80b0-79064fb785e7",
+    "itemId": "turn-item:message:message%3Amcp%3A27693ee8-16a6-4a7e-840e-9471e0e528bc%3Athread-send%3A48216ca7-b9c7-4f0f-80b0-79064fb785e7"
+  },
+  "installationNotPerformed": true
+}

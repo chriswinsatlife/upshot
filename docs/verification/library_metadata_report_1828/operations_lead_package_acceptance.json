@@ -1,0 +1,39 @@
+{
+  "packageApproval": {
+    "signingAllowed": true,
+    "firstLaunchAccepted": true,
+    "sourceRevision": "f61de9b09b0655189f44b21dcb235cf49037d5ea",
+    "unsignedArchiveSHA256": "aba3cd7c0b9cd724924b21b9df6f19ccc5512cc77116ea449929d6dad05fb5d8",
+    "reviewedPackageSHA256": "51b5bd9da710c099ee8fc77397f395f649d947480a2b8e236c1c64ba65e8d4a5",
+    "verificationReceiptSHA256": "8d8c81be16a12a9efd7bd9eb45668d1e996e1620f1d4906c79e1be759b7cb112",
+    "approvalSource": {
+      "authority": "Operations Lead",
+      "threadId": "mcp:launch:4bfac4c6a567cdec03a86c4425b84cea971ec42249885fbac952075cc6a19a57",
+      "messageId": "message:mcp:27693ee8-16a6-4a7e-840e-9471e0e528bc:thread-send:48216ca7-b9c7-4f0f-80b0-79064fb785e7",
+      "itemId": "turn-item:message:message%3Amcp%3A27693ee8-16a6-4a7e-840e-9471e0e528bc%3Athread-send%3A48216ca7-b9c7-4f0f-80b0-79064fb785e7"
+    }
+  },
+  "packageApprovalSHA256": "2e340eb4e31fa691edc21a9eb3c32f17492263856c4733b1bd6a4140ea8f5c3c",
+  "releaseManifest": {
+    "build": "1798446855",
+    "identifier": "co.chrisyork.upshot",
+    "archiveSHA256": "aba3cd7c0b9cd724924b21b9df6f19ccc5512cc77116ea449929d6dad05fb5d8",
+    "sourceRevision": "f61de9b09b0655189f44b21dcb235cf49037d5ea",
+    "sourceArchiveSHA256": "2262b2b2fd475dc79ba5c207b3597e1d779c8309db64be66f7a73d94dd536a73",
+    "verificationPassed": true,
+    "verificationReceipt": "verification_receipt.json",
+    "verificationReceiptSHA256": "8d8c81be16a12a9efd7bd9eb45668d1e996e1620f1d4906c79e1be759b7cb112"
+  },
+  "releaseManifestSHA256": "ec73bf461f45c933d2f2104ee1c23d566c06a9ca19b53d97218e68842b0168a4",
+  "signingSubmitted": false,
+  "submissionOwner": "Operations Lead",
+  "waitingForUnlockedMac": true,
+  "installationApprovalCreated": false,
+  "privateSelectionCleanup": "After installation",
+  "approvalSource": {
+    "authority": "Operations Lead",
+    "threadId": "mcp:launch:4bfac4c6a567cdec03a86c4425b84cea971ec42249885fbac952075cc6a19a57",
+    "messageId": "message:mcp:27693ee8-16a6-4a7e-840e-9471e0e528bc:thread-send:48216ca7-b9c7-4f0f-80b0-79064fb785e7",
+    "itemId": "turn-item:message:message%3Amcp%3A27693ee8-16a6-4a7e-840e-9471e0e528bc%3Athread-send%3A48216ca7-b9c7-4f0f-80b0-79064fb785e7"
+  }
+}
