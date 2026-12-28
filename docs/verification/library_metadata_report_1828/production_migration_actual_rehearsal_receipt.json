@@ -1,0 +1,72 @@
+{
+  "passed": true,
+  "migration": {
+    "count": 41,
+    "cohortSHA256": "dccd2c34661539bf89d1ddd67d31a802187e2a982b3e3785f9737ce86f49c189",
+    "auditSHA256": "436d6f63369c070e4447219c0ab0b7f5ed425c4333c9ad6a052ef105e4e42d0b",
+    "definingReceiptSHA256": "2b80200b360c868f2eb2728ec124cc47553efcf76eb3dfde70d68d0c2f77dd95"
+  },
+  "programReceipt": {
+    "sourceRevision": "f61de9b09b0655189f44b21dcb235cf49037d5ea",
+    "buildJob": "e4489aad55ac72811a1f6876ac9291ee",
+    "probeSHA256": "ed2e8f9f3bc266f5a6e6dbd218b3c8a3f515ba239eca7a25047a4980744d3c71",
+    "samplerSHA256": "0ebc8a42942b6bae599b903a20321fbca5300b75afe0a144bdd0991d33141eac",
+    "migrationModuleSHA256": "11d9e5c046f3f7a0ada2f897ab3c512c5de0f50a4b7d217c547b4cc5c6d26f85",
+    "wrapperSHA256": "1862385e6243273c28eb92173b88b68673724dfa9f27b6dfd7235144a262af30",
+    "sourceManifestSHA256": "941c44d745ba23d683e16a4df8d3f8bef585c3bded994b86ffad6f43f1033eb9",
+    "probeSourceSHA256": "00ccd8f41a09e22b320e0ae9347151e1adf39f2066ccc8213f8b5d2732db2453",
+    "auditComparisonSourceSHA256": "64264ee8b4165f1a29c5edee9f404116e2b16f62e3c3a1ecc880c42d1ad60bf7"
+  },
+  "results": {
+    "with": {
+      "automaticRecognitionPending": 38,
+      "current": 1827,
+      "deferredReadQueue": 41,
+      "deferredWithHistory": 3,
+      "deferredWithoutHistory": 38,
+      "durationSeconds": 28.998224020004272,
+      "inferred": 1817,
+      "modelAvailable": true,
+      "normalReadQueue": 0,
+      "normalSortQueue": 0,
+      "observedImageWrites": 0,
+      "potentialImageWritesFromNormalQueues": 0,
+      "skipped": 0,
+      "targetedRecognition": 38,
+      "peakPhysicalFootprintMB": 303.776584,
+      "memorySamples": 1005,
+      "maximumMemorySampleGapMilliseconds": 34.245000017108396
+    },
+    "without": {
+      "automaticRecognitionPending": 0,
+      "current": 1827,
+      "deferredReadQueue": 0,
+      "deferredWithHistory": 0,
+      "deferredWithoutHistory": 0,
+      "durationSeconds": 28.947419047355652,
+      "inferred": 1817,
+      "modelAvailable": true,
+      "normalReadQueue": 38,
+      "normalSortQueue": 0,
+      "observedImageWrites": 0,
+      "potentialImageWritesFromNormalQueues": 38,
+      "skipped": 3,
+      "targetedRecognition": 38,
+      "peakPhysicalFootprintMB": 299.50036,
+      "memorySamples": 994,
+      "maximumMemorySampleGapMilliseconds": 34.37899998971261
+    }
+  },
+  "unchanged": {
+    "allRealImages": true,
+    "liveIndex": true,
+    "history": true,
+    "imageFiles": 1952,
+    "indexFiles": 3740,
+    "imageSignaturesSHA256": "16e29c46377c6d2d0c42c465536b2aeb3ee76b6b303b6d059afee49e49b37648",
+    "indexSignaturesSHA256": "a19c1c9a38dc60839a16cc193705e4109b000cc976b05249a703b8212bb22ed1",
+    "historySignatureSHA256": "c3ece588c37a72035a13c1c7c5d0a28b41687e9229aa6cc52157f55fba9c4f12"
+  },
+  "applicationLaunched": false,
+  "normalQueuesSimulatedWithoutExecution": true
+}

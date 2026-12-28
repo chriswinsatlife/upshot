@@ -93,13 +93,21 @@
     },
     {
       "name": "Production migration list and actual-data copied-index rehearsal",
-      "status": "pending",
-      "scope": "Required before signing; preserve all real images, dates, history and live index."
+      "status": "done",
+      "scope": "Required before signing; preserve all real images, dates, history and live index.",
+      "receipt": "production_migration_actual_rehearsal_receipt.json"
     },
     {
       "name": "Generated application sequence through installation migration creation",
+      "status": "done",
+      "scope": "Start with no prepared migration list; use 1817 inferred, 3 historical deferred and 38 targeted captures.",
+      "job": "7968cb4f2e9d2a39785b9926a58bb2ec"
+    },
+    {
+      "name": "Application installation and return using shared file operations",
       "status": "pending",
-      "scope": "Start with no prepared migration list; use 1817 inferred, 3 historical deferred and 38 targeted captures."
+      "job": "8ff7a58067f59834232e2ef0e50e73e8",
+      "scope": "Two ad hoc signed synthetic application versions, real bundle replacement, fresh backups, migration creation, return and leftover previous-application cleanup."
     }
   ],
   "applicationSourceChanged": false,

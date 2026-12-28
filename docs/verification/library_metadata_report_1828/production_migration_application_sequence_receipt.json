@@ -1,0 +1,21 @@
+{
+  "passed": true,
+  "generatedCaptures": 1860,
+  "inferred": 1817,
+  "historicalDeferred": 3,
+  "targetedDeferred": 38,
+  "current": 2,
+  "migrationListInitiallyAbsent": true,
+  "realInstallationMigrationFunctionUsed": true,
+  "freshIndexBackupVerifiedBeforeCreation": true,
+  "cohortCreatedWhileApplicationStopped": true,
+  "firstStartSkipped": 0,
+  "disabledStartRecognitions": 0,
+  "enabledStartRecognitions": 41,
+  "currentSearchResults": 1860,
+  "historicalTermsRetired": true,
+  "passiveRestartRecognitions": 0,
+  "imageWrites": 0,
+  "allImageDigestsAndDatesUnchanged": true,
+  "observedLogRotations": 0
+}
