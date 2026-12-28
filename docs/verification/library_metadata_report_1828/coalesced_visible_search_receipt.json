@@ -1,0 +1,24 @@
+{
+  "status": "behavior_passed_strict_cleanup_repeat_pending",
+  "sourceRevision": "f61de9b09b0655189f44b21dcb235cf49037d5ea",
+  "job": "dc8feeaf0370b5533ab31af051b2196d",
+  "generatedCapturesOnly": true,
+  "nativeVisibleInput": true,
+  "results": {
+    "images": 10,
+    "unchangedDigestsAndDates": true,
+    "metadataWrites": 0,
+    "recognitionCount": 1,
+    "oldOCRBefore": true,
+    "oldOCRAfter": false,
+    "currentOCRAfter": true,
+    "nameAfter": true,
+    "outstandingHistoricalTitleAfter": true,
+    "passiveRefreshDidNotRepeat": true
+  },
+  "nativeFooterObservation": "AXStaticText value=\"10 captures\" [586,869 64x14]",
+  "stdoutSHA256": "ca9837ea8d46b880ee9dbed511b84792a2140f237cd03e3ba934a6f8c8fd62b6",
+  "stderrEmpty": true,
+  "strictCleanupRepeatJob": "0e564c40c3c23b5764b4c04776e7675f",
+  "productionInstallationVerified": false
+}

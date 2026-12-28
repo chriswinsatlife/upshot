@@ -43,5 +43,7 @@
   "developmentAndOptimizedBuilds": "passed",
   "buildReceipt": "coalesced_build_receipt.json",
   "runtimeBehaviorReceipt": "coalesced_runtime_receipt.json",
-  "independentRestorationReceipt": "performance_native_preparation_receipt.json"
+  "independentRestorationReceipt": "performance_native_preparation_receipt.json",
+  "visibleSearchBehavior": "passed",
+  "visibleSearchReceipt": "coalesced_visible_search_receipt.json"
 }

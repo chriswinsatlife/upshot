@@ -19,6 +19,8 @@
   },
   "stdoutSHA256": "7389ddc733769195fef680bb5fbb5266244047aae7350b32d834d9e300d1a354",
   "stderrEmpty": true,
-  "latestRepairVerified": false,
-  "latestRepairVisibleSearchJob": "dc8feeaf0370b5533ab31af051b2196d"
+  "latestRepairVerified": true,
+  "latestRepairVisibleSearchJob": "dc8feeaf0370b5533ab31af051b2196d",
+  "latestRepairVisibleSearchReceipt": "coalesced_visible_search_receipt.json",
+  "latestRepairVerificationScope": "Visible search behavior; strict preference-restoration repeat remains separate"
 }
