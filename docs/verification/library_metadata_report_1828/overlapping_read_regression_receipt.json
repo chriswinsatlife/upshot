@@ -1,0 +1,12 @@
+{
+  "observedSourceRevision": "6666cfa",
+  "repairSourceRevision": "f61de9b",
+  "observedRecognitions": 2,
+  "expectedRecognitions": 1,
+  "events": [
+    "2026-12-28T03:39:02.981Z area=library event=capture_library_text_recognition_completed id=\"bbeeb972ab1c2524d41210ecb4368b972344836ee7142ca9d942040339334a90\" lines=\"1\" pid=\"85921\" process_start=\"1798429133.670094\" process_start_source=\"kernel\" session_id=\"4A7A4F3F-A91F-48CF-BF57-251B63993BCE\"",
+    "2026-12-28T03:39:03.032Z area=library event=capture_library_text_recognition_completed id=\"bbeeb972ab1c2524d41210ecb4368b972344836ee7142ca9d942040339334a90\" lines=\"1\" pid=\"85921\" process_start=\"1798429133.670094\" process_start_source=\"kernel\" session_id=\"4A7A4F3F-A91F-48CF-BF57-251B63993BCE\""
+  ],
+  "repair": "The shared task now includes source validation and returns its result to every overlapping caller.",
+  "fixedRuntimeVerified": false
+}
