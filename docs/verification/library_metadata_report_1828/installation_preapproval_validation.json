@@ -1,0 +1,30 @@
+{
+  "signedArchiveSHA256": "1372c9114c835243398231c9f050fbd9b3323fe0ee7d19942dfa7719ff69d116",
+  "allApprovedProgramHashesMatch": true,
+  "exactAuditedCaptureSignaturesStillMatch": 41,
+  "currentMetadataWriteEvidence": {
+    "byLogFile": {
+      "upshot.log": 1817,
+      "upshot.log.1": 0,
+      "upshot.log.2": 0,
+      "upshot.log.3": 0
+    },
+    "matchedInferredCaptures": 1817,
+    "inferredWithWriteTime": 1817
+  },
+  "signingReceipt": {
+    "build": "1798446855",
+    "identifier": "co.chrisyork.upshot",
+    "unsignedArchiveSHA256": "aba3cd7c0b9cd724924b21b9df6f19ccc5512cc77116ea449929d6dad05fb5d8",
+    "signedArchiveSHA256": "1372c9114c835243398231c9f050fbd9b3323fe0ee7d19942dfa7719ff69d116",
+    "sameDesignatedRequirement": true,
+    "sameEntitlements": true,
+    "notarization": "Accepted",
+    "stapled": true,
+    "gatekeeperAccepted": true,
+    "nestedBinaries": 5,
+    "nestedBundles": 4,
+    "installedAppUnchanged": true
+  },
+  "nativeSelectionWillRepeatDuringInstallation": true
+}
