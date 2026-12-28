@@ -12,5 +12,7 @@
   "candidateInstalled": false,
   "signingAttempt": "f2c0b34c00173b6ac07c226201842ebd",
   "signingAttemptStoppedBeforeNotarization": true,
-  "signingRepairPendingLiveQueryPass": true
+  "signingRepairPendingLiveQueryPass": true,
+  "supersededByBlockingSourceRepairs": true,
+  "installationEligible": false
 }

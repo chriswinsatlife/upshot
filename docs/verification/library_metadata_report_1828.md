@@ -31,7 +31,7 @@ The complete repeat with the requested-name gate passed both actions, every reco
 
 ## Installation Candidate
 
-Release compilation produced build 1798425132 with the regular application identifier and update support enabled. Archive integrity passed, and its SHA-256 matched after transfer. The rented build products were removed after archiving. The [build receipt](library_metadata_report_1828/candidate_build_receipt.json) identifies the candidate archive.
+The preceding Release candidate, build 1798425132, has been superseded by the blocking source repairs and is excluded from installation. Its compilation, archive integrity, and transferred SHA-256 passed, and its rented build products were removed after archiving. The [build receipt](library_metadata_report_1828/candidate_build_receipt.json) retains its identity and superseded status.
 
 The first admitted local signing attempt stopped before notarization because its default designated requirement differed from the installed Xcode-export requirement. Nothing was uploaded or installed. The signing procedure now explicitly preserves the installed requirement, retains strict equality and entitlement comparisons, and additionally verifies the candidate against that requirement. It removes only its own incomplete, unnotarized signing output before repeating. Operations Lead requires the pending visible-Library query to pass before admitting the signing repeat. The installed app remains build 1798383853.
 
