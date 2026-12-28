@@ -1,0 +1,49 @@
+{
+  "sourceRevision": "6666cfa",
+  "exitCode": 0,
+  "analysisEnabled": true,
+  "cases": [
+    {
+      "kind": "corrupt",
+      "healthyCurrentText": true,
+      "healthyFieldsPreserved": true,
+      "affectedRecordPreserved": true,
+      "globalLoadFailures": 0,
+      "recognitions": 0,
+      "metadataWrites": 0,
+      "unchangedImagesAndDates": true,
+      "restartPassed": true
+    },
+    {
+      "kind": "orphan",
+      "healthyCurrentText": true,
+      "healthyFieldsPreserved": true,
+      "affectedRecordPreserved": true,
+      "globalLoadFailures": 0,
+      "recognitions": 0,
+      "metadataWrites": 0,
+      "unchangedImagesAndDates": true,
+      "restartPassed": true
+    },
+    {
+      "kind": "cohort",
+      "healthyCurrentText": true,
+      "healthyFieldsPreserved": true,
+      "affectedRecordPreserved": true,
+      "globalLoadFailures": 0,
+      "recognitions": 0,
+      "metadataWrites": 0,
+      "unchangedImagesAndDates": true,
+      "restartPassed": true
+    }
+  ],
+  "generatedImagesPerCase": 10,
+  "privateCaptureDataUsed": false,
+  "executedSourceSHA256": "0d064d57416b69d74d8973a60d401a6649026a2e25a783b94f830506e8b3807d",
+  "stdoutSHA256": "708ddbb2b1034d7a67ccb81cacac9c961f1604b8312a3497d05f007419269b3f",
+  "diagnosticLabelCorrection": {
+    "printed": "PASS library_passive_open_with_analysis_disabled",
+    "actualSetup": "configure(true);await start();requireActive();",
+    "nativeCategoryControlsVisibleInAllThreeCases": true
+  }
+}
