@@ -1,6 +1,6 @@
 {
   "passed": true,
-  "refusalCases": 5,
+  "refusalCases": 9,
   "exact41Created": true,
   "existingFilePreserved": true,
   "scope": "synthetic_guard_paths_native_selection_verified_separately"

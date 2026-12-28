@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "actualMacLocked": true,
+  "exactSigningGuardExecuted": true,
+  "lockedRefusalMilliseconds": 20.570458000000002,
+  "signingOperations": 0,
+  "signingProgramSHA256": "a4275f425035028bfd11077de23835c9c418fcbd892c133a2213a91142542cc7"
+}
