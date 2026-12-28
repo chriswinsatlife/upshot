@@ -1,5 +1,5 @@
 {
-  "status": "native_execution_pending",
+  "status": "review_required_with_changed_history_baseline",
   "productionInstallationAllowed": false,
   "signedArchiveUnchanged": "1372c9114c835243398231c9f050fbd9b3323fe0ee7d19942dfa7719ff69d116",
   "firstBackupsPreserved": true,
@@ -73,5 +73,19 @@
     "fixturePathsNowCanonicalized": true,
     "rawAndCanonicalLocationsRecorded": true,
     "productionPathGuardsUnchanged": true
+  },
+  "nativeTestPassed": true,
+  "nativeTestReceipt": "native_readiness_repair_receipt.json",
+  "reviewPackage": "readiness_repair_review_package.json",
+  "currentHistoryBaselineChange": {
+    "originalFiles": 1952,
+    "currentFiles": 1953,
+    "addedFiles": 1,
+    "removedFiles": 0,
+    "changedOriginalFiles": 0,
+    "historyMetadataChanged": true,
+    "allAudited41StillMatch": true,
+    "installationRepeated": false,
+    "requiresFreshBaselineBeforeAnyNewApprovedAttempt": true
   }
 }

@@ -1,0 +1,46 @@
+{
+  "passed": true,
+  "installerSHA256": "9f327a91e792a8cb8ea997c391ed702a4d22885e9a25c2711bf993429cee705b",
+  "exactStartAndRestoreFunctionsUsed": true,
+  "nativeGeneratedApplication": true,
+  "realLaunchServicesAndCLIProcesses": true,
+  "productionApplicationUntouched": true,
+  "cases": [
+    {
+      "name": "install_late",
+      "passed": true,
+      "elapsedSeconds": 5.873,
+      "expectedFailure": false,
+      "originalBackupsUnchanged": true,
+      "postStartStatementsExecuted": true,
+      "returnCompletionRecorded": false
+    },
+    {
+      "name": "install_never",
+      "passed": true,
+      "elapsedSeconds": 66.138,
+      "expectedFailure": true,
+      "originalBackupsUnchanged": true,
+      "postStartStatementsExecuted": false,
+      "returnCompletionRecorded": true
+    },
+    {
+      "name": "return_late",
+      "passed": true,
+      "elapsedSeconds": 5.978,
+      "expectedFailure": false,
+      "originalBackupsUnchanged": true,
+      "postStartStatementsExecuted": false,
+      "returnCompletionRecorded": true
+    },
+    {
+      "name": "return_never",
+      "passed": true,
+      "elapsedSeconds": 60.443,
+      "expectedFailure": true,
+      "originalBackupsUnchanged": true,
+      "postStartStatementsExecuted": false,
+      "returnCompletionRecorded": true
+    }
+  ]
+}

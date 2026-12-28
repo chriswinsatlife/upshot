@@ -1,0 +1,128 @@
+diff --git a/install_or_return_candidate.mjs b/install_or_return_candidate.mjs
+--- a/install_or_return_candidate.mjs
++++ b/install_or_return_candidate.mjs
+@@ -29,18 +29,21 @@ const candidate=join(root,'signed_candidate/Upshot.app');
+ const domain='co.chrisyork.upshot';
+ const support=join(homedir(),'Library/Application Support/Upshot');
+ const index=join(support,'Library Index');
+-const backup=join(support,'Application Backups',`build_1798383853_before_${manifest.build}_report_1828`);
++const attemptName=approval.attemptName??null;
++assert(attemptName===null||/^attempt_[1-9][0-9]*$/.test(attemptName),'Invalid installation attempt name');
++const attemptSuffix=attemptName?'_'+attemptName:'';
++const backup=join(support,'Application Backups',`build_1798383853_before_${manifest.build}_report_1828${attemptSuffix}`);
+ const originalApplication=join(backup,'Upshot.app');
+-const originalIndex=join(support,'Library Index Backups',`report_1828_before_build_${manifest.build}`,'Library Index');
++const originalIndex=join(support,'Library Index Backups',`report_1828_before_build_${manifest.build}${attemptSuffix}`,'Library Index');
+ const config=join(homedir(),'.config/upshot/config.yaml');
+ const statePath=join(backup,'installation_state.json');
+-const temporaryOld=`/Applications/.Upshot-report-1828-${manifest.build}-previous.app`;
+-const temporaryNew=`/Applications/.Upshot-report-1828-${manifest.build}-candidate.app`;
+-const migrationAudit=JSON.parse(readFileSync(join(root,'production_migration/audit_receipt.json')));
++const temporaryOld=`/Applications/.Upshot-report-1828-${manifest.build}${attemptSuffix}-previous.app`;
++const temporaryNew=`/Applications/.Upshot-report-1828-${manifest.build}${attemptSuffix}-candidate.app`;
++const migrationAudit=JSON.parse(readFileSync(join(root,`production_migration/audit_receipt${attemptSuffix}.json`)));
+ const migrationPrograms=JSON.parse(readFileSync(join(root,'production_migration/program_receipt.json')));
+ const migrationOptions={support,logs:join(homedir(),'Library/Logs/Upshot'),
+  probe:join(root,'production_migration/migration_rehearsal'),scratch:join(root,'production_migration'),
+- auditPath:join(root,'production_migration/private_audit.json'),auditSHA256:migrationAudit.auditSHA256};
++ auditPath:join(root,`production_migration/private_audit${attemptSuffix}.json`),auditSHA256:migrationAudit.auditSHA256};
+ const evidenceOptions={support,selectionReceipt:join(root,'production_migration/selection_diagnostic_receipt.json'),
+  rehearsalReceipt:join(root,'production_migration/actual_rehearsal_receipt.json'),preservedLogReceipt:join(root,'production_migration/preserved_log_receipt.json')};
+ const sha=path=>createHash('sha256').update(readFileSync(path)).digest('hex');
+@@ -96,14 +99,32 @@ function setAnalysis(enabled){
+  assert.equal(readFileSync(config,'utf8'),value);
+ }
+ async function start(expectedBuild){
++ const deadline=Date.now()+60000;
+  assert.equal(plist(application,'CFBundleVersion'),expectedBuild,'Preserve an installation from another update');
+  registerInstalledApplication(application);
+- execute('/usr/bin/open',['-g','-j',application]);
+- await until(()=>running().length===1);
+- assert.equal(running()[0].path,application);
+- assert.equal(plist(application,'CFBundleVersion'),expectedBuild);
+- const result=execute(join(application,'Contents/MacOS/Upshot'),['--cli','--no-launch','--timeout','30','status','--json']);
+- return JSON.parse(result);
++ const opened=spawnSync('/usr/bin/open',['-g','-j',application],{encoding:'utf8',timeout:Math.max(1,Math.min(5000,deadline-Date.now()))});
++ assert.equal(opened.status,0,'Application launch failed');
++ let lastFailure='Application has not registered';
++ while(Date.now()<deadline){
++  const apps=running();
++  assert(apps.every(app=>app.path===application),'Preserve an application running from another location');
++  assert.equal(plist(application,'CFBundleVersion'),expectedBuild,'Application changed during startup');
++  if(apps.length===1){
++   const response=spawnSync(join(application,'Contents/MacOS/Upshot'),['--cli','--no-launch','--timeout','1','status','--json'],
++    {encoding:'utf8',timeout:Math.max(1,Math.min(2000,deadline-Date.now())),maxBuffer:8*1024*1024});
++   if(response.status===0){
++    let status;try{status=JSON.parse(response.stdout);}catch{lastFailure='Invalid status response';}
++    if(status){
++     assert.equal(status.bundleIdentifier,domain,'Unexpected application status identity');
++     const current=running();assert.equal(current.length,1);assert.equal(current[0].path,application);
++     assert.equal(plist(application,'CFBundleVersion'),expectedBuild);
++     return status;
++    }
++   }else lastFailure=response.error?.code??'Status endpoint unavailable';
++  }
++  await delay(Math.max(1,Math.min(200,deadline-Date.now())));
++ }
++ throw Error('Application status unavailable after 60 seconds: '+lastFailure);
+ }
+ function verifyApplication(path,expectedBuild,expectedRequirement,expectedEntitlements){
+  assert.equal(plist(path,'CFBundleVersion'),expectedBuild);
+@@ -118,12 +139,16 @@ async function restoreOriginal(reason){
+  verifyApplication(originalApplication,'1798383853',state.designatedRequirement,state.entitlements);
+  const {retainedIndex,returnedCandidate}=restoreInstallationFiles({application,originalApplication,index,originalIndex,candidateBuild:manifest.build});
+  setAnalysis(false);
+- const status=await start('1798383853');
+- removeVerifiedPreviousApplication(temporaryOld,originalApplication,path=>verifyApplication(path,'1798383853',state.designatedRequirement,state.entitlements));
+- state.returned={reason,retainedIndex,analysisEnabled:false,historyReplaced:false,originalBackupPreserved:existsSync(originalApplication),serverStatus:status};
++ let status=null;const failures=[];
++ try{status=await start('1798383853');}catch(error){failures.push(error);}
++ try{removeVerifiedPreviousApplication(temporaryOld,originalApplication,path=>verifyApplication(path,'1798383853',state.designatedRequirement,state.entitlements));}catch(error){failures.push(error);}
++ state.returned={reason,retainedIndex,analysisEnabled:false,historyReplaced:false,originalBackupPreserved:existsSync(originalApplication),serverStatus:status,
++  statusFailure:status===null?'Original application status did not become ready':null,completionFailures:failures.map(String)};
+  writeFileSync(statePath,JSON.stringify(state,null,2)+'\n');
+- if(existsSync(returnedCandidate))rmSync(returnedCandidate,{recursive:true});
+- console.log(JSON.stringify({returned:true,retainedIndex,analysisEnabled:false,historyReplaced:false}));
++ try{if(existsSync(returnedCandidate))rmSync(returnedCandidate,{recursive:true});}catch(error){failures.push(error);}
++ state.returned.completionFailures=failures.map(String);writeFileSync(statePath,JSON.stringify(state,null,2)+'\n');
++ console.log(JSON.stringify({returned:true,retainedIndex,analysisEnabled:false,historyReplaced:false,statusReady:status!==null,completionFailures:failures.length}));
++ if(failures.length)throw new AggregateError(failures,'Original application restored with incomplete readiness or cleanup');
+ }
+ if(mode==='return'){
+  assert.equal(plist(application,'CFBundleVersion'),manifest.build,'Preserve an installation from another update');
+@@ -160,7 +185,7 @@ if(mode==='return'){
+  copyVerified(index,originalIndex);
+  writeFileSync(join(backup,'preferences_before_install.plist'),execute('/usr/bin/defaults',['export',domain,'-']));
+  writeFileSync(join(backup,'config_before_install.yaml'),readFileSync(config));
+- const state={oldBuild:'1798383853',candidateBuild:manifest.build,originalApplication,originalIndex,designatedRequirement:expectedRequirement,entitlements:expectedEntitlements,historyReplaced:false};
++ const state={attemptName,oldBuild:'1798383853',candidateBuild:manifest.build,originalApplication,originalIndex,designatedRequirement:expectedRequirement,entitlements:expectedEntitlements,historyReplaced:false};
+  writeFileSync(statePath,JSON.stringify(state,null,2)+'\n');
+   state.migration=createMigrationCohort(migrationOptions);
+   createdMigration=true;
+diff --git a/cleanup_failed_installation.mjs b/cleanup_failed_installation.mjs
+new file mode 100644
+--- /dev/null
++++ b/cleanup_failed_installation.mjs
+@@ -0,0 +1,22 @@
++import assert from 'node:assert/strict';
++import {spawnSync} from 'node:child_process';
++import {readFileSync,writeFileSync,existsSync,rmSync} from 'node:fs';
++import {homedir} from 'node:os';
++import {join,dirname} from 'node:path';
++import {fileURLToPath} from 'node:url';
++import {directoryDigest} from './production_migration/installation_files.mjs';
++import {sha} from './production_migration/create_migration_cohort.mjs';
++const root=dirname(fileURLToPath(import.meta.url)),support=join(homedir(),'Library/Application Support/Upshot');
++const original=join(support,'Application Backups/build_1798383853_before_1798446855_report_1828/Upshot.app');
++const candidate=join(root,'signed_candidate/Upshot.app');
++assert.equal(sha(readFileSync(join(root,'signed_candidate/signed_candidate.zip'))),'1372c9114c835243398231c9f050fbd9b3323fe0ee7d19942dfa7719ff69d116');
++const verify=path=>{assert.equal(spawnSync('/usr/bin/codesign',['--verify','--deep','--strict',path],{encoding:'utf8',timeout:30000}).status,0,'Preserve an unverifiable application');};
++verify(original);verify(candidate);verify('/Applications/Upshot.app');
++const originalDigest=directoryDigest(original),candidateDigest=directoryDigest(candidate);
++assert.equal(directoryDigest('/Applications/Upshot.app'),originalDigest,'Preserve a different live installation');
++const targets=[{path:'/Applications/.Upshot-report-1828-1798446855-previous.app',digest:originalDigest},{path:'/Applications/.Upshot-report-1828-1798446855-returned-1798462267466.app',digest:candidateDigest}];
++for(const target of targets){assert(existsSync(target.path),'Preserve an unexpected transaction state');verify(target.path);assert.equal(directoryDigest(target.path),target.digest,'Preserve an unexpected application copy');}
++for(const target of targets)rmSync(target.path,{recursive:true});
++assert.equal(directoryDigest(original),originalDigest);assert.equal(directoryDigest(candidate),candidateDigest);assert.equal(directoryDigest('/Applications/Upshot.app'),originalDigest);
++const receipt={removedVerifiedHiddenApplications:2,originalBackupPreserved:true,signedCandidatePreserved:true,liveApplicationUnchanged:true,liveIndexUntouched:true,historyUntouched:true};
++writeFileSync(join(root,'failed_installation_cleanup_receipt.json'),JSON.stringify(receipt,null,2)+'\n');console.log(JSON.stringify(receipt));
