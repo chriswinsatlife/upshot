@@ -1,0 +1,24 @@
+{
+  "status": "passed_prior_source",
+  "sourceRevision": "6666cfa",
+  "job": "98af6725874d0fdae6fa05770ae112fd",
+  "applicationBuildJob": "b0827a939f6ccd089f83d4b5ff1c9aae",
+  "generatedCapturesOnly": true,
+  "visibleInput": true,
+  "results": {
+    "images": 10,
+    "unchangedDigestsAndDates": true,
+    "metadataWrites": 0,
+    "recognitionCount": 1,
+    "oldOCRBefore": true,
+    "oldOCRAfter": false,
+    "currentOCRAfter": true,
+    "nameAfter": true,
+    "outstandingHistoricalTitleAfter": true,
+    "passiveRefreshDidNotRepeat": true
+  },
+  "stdoutSHA256": "7389ddc733769195fef680bb5fbb5266244047aae7350b32d834d9e300d1a354",
+  "stderrEmpty": true,
+  "latestRepairVerified": false,
+  "latestRepairVisibleSearchJob": "dc8feeaf0370b5533ab31af051b2196d"
+}
