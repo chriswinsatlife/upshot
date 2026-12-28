@@ -1,0 +1,2459 @@
+diff --git a/Upshot/AgentCaptureHandlers.swift b/Upshot/AgentCaptureHandlers.swift
+index d003194..78bf5f9 100644
+--- a/Upshot/AgentCaptureHandlers.swift
++++ b/Upshot/AgentCaptureHandlers.swift
+@@ -19,8 +19,8 @@ extension AgentTools {
+         ))]
+     }
+ 
+-    static func listCaptureFilterValues(_ arguments: AgentArguments) async -> [JSONValue] {
+-        [json(await AgentResources.captureFilterValuesPayload())]
++    static func listCaptureFilterValues(_ arguments: AgentArguments) async throws -> [JSONValue] {
++        [json(try await AgentResources.captureFilterValuesPayload())]
+     }
+ 
+     static func findSimilarCaptures(_ arguments: AgentArguments) async throws -> [JSONValue] {
+@@ -31,7 +31,7 @@ extension AgentTools {
+     }
+ 
+     static func syncMarkdownIndex(_ arguments: AgentArguments) async throws -> [JSONValue] {
+-        await CaptureSearchCoordinator.syncNow()
++        guard await CaptureSearchCoordinator.syncNow() else { throw AgentToolError.message("Library search is temporarily unavailable. Retry when saved data is available.") }
+         let records = CaptureSearchCoordinator.snapshotRecords()
+         let directory: URL
+         if let custom = arguments.optionalString("output_directory"), !custom.isEmpty {
+@@ -51,8 +51,15 @@ extension AgentTools {
+         let maxSize = arguments.raw["max_size"]?.intValue ?? 1280
+ 
+         await CaptureLibraryIndex.shared.ensureLoaded()
++        guard CaptureLibraryIndex.shared.isLoaded else { throw AgentToolError.message("Saved capture analysis is temporarily unavailable. Retry when saved data is available.") }
+         let item = try AgentResources.findCapture(identifier: identifier)
+-        var summary = AgentResources.captureSummary(for: item).objectValue ?? [:]
++        let requestedDeferred = (includeOCR || includeImage)
++            ? await CaptureLibraryIndex.shared.analyzeDeferredCapture(item.id.uuidString) : false
++        let current = try AgentResources.findCapture(identifier: identifier)
++        guard current.id == item.id, current.url.standardizedFileURL == item.url.standardizedFileURL else {
++            throw AgentToolError.message("The capture changed while it was being read. Retry the request.")
++        }
++        var summary = AgentResources.captureSummary(for: current).objectValue ?? [:]
+         var content: [JSONValue] = []
+ 
+         if !item.isVideo {
+@@ -63,11 +70,16 @@ extension AgentTools {
+                 summary["previewHeight"] = .number(Double(Int(size.height)))
+             }
+             if includeOCR {
+-                if let cached = CaptureLibraryIndex.shared.analyses[item.id.uuidString]?.text, !cached.isEmpty {
+-                    summary["ocrText"] = .string(cached)
+-                } else {
++                if let cached = CaptureLibraryIndex.shared.analyses[item.id.uuidString],
++                   cached.matchesSource(at: item.url),
++                   cached.textRecognitionNeedsRetry != true,
++                   cached.textRecognitionNeedsRetry != nil || !cached.lines.isEmpty {
++                    summary["ocrText"] = .string(cached.text)
++                } else if !requestedDeferred {
+                     let recognized = try await ImageTextRecognizer.recognizeCaptureText(at: item.url)
+                     summary["ocrText"] = .string(recognized)
++                } else {
++                    throw AgentToolError.message("Text recognition did not produce a saved result. Historical search remains available where its capture is unchanged. Retry this capture explicitly.")
+                 }
+             }
+             if includeMetadata {
+diff --git a/Upshot/AgentResources.swift b/Upshot/AgentResources.swift
+index 83a178d..59a4fca 100644
+--- a/Upshot/AgentResources.swift
++++ b/Upshot/AgentResources.swift
+@@ -298,8 +298,8 @@ enum AgentResources {
+ 
+     static func searchCapturePayload(arguments: JSONValue, includeOCR: Bool) async throws -> JSONValue {
+         let query = try captureSearchQuery(from: arguments)
+-        await CaptureSearchCoordinator.syncNow()
+-        let page = await CaptureSearchDatabase.shared.search(query)
++        guard await CaptureSearchCoordinator.syncNow() else { throw AgentToolError.message("Library search is temporarily unavailable. Retry when saved data is available.") }
++        let page = try await CaptureSearchDatabase.shared.search(query)
+         AppLog.event("library", "capture_search_completed", fields: [
+             "filters": String(describing: [
+                 query.platforms.isEmpty ? nil : "platform",
+@@ -325,13 +325,14 @@ enum AgentResources {
+         ]
+     }
+ 
+-    static func captureFilterValuesPayload() async -> JSONValue {
+-        await CaptureSearchCoordinator.syncNow()
+-        return await CaptureSearchDatabase.shared.filterValues(valueLimit: 100)
++    static func captureFilterValuesPayload() async throws -> JSONValue {
++        guard await CaptureSearchCoordinator.syncNow() else { throw AgentToolError.message("Library search is temporarily unavailable. Retry when saved data is available.") }
++        return try await CaptureSearchDatabase.shared.filterValues(valueLimit: 100)
+     }
+ 
+     static func similarCaptures(identifier: String, kind: String?, limit: Int) async throws -> JSONValue {
+         await CaptureLibraryIndex.shared.ensureLoaded()
++        guard CaptureLibraryIndex.shared.isLoaded else { throw AgentToolError.message("Saved capture analysis is temporarily unavailable. Retry when saved data is available.") }
+         let target = try findCapture(identifier: identifier)
+         let targetLibraryID: String = if let session = target.recordingSession {
+             "recording:\(session.directoryURL.standardizedFileURL.path)"
+@@ -492,7 +493,7 @@ enum AgentResources {
+         } else {
+             item.id.uuidString
+         }
+-        if let analysis = CaptureLibraryIndex.shared.analyses[libraryID] {
++        if let analysis = CaptureLibraryIndex.shared.analyses[libraryID], item.isVideo || analysis.matchesSource(at: item.url) {
+             if let category = analysis.category { obj["category"] = .string(category.rawValue) }
+             if let title = analysis.title { obj["aiTitle"] = .string(title) }
+             if !analysis.keywords.isEmpty { obj["keywords"] = .array(analysis.keywords.map { .string($0) }) }
+@@ -507,6 +508,10 @@ enum AgentResources {
+             }
+             if !analysis.imageLabels.isEmpty { obj["imageLabels"] = .array(analysis.imageLabels.map { .string($0) }) }
+         }
++        if let historical = CaptureLibraryIndex.shared.historicalSearch[libraryID] {
++            obj["historicalSearchProvenance"] = .string(historical.provenance)
++            obj["historicalSearchFields"] = .array(historical.fieldNames.map { .string($0) })
++        }
+         return .object(obj)
+     }
+ 
+diff --git a/Upshot/AgentServer.swift b/Upshot/AgentServer.swift
+index 1366994..01ff131 100644
+--- a/Upshot/AgentServer.swift
++++ b/Upshot/AgentServer.swift
+@@ -280,7 +280,7 @@ final class AgentSession {
+                     guard !Task.isCancelled else { return }
+                     self?.reply(id, result: .object(summary))
+                 case "sync-markdown":
+-                    await CaptureSearchCoordinator.syncNow()
++                    guard await CaptureSearchCoordinator.syncNow() else { throw AgentToolError.message("Library search is temporarily unavailable. Retry when saved data is available.") }
+                     let records = CaptureSearchCoordinator.snapshotRecords()
+                     let directory: URL
+                     if let custom = params["output"]?.stringValue, !custom.isEmpty {
+@@ -292,7 +292,7 @@ final class AgentSession {
+                     guard !Task.isCancelled else { return }
+                     self?.reply(id, result: summary.jsonValue)
+                 case "filters":
+-                    let payload = await AgentResources.captureFilterValuesPayload()
++                    let payload = try await AgentResources.captureFilterValuesPayload()
+                     guard !Task.isCancelled else { return }
+                     self?.reply(id, result: payload)
+                 default:
+diff --git a/Upshot/AgentTools.swift b/Upshot/AgentTools.swift
+index 23db0d9..895af75 100644
+--- a/Upshot/AgentTools.swift
++++ b/Upshot/AgentTools.swift
+@@ -617,7 +617,7 @@ enum AgentTools {
+         case "get_status": return getStatus(arguments)
+         case "list_captures": return try await listCaptures(arguments)
+         case "search_captures": return try await searchCaptures(arguments)
+-        case "list_capture_filter_values": return await listCaptureFilterValues(arguments)
++        case "list_capture_filter_values": return try await listCaptureFilterValues(arguments)
+         case "find_similar_captures": return try await findSimilarCaptures(arguments)
+         case "sync_markdown_index": return try await syncMarkdownIndex(arguments)
+         case "get_capture": return try await getCapture(arguments)
+diff --git a/Upshot/AutomationCommandLine.swift b/Upshot/AutomationCommandLine.swift
+index 4724025..c463b56 100644
+--- a/Upshot/AutomationCommandLine.swift
++++ b/Upshot/AutomationCommandLine.swift
+@@ -507,6 +507,9 @@ nonisolated enum AutomationCommandLine {
+                         item["source"]?["appName"]?.stringValue,
+                         item["source"]?["domain"]?.stringValue,
+                         item["source"]?["repoName"]?.stringValue,
++                        item["historicalSearchProvenance"]?.stringValue.map {
++                            "Unverified historical fields: " + (item["historicalSearchFields"]?.arrayValue ?? []).compactMap(\.stringValue).joined(separator: ", ") + ($0 == "unverified_fields" ? "" : $0 == "unverified_failed" ? " · recognition failed" : " · recognition pending")
++                        },
+                     ].compactMap { $0 }.joined(separator: " · ")
+                     let path = item["path"]?.stringValue ?? ""
+                     print("\(kind)\t\(id)\t\(name)\t\(context)\t\(path)")
+@@ -534,6 +537,11 @@ nonisolated enum AutomationCommandLine {
+             guard let path = result["path"]?.stringValue else {
+                 throw AutomationError.message("No matching capture found in library.")
+             }
++            if let provenance = result["item"]?["historicalSearchProvenance"]?.stringValue {
++                let fields = (result["item"]?["historicalSearchFields"]?.arrayValue ?? []).compactMap(\.stringValue).joined(separator: ", ")
++                let message = "Unverified historical fields: " + fields + (provenance == "unverified_fields" ? "" : provenance == "unverified_failed" ? " · recognition failed" : " · recognition pending")
++                FileHandle.standardError.write(Data((message + "\n").utf8))
++            }
+             print(path)
+             return
+         }
+diff --git a/Upshot/CaptureAnalysisRepair.swift b/Upshot/CaptureAnalysisRepair.swift
+new file mode 100644
+index 0000000..2e9ceb1
+--- /dev/null
++++ b/Upshot/CaptureAnalysisRepair.swift
+@@ -0,0 +1,182 @@
++import Foundation
++import ImageIO
++
++nonisolated struct CaptureAnalysisRepair {
++    struct HistoryEntry: Decodable, Sendable {
++        var id: String
++        var fileName: String
++        var pixelWidth: Int
++        var pixelHeight: Int
++        var hasEdits: Bool?
++        var source: CaptureSource?
++    }
++
++    struct WriteEvent: Sendable {
++        var time: Date
++        var name: String
++        var fields: [String: String]
++    }
++
++    private struct HistoryRecord: Decodable {
++        var entry: HistoryEntry?
++        init(from decoder: Decoder) throws { entry = try? HistoryEntry(from: decoder) }
++    }
++
++    enum Resolution {
++        case valid(CaptureAnalysis)
++        case inferred(CaptureAnalysis)
++        case deferred(CaptureAnalysis)
++        case needsRecognition(reason: String)
++    }
++
++    var history: [String: HistoryEntry]
++    var historyDirectory: URL
++    var events: [String: [WriteEvent]]
++
++    init(historyURL: URL, historyDirectory: URL, logsDirectory: URL) {
++        self.historyDirectory = historyDirectory
++        let records = (try? JSONDecoder().decode([HistoryRecord].self, from: Data(contentsOf: historyURL))) ?? []
++        let rows = records.compactMap(\.entry)
++        history = Dictionary(rows.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
++        events = Self.readEvents(in: logsDirectory)
++    }
++
++    func resolve(_ analysis: CaptureAnalysis, savedAt: Date) -> Resolution {
++        guard let separator = analysis.fingerprint.lastIndex(of: ":"),
++              let originalTime = TimeInterval(analysis.fingerprint[analysis.fingerprint.index(after: separator)...]) else {
++            return .needsRecognition(reason: "malformed_fingerprint")
++        }
++        let originalPath = String(analysis.fingerprint[..<separator])
++        if let historical = analysis.historicalSearch {
++            guard let row = history[analysis.id], row.hasEdits != true,
++                  historyDirectory.appendingPathComponent(row.fileName).standardizedFileURL == URL(fileURLWithPath: originalPath).standardizedFileURL,
++                  historical.observedIdentity?.matchesSource(at: URL(fileURLWithPath: originalPath), pixelFingerprint: analysis.pixelFingerprint) == true else { return .needsRecognition(reason: "historical_identity_or_ownership_invalid") }
++        }
++        let imageURL = URL(fileURLWithPath: originalPath)
++        guard let identity = ScreenshotFileIdentity.read(imageURL),
++              let fingerprint = ScreenshotMetadataWriter.fingerprint(at: imageURL) else { return .needsRecognition(reason: "unreadable_or_missing_source") }
++        if let deferred = analysis.deferredAnalysis {
++            if deferred.historicalSearch != nil {
++                guard let row = history[analysis.id], row.hasEdits != true,
++                      historyDirectory.appendingPathComponent(row.fileName).standardizedFileURL == imageURL.standardizedFileURL else {
++                    return .needsRecognition(reason: "deferred_ownership_invalid")
++                }
++            }
++            guard deferred.identity.matchesSource(at: imageURL, pixelFingerprint: analysis.pixelFingerprint) else {
++                return .needsRecognition(reason: "deferred_source_identity_changed")
++            }
++            var updated = analysis
++            updated.deferredAnalysis?.identity = identity
++            updated.deferredAnalysis?.historicalSearch?.observedIdentity = identity
++            return .deferred(updated)
++        }
++        if let expected = analysis.sourceIdentity ?? analysis.metadataRepair?.inferredIdentity, expected != identity {
++            let unchanged: Bool
++            if expected.hasSameContentAttributes(as: identity) {
++                unchanged = expected.matchesSource(at: imageURL, pixelFingerprint: analysis.pixelFingerprint)
++            } else {
++                unchanged = analysis.pixelFingerprint.map { CaptureImageFingerprint.pixels(at: imageURL) == $0 } == true
++                    && ScreenshotFileIdentity.read(imageURL) == identity
++            }
++            guard unchanged else { return .needsRecognition(reason: "source_identity_or_pixels_changed") }
++            var updated = analysis
++            updated.sourceIdentity = identity
++            updated.fingerprint = fingerprint
++            return .inferred(updated)
++        }
++        if analysis.fingerprint == fingerprint { return .valid(analysis) }
++        guard ["png", "jpg", "jpeg", "heic", "tiff", "tif"].contains(imageURL.pathExtension.lowercased()) else {
++            return .valid(analysis)
++        }
++        guard analysis.version == CaptureAnalysis.currentVersion,
++              analysis.textRecognitionNeedsRetry != true,
++              analysis.textRecognitionNeedsRetry != nil || !analysis.lines.isEmpty else { return .valid(analysis) }
++        guard let row = history[analysis.id] else {
++            return deferAnalysis(analysis, identity: identity, savedAt: savedAt, reason: "missing_history_provenance")
++        }
++        let expectedURL = historyDirectory.appendingPathComponent(row.fileName)
++        guard imageURL.standardizedFileURL == expectedURL.standardizedFileURL else { return .needsRecognition(reason: "history_path_changed") }
++        guard row.hasEdits != true else { return .needsRecognition(reason: "edit_flag_with_unknown_timing") }
++        guard let source = CGImageSourceCreateWithURL(imageURL as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
++              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
++              let width = properties[kCGImagePropertyPixelWidth] as? Int,
++              let height = properties[kCGImagePropertyPixelHeight] as? Int else {
++            return deferAnalysis(analysis, identity: identity, savedAt: savedAt, reason: "unreadable_image_metadata")
++        }
++        guard width == row.pixelWidth, height == row.pixelHeight else { return .needsRecognition(reason: "dimensions_changed") }
++        let candidates = events[row.fileName] ?? []
++        let currentMilliseconds = (identity.modificationTime * 1000).rounded()
++        let matching = candidates.filter { event in
++            let elapsed = (event.time.timeIntervalSince1970 * 1000).rounded() - currentMilliseconds
++            return elapsed >= 0 && elapsed <= 1000 && event.name == "screenshot_file_metadata_written"
++        }
++        if matching.isEmpty, let latest = candidates.filter({ $0.name == "screenshot_file_metadata_written" }).max(by: { $0.time < $1.time }),
++           identity.modificationTime > latest.time.timeIntervalSince1970 + 0.001 {
++            return .needsRecognition(reason: "modification_after_metadata_write")
++        }
++        guard identity.modificationTime > originalTime,
++              savedAt.timeIntervalSince1970 >= originalTime,
++              savedAt.timeIntervalSince1970 <= identity.modificationTime,
++              matching.count == 1, let event = matching.first else {
++            return deferAnalysis(analysis, identity: identity, savedAt: savedAt, reason: "missing_or_ambiguous_write_provenance")
++        }
++        let expectedMethod = imageURL.pathExtension.lowercased() == "png" ? "png_lossless_reencode" : "lossless_copy"
++        let expectedOCR = analysis.text.isEmpty ? "false" : "true"
++        guard event.fields["capture_id"] == analysis.id,
++              event.fields["method"] == expectedMethod,
++              event.fields["xmp_capture_id_verified"] == "true",
++              event.fields["has_ocr"] == expectedOCR,
++              !candidates.contains(where: { $0.time >= savedAt && $0.name != "screenshot_file_metadata_written" }),
++              !candidates.contains(where: { $0.time > event.time && $0.fields["capture_id"] == analysis.id }) else {
++            return deferAnalysis(analysis, identity: identity, savedAt: savedAt, reason: "conflicting_write_provenance")
++        }
++        let payload = CaptureFileMetadataPayload(captureID: analysis.id, title: analysis.title,
++            ocrText: analysis.text, category: analysis.category?.rawValue, keywords: analysis.keywords, source: row.source)
++        guard ScreenshotMetadataWriter.matchesStoredAnalysis(payload, at: imageURL),
++              ScreenshotFileIdentity.read(imageURL) == identity else {
++            return deferAnalysis(analysis, identity: identity, savedAt: savedAt, reason: "metadata_or_file_identity_mismatch")
++        }
++        var repaired = analysis
++        repaired.metadataRepair = CaptureMetadataRepairProvenance(originalFingerprint: analysis.fingerprint,
++            originalIndexSaveTime: savedAt, writeEventTime: event.time, inferredIdentity: identity)
++        repaired.sourceIdentity = identity
++        repaired.pixelFingerprint = CaptureImageFingerprint.pixels(at: imageURL)
++        repaired.fingerprint = fingerprint
++        return .inferred(repaired)
++    }
++
++
++    private func deferAnalysis(_ analysis: CaptureAnalysis, identity: ScreenshotFileIdentity, savedAt: Date, reason: String) -> Resolution {
++        var deferred = analysis
++        deferred.deferredAnalysis = CaptureDeferredAnalysis(identity: identity, originalIndexSaveTime: savedAt, reason: reason)
++        return .deferred(deferred)
++    }
++
++    private static func readEvents(in directory: URL) -> [String: [WriteEvent]] {
++        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
++        let formatter = ISO8601DateFormatter()
++        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
++        let fieldPattern = #/(?:^| )([a-z_]+)="((?:\\.|[^"\\])*)"/#
++        var records: [String: [WriteEvent]] = [:]
++        for file in files where file.lastPathComponent == "upshot.log" || file.lastPathComponent.hasPrefix("upshot.log.") {
++            guard let text = try? String(contentsOf: file, encoding: .utf8) else { continue }
++            for line in text.split(separator: "\n") {
++                guard line.contains("event=screenshot_file_metadata_written") || line.contains("event=screenshot_xmp_") else { continue }
++                guard let firstSpace = line.firstIndex(of: " "), let time = formatter.date(from: String(line[..<firstSpace])),
++                      let eventRange = line.range(of: "event="),
++                      let eventEnd = line[eventRange.upperBound...].firstIndex(of: " ") else { continue }
++                let name = String(line[eventRange.upperBound..<eventEnd])
++                var fields: [String: String] = [:]
++                for match in line.matches(of: fieldPattern) {
++                    let encoded = "\"\(match.2)\""
++                    if let data = encoded.data(using: .utf8), let value = try? JSONDecoder().decode(String.self, from: data) {
++                        fields[String(match.1)] = value
++                    }
++                }
++                guard let filename = fields["file"] else { continue }
++                records[filename, default: []].append(WriteEvent(time: time, name: name, fields: fields))
++            }
++        }
++        return records
++    }
++}
+diff --git a/Upshot/CaptureHistoricalSearchMigration.swift b/Upshot/CaptureHistoricalSearchMigration.swift
+new file mode 100644
+index 0000000..8166698
+--- /dev/null
++++ b/Upshot/CaptureHistoricalSearchMigration.swift
+@@ -0,0 +1,103 @@
++import Foundation
++import SQLite3
++
++nonisolated enum CaptureHistoricalSearchMigration {
++    static let fileName = "Historical Search Migration.json"
++
++    enum Failure: Error { case unreadableSearch, incompleteImport }
++
++    struct PriorSearchRow: Sendable {
++        var id: String
++        var path: String
++        var hasEdits: Bool
++        var text: String
++        var state: CaptureHistoricalSearch.State
++        var requiresAnalysis: Bool
++        var fields: [String: String]
++    }
++
++    static func cohort(in directory: URL) throws -> CaptureHistoricalSearchCohort? {
++        let url = directory.appendingPathComponent(fileName)
++        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
++        return try JSONDecoder().decode(CaptureHistoricalSearchCohort.self, from: Data(contentsOf: url))
++    }
++
++    static func previousRows(directory: URL) throws -> [String: PriorSearchRow] {
++        let url = directory.appendingPathComponent("search.sqlite")
++        guard FileManager.default.fileExists(atPath: url.path) else { return [:] }
++        var database: OpaquePointer?
++        guard sqlite3_open_v2(url.path, &database, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else {
++            sqlite3_close(database)
++            throw Failure.unreadableSearch
++        }
++        defer { sqlite3_close(database) }
++        var schema: OpaquePointer?
++        guard sqlite3_prepare_v2(database, "PRAGMA table_info(captures)", -1, &schema, nil) == SQLITE_OK else { throw Failure.unreadableSearch }
++        var columns: Set<String> = []
++        while true {
++            let status = sqlite3_step(schema)
++            if status == SQLITE_DONE { break }
++            guard status == SQLITE_ROW, let name = sqlite3_column_text(schema, 1) else {
++                sqlite3_finalize(schema)
++                throw Failure.unreadableSearch
++            }
++            columns.insert(String(cString: name))
++        }
++        sqlite3_finalize(schema)
++        guard columns.contains("ocr_text") else { throw Failure.unreadableSearch }
++        var statement: OpaquePointer?
++        let text = columns.contains("historical_search_text") ? "COALESCE(NULLIF(ocr_text, ''), historical_search_text, '')" : "COALESCE(ocr_text, '')"
++        let state = columns.contains("historical_search_state") ? "historical_search_state" : "NULL"
++        let derivedColumns = ["ocr_text", "historical_search_text", "ai_title", "keywords", "category", "visual_description", "platform", "interface_kind", "appearance", "colors", "image_labels"].filter { columns.contains($0) }
++        let requiresAnalysis = derivedColumns.map { "length(COALESCE(\($0), '')) > \(["colors", "image_labels"].contains($0) ? 2 : 0)" }.joined(separator: " OR ")
++        guard sqlite3_prepare_v2(database, "SELECT id, library_id, path, has_edits, \(text), \(state), (\(requiresAnalysis)) FROM captures WHERE kind = 'screenshot'", -1, &statement, nil) == SQLITE_OK else { throw Failure.unreadableSearch }
++        defer { sqlite3_finalize(statement) }
++        let fieldNames = ["ocr_text", "ai_title", "keywords", "category", "visual_description", "platform", "interface_kind", "appearance", "colors", "image_labels"]
++        var fieldStatement: OpaquePointer?
++        guard sqlite3_prepare_v2(database, "SELECT " + fieldNames.joined(separator: ",") + " FROM captures_fts WHERE capture_id = ?", -1, &fieldStatement, nil) == SQLITE_OK, let fieldStatement else { throw Failure.unreadableSearch }
++        defer { sqlite3_finalize(fieldStatement) }
++        var result: [String: PriorSearchRow] = [:]
++        while true {
++            let status = sqlite3_step(statement)
++            if status == SQLITE_DONE { break }
++            guard status == SQLITE_ROW,
++                  let id = sqlite3_column_text(statement, 0), let libraryID = sqlite3_column_text(statement, 1),
++                  let path = sqlite3_column_text(statement, 2), let text = sqlite3_column_text(statement, 4) else { throw Failure.unreadableSearch }
++            let failed = sqlite3_column_text(statement, 5).map { String(cString: $0) == "unverified_failed" }
++                ?? (columns.contains("historical_search_text") && !columns.contains("historical_search_state"))
++            let key = String(cString: libraryID)
++            guard result[key] == nil else { throw Failure.unreadableSearch }
++            sqlite3_reset(fieldStatement)
++            sqlite3_clear_bindings(fieldStatement)
++            sqlite3_bind_text(fieldStatement, 1, id, -1, nil)
++            guard sqlite3_step(fieldStatement) == SQLITE_ROW else { throw Failure.unreadableSearch }
++            var fields: [String: String] = [:]
++            for (index, name) in fieldNames.enumerated() {
++                if let value = sqlite3_column_text(fieldStatement, Int32(index)) {
++                    let string = String(cString: value)
++                    if !string.isEmpty { fields[name] = string }
++                }
++            }
++            guard sqlite3_step(fieldStatement) == SQLITE_DONE else { throw Failure.unreadableSearch }
++            result[key] = PriorSearchRow(id: String(cString: id), path: String(cString: path),
++                hasEdits: sqlite3_column_int(statement, 3) != 0, text: String(cString: text), state: failed ? .failed : .pending,
++                requiresAnalysis: sqlite3_column_int(statement, 6) != 0, fields: fields)
++        }
++        return result
++    }
++
++    static func previousSearchText(directory: URL, historyDirectory: URL, history: [String: CaptureAnalysisRepair.HistoryEntry], cohortOverride: CaptureHistoricalSearchCohort? = nil) throws -> [String: (ScreenshotFileIdentity, String, CaptureHistoricalSearch.State)] {
++        let cohort = try cohortOverride ?? self.cohort(in: directory)
++        let rows = try previousRows(directory: directory)
++        var result: [String: (ScreenshotFileIdentity, String, CaptureHistoricalSearch.State)] = [:]
++        for (id, entry) in rows {
++            guard !entry.fields.isEmpty, let row = history[id], row.hasEdits != true, !entry.hasEdits, entry.id == id,
++                  URL(fileURLWithPath: entry.path).standardizedFileURL == historyDirectory.appendingPathComponent(row.fileName).standardizedFileURL else { continue }
++            guard let identity = cohort?.identities[id],
++                  let current = ScreenshotFileIdentity.read(historyDirectory.appendingPathComponent(row.fileName)),
++                  identity.hasSameContentAttributes(as: current) else { continue }
++            result[id] = (current, entry.text, entry.state)
++        }
++        return result
++    }
++}
+diff --git a/Upshot/CaptureImageFingerprint.swift b/Upshot/CaptureImageFingerprint.swift
+new file mode 100644
+index 0000000..6c81eaf
+--- /dev/null
++++ b/Upshot/CaptureImageFingerprint.swift
+@@ -0,0 +1,20 @@
++import CoreGraphics
++import CryptoKit
++import Foundation
++import ImageIO
++
++nonisolated enum CaptureImageFingerprint {
++    static func pixels(at url: URL) -> String? {
++        guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
++              let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
++              let pixels = image.dataProvider?.data else { return nil }
++        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
++        let orientation = properties?[kCGImagePropertyOrientation] as? Int ?? 1
++        let header = "\(image.width):\(image.height):\(image.bitsPerComponent):\(image.bitsPerPixel):\(image.bytesPerRow):\(image.bitmapInfo.rawValue):\(image.renderingIntent.rawValue):\(orientation)"
++        var digest = SHA256()
++        digest.update(data: Data(header.utf8))
++        if let profile = image.colorSpace?.copyICCData() { digest.update(data: profile as Data) }
++        digest.update(data: pixels as Data)
++        return digest.finalize().map { String(format: "%02x", $0) }.joined()
++    }
++}
+diff --git a/Upshot/CaptureLibraryActions.swift b/Upshot/CaptureLibraryActions.swift
+index 5a20315..72f3e39 100644
+--- a/Upshot/CaptureLibraryActions.swift
++++ b/Upshot/CaptureLibraryActions.swift
+@@ -8,8 +8,6 @@ extension CaptureLibraryModel {
+         guard !selected.isEmpty else { return }
+         switch action {
+         case .open:
+-            // Previewing a video renders its export first, so opening one
+-            // goes to the editor instead.
+             perform(selected.count == 1 && selected.first?.isVideo == true ? .edit : .preview)
+         case .preview:
+             guard selected.count == 1, let item = selected.first else { return }
+@@ -19,6 +17,7 @@ extension CaptureLibraryModel {
+                 if isSameCapture { QuickLookPreviewPresenter.dismiss(); return }
+             }
+             run("Preparing preview…") {
++                await CaptureLibraryIndex.shared.analyzeDeferredCapture(item.id)
+                 StudioProjectRegistry.shared.flushDrafts()
+                 let url = item.isVideo ? try await RecordingDeliverable.resolve(for: item.fileURL) : item.fileURL
+                 QuickLookPreviewPresenter.show(url: url)
+@@ -27,7 +26,10 @@ extension CaptureLibraryModel {
+             guard selected.count == 1, let item = selected.first else { return }
+             QuickLookPreviewPresenter.dismiss()
+             if item.isVideo { CaptureShelfPresenter.shared.onEditVideo?(item.session?.directoryURL ?? item.fileURL) }
+-            else { CaptureShelfPresenter.shared.onAnnotate?(item.fileURL) }
++            else {
++                Task { await CaptureLibraryIndex.shared.analyzeDeferredCapture(item.id) }
++                CaptureShelfPresenter.shared.onAnnotate?(item.fileURL)
++            }
+         case .rename:
+             guard selected.count == 1, let item = selected.first else { return }
+             renamingItem = item
+diff --git a/Upshot/CaptureLibraryAnalysis.swift b/Upshot/CaptureLibraryAnalysis.swift
+index 5d05508..412bde0 100644
+--- a/Upshot/CaptureLibraryAnalysis.swift
++++ b/Upshot/CaptureLibraryAnalysis.swift
+@@ -136,9 +136,28 @@ nonisolated struct CaptureAnalysis: Codable, Sendable, Equatable {
+     var classifier: Classifier?
+     var modelDeclined = false
+     var hasFeaturePrint = false
++    var deferredAnalysis: CaptureDeferredAnalysis?
++    var metadataRepair: CaptureMetadataRepairProvenance?
++    var sourceIdentity: ScreenshotFileIdentity?
++    var pixelFingerprint: String?
++    var historicalSearch: CaptureHistoricalSearch?
++    var authoritativeSearchFields: Set<String>?
+ 
+     var text: String { lines.text }
+ 
++    mutating func retireHistoricalFields(_ names: Set<String>) {
++        historicalSearch?.retire(names)
++        if historicalSearch?.fields.isEmpty == true { historicalSearch = nil }
++    }
++
++    func matchesSource(at url: URL) -> Bool {
++        guard ScreenshotMetadataWriter.fingerprint(at: url) == fingerprint else { return false }
++        if let expected = sourceIdentity ?? metadataRepair?.inferredIdentity {
++            return expected.matchesSource(at: url, pixelFingerprint: pixelFingerprint)
++        }
++        return true
++    }
++
+     var colorNames: [String] {
+         var seen = Set<String>()
+         return colors.map(\.name).filter { seen.insert($0).inserted }
+@@ -166,6 +185,12 @@ nonisolated extension CaptureAnalysis {
+         classifier = try container.decodeIfPresent(Classifier.self, forKey: .classifier)
+         modelDeclined = try container.decodeIfPresent(Bool.self, forKey: .modelDeclined) ?? false
+         hasFeaturePrint = try container.decodeIfPresent(Bool.self, forKey: .hasFeaturePrint) ?? false
++        deferredAnalysis = try container.decodeIfPresent(CaptureDeferredAnalysis.self, forKey: .deferredAnalysis)
++        metadataRepair = try container.decodeIfPresent(CaptureMetadataRepairProvenance.self, forKey: .metadataRepair)
++        sourceIdentity = try container.decodeIfPresent(ScreenshotFileIdentity.self, forKey: .sourceIdentity)
++        pixelFingerprint = try container.decodeIfPresent(String.self, forKey: .pixelFingerprint)
++        historicalSearch = try container.decodeIfPresent(CaptureHistoricalSearch.self, forKey: .historicalSearch)
++        authoritativeSearchFields = try container.decodeIfPresent(Set<String>.self, forKey: .authoritativeSearchFields)
+     }
+ }
+ 
+diff --git a/Upshot/CaptureLibraryAnalyzer.swift b/Upshot/CaptureLibraryAnalyzer.swift
+index 562d06f..7c1f3d3 100644
+--- a/Upshot/CaptureLibraryAnalyzer.swift
++++ b/Upshot/CaptureLibraryAnalyzer.swift
+@@ -15,6 +15,9 @@ nonisolated enum CaptureLibraryAnalyzer {
+     private static let promptTranscriptLimit = 600
+ 
+     static func read(_ item: CaptureLibraryItem, previous: CaptureAnalysis?) async -> Result? {
++        let identity = ScreenshotFileIdentity.read(item.fileURL)
++        let pixelFingerprint = item.isVideo ? nil : CaptureImageFingerprint.pixels(at: item.fileURL)
++        let canReusePrevious = previous?.fingerprint == item.thumbnailKey && (item.isVideo || previous?.matchesSource(at: item.fileURL) == true)
+         let frames: [CGImage]
+         do {
+             frames = try await readFrames(item)
+@@ -36,6 +39,7 @@ nonisolated enum CaptureLibraryAnalyzer {
+         for (index, frame) in frames.enumerated() {
+             guard !Task.isCancelled else { return nil }
+             guard frame.width > 2, frame.height > 2 else {
++                needsTextRecognitionRetry = true
+                 AppLog.event("library", "capture_library_text_recognition_skipped_image_too_small", fields: [
+                     "frame": String(index), "height": String(frame.height),
+                     "id": AppLog.identifier(item.id), "width": String(frame.width)
+@@ -64,10 +68,10 @@ nonisolated enum CaptureLibraryAnalyzer {
+ 
+         let featurePrint = try? makeFeaturePrint(of: primary)
+         var analysis = CaptureAnalysis(id: item.id, fingerprint: item.thumbnailKey)
+-        analysis.modelDeclined = previous?.fingerprint == analysis.fingerprint && previous?.modelDeclined == true
++        analysis.modelDeclined = canReusePrevious && previous?.modelDeclined == true
+         analysis.lines = CaptureTextLines(lines)
+         analysis.textRecognitionNeedsRetry = needsTextRecognitionRetry
+-        if needsTextRecognitionRetry, lines.isEmpty, let previous {
++        if needsTextRecognitionRetry, lines.isEmpty, let previous, canReusePrevious {
+             analysis.lines = previous.lines
+         }
+         analysis.transcript = item.session.flatMap(transcript)
+@@ -76,7 +80,14 @@ nonisolated enum CaptureLibraryAnalyzer {
+         analysis.appearance = traits.appearance
+         analysis.colors = traits.colors
+         analysis.imageLabels = traits.imageLabels
+-        if let previous, previous.classifier == .model {
++        var authoritative: Set<String> = []
++        if !needsTextRecognitionRetry { authoritative.formUnion(["ocr_text", "category"]) }
++        if traits.colorsSucceeded { authoritative.formUnion(["appearance", "colors"]) }
++        if traits.labelsSucceeded { authoritative.insert("image_labels") }
++        analysis.authoritativeSearchFields = authoritative
++        if canReusePrevious { analysis.historicalSearch = previous?.historicalSearch }
++        analysis.retireHistoricalFields(authoritative)
++        if let previous, previous.classifier == .model, canReusePrevious {
+             analysis.category = previous.category
+             analysis.title = previous.title
+             analysis.keywords = previous.keywords
+@@ -88,6 +99,11 @@ nonisolated enum CaptureLibraryAnalyzer {
+             analysis.category = CaptureCategoryRules.category(source: item.source, text: analysis.text, isVideo: item.isVideo)
+             analysis.classifier = .rules
+         }
++        if !item.isVideo {
++            analysis.pixelFingerprint = pixelFingerprint
++            guard let identity, identity.matchesSource(at: item.fileURL, pixelFingerprint: pixelFingerprint) else { return nil }
++            analysis.sourceIdentity = ScreenshotFileIdentity.read(item.fileURL)
++        }
+         return Result(analysis: analysis, featurePrint: featurePrint)
+     }
+ 
+@@ -283,6 +299,11 @@ nonisolated enum CaptureLibraryAnalyzer {
+             analysis.visualDescription = description?.isEmpty == false ? description : nil
+             analysis.classifier = .model
+             analysis.modelDeclined = false
++            var replaced: Set<String> = ["category", "ai_title", "keywords"]
++            if seenImage != nil, retryOutcome != "succeeded" {
++                replaced.formUnion(["platform", "interface_kind", "visual_description"])
++            }
++            analysis.retireHistoricalFields(replaced)
+         } else {
+             analysis.category = rules
+             analysis.classifier = .rules
+diff --git a/Upshot/CaptureLibraryCollection.swift b/Upshot/CaptureLibraryCollection.swift
+index c383a28..78f67cd 100644
+--- a/Upshot/CaptureLibraryCollection.swift
++++ b/Upshot/CaptureLibraryCollection.swift
+@@ -423,7 +423,7 @@ struct LibraryCellContent: View {
+ 
+     @ViewBuilder
+     private func textMatches(_ item: CaptureLibraryItem) -> some View {
+-        if !searchTokens.isEmpty, let lines = CaptureLibraryIndex.shared.analyses[item.id]?.lines {
++        if !searchTokens.isEmpty, let lines = CaptureLibraryIndex.shared.analysis(for: item)?.lines {
+             let rects = CaptureLibrarySearch.highlights(in: lines, tokens: searchTokens)
+             if !rects.isEmpty {
+                 GeometryReader { geometry in
+diff --git a/Upshot/CaptureLibraryIndex.swift b/Upshot/CaptureLibraryIndex.swift
+index 1c4f1f9..4fa3b95 100644
+--- a/Upshot/CaptureLibraryIndex.swift
++++ b/Upshot/CaptureLibraryIndex.swift
+@@ -10,6 +10,27 @@ final class CaptureLibraryIndex {
+     static let shared = CaptureLibraryIndex()
+ 
+     private(set) var analyses: [String: CaptureAnalysis] = [:]
++    private var deferredAnalyses: [String: CaptureAnalysis] = [:]
++    var historicalSearch: [String: CaptureHistoricalSearch] {
++        let records = analyses.merging(deferredAnalyses, uniquingKeysWith: { _, deferred in deferred })
++            .filter { $0.value.historicalSearch != nil || $0.value.deferredAnalysis?.historicalSearch != nil }
++        guard !records.isEmpty else { return [:] }
++        let owners = Dictionary(ScreenshotHistoryStore.shared.items.map { ($0.id.uuidString, $0) }, uniquingKeysWith: { first, _ in first })
++        var result: [String: CaptureHistoricalSearch] = [:]
++        for (id, analysis) in records {
++            guard var historical = analysis.historicalSearch ?? analysis.deferredAnalysis?.historicalSearch else { continue }
++            if latestItems != nil, latestItemsByID[id] == nil { continue }
++            guard let identity = historical.observedIdentity ?? analysis.deferredAnalysis?.identity,
++                  let separator = analysis.fingerprint.lastIndex(of: ":"),
++                  let owner = owners[id], !owner.hasEdits,
++                  owner.url.standardizedFileURL == URL(fileURLWithPath: String(analysis.fingerprint[..<separator])).standardizedFileURL else { continue }
++            historical.observedIdentity = identity
++            historical.pixelFingerprint = analysis.pixelFingerprint
++            result[id] = historical
++        }
++        return result
++    }
++    @ObservationIgnored private var deferredRequests: [String: Task<Bool, Never>] = [:]
+ 
+     private(set) var revision = 0
+ 
+@@ -26,20 +47,32 @@ final class CaptureLibraryIndex {
+ 
+     @ObservationIgnored private(set) var isLoaded = false
+     @ObservationIgnored private var latestItems: [CaptureLibraryItem]?
++    @ObservationIgnored private var latestItemsByID: [String: CaptureLibraryItem] = [:]
++    @ObservationIgnored private var skippedRecordIDs: Set<String> = []
+     @ObservationIgnored private var readQueue: [CaptureLibraryItem] = []
+     @ObservationIgnored private var sortQueue: [CaptureLibraryItem] = []
+ 
+     @ObservationIgnored private var inFlight: CaptureLibraryItem?
++    private var readingCaptureIDs: Set<String> = []
+ 
+     @ObservationIgnored private var unreadable: Set<String> = []
+     @ObservationIgnored private var runner: Task<Void, Never>?
+     @ObservationIgnored private var unpublished: [String: CaptureAnalysis] = [:]
+     @ObservationIgnored private var publishTask: Task<Void, Never>?
+     @ObservationIgnored private var started = false
++    @ObservationIgnored private var auditedIdentities: [String: ScreenshotFileIdentity] = [:]
+     @ObservationIgnored private var loadTask: Task<Void, Never>?
+ 
+     private init() {}
+ 
++    func analysis(for item: CaptureLibraryItem) -> CaptureAnalysis? {
++        analyses[item.id].flatMap { item.isVideo || $0.fingerprint == item.thumbnailKey ? $0 : nil }
++    }
++
++    func isReadingText(for id: String) -> Bool {
++        readingCaptureIDs.contains(id)
++    }
++
+     func start() {
+         guard !started else { return }
+         started = true
+@@ -71,14 +104,42 @@ final class CaptureLibraryIndex {
+     private func load() {
+         guard started, !isLoaded, loadTask == nil else { return }
+         loadTask = Task {
+-            let loaded = await store.loadAll()
+-            loadTask = nil
+-            analyses = loaded
++            defer { loadTask = nil }
++            do {
++            let loaded = try await store.loadAll()
++            analyses = loaded.current
++            skippedRecordIDs = await store.skippedRecordIDs
++            deferredAnalyses = loaded.deferred
++            auditedIdentities = loaded.cohort
+             isLoaded = true
+             revision &+= 1
+-            CaptureLibraryModel.shared.indexDidChange(changed: Set(loaded.keys))
++            CaptureLibraryModel.shared.indexDidChange(changed: Set(loaded.current.keys))
+             CaptureSearchCoordinator.scheduleSync()
+             if let latestItems { sync(latestItems) } else { CaptureLibraryModel.shared.refresh() }
++            } catch {
++                analyses = [:]
++                deferredAnalyses = [:]
++                CaptureLibraryModel.shared.errorMessage = "Library search is temporarily unavailable. Retry after its saved data can be read."
++                AppLog.event("library", "capture_library_index_load_failed", fields: ["error": AppLog.error(error)])
++            }
++        }
++    }
++
++    func refreshSourceValidation() async {
++        guard isLoaded else { return }
++        let current = analyses
++        let deferred = deferredAnalyses
++        let validated = await store.validateSources(current: current, deferred: deferred)
++        var changed: Set<String> = []
++        for (id, original) in current where analyses[id] == original {
++            if validated.current[id] != original { analyses[id] = validated.current[id]; changed.insert(id) }
++        }
++        for (id, original) in deferred where deferredAnalyses[id] == original {
++            if validated.deferred[id] != original { deferredAnalyses[id] = validated.deferred[id]; changed.insert(id) }
++        }
++        if !changed.isEmpty {
++            revision &+= 1
++            CaptureLibraryModel.shared.indexDidChange(changed: changed)
+         }
+     }
+ 
+@@ -93,6 +154,7 @@ final class CaptureLibraryIndex {
+ 
+     func sync(_ items: [CaptureLibraryItem]) {
+         latestItems = items
++        latestItemsByID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+         guard isLoaded else { load(); return }
+         let live = Set(items.lazy.map(\.id))
+ 
+@@ -117,13 +179,30 @@ final class CaptureLibraryIndex {
+         var reads: [CaptureLibraryItem] = []
+         var sorts: [CaptureLibraryItem] = []
+         var unsortedExisting = 0
+-        for item in items where item != inFlight && !unreadable.contains(item.thumbnailKey) {
++        for item in items where item != inFlight && !unreadable.contains(item.thumbnailKey) && !skippedRecordIDs.contains(item.id) {
++            if deferredRequests[item.id] != nil { continue }
++            if let deferred = deferredAnalyses[item.id]?.deferredAnalysis {
++                if (deferred.automaticRecognitionState ?? deferred.historicalSearch?.state) == .pending { reads.append(item) }
++                continue
++            }
+             let analysis = analyses[item.id] ?? unpublished[item.id]
+             guard let analysis,
+                   analysis.version == CaptureAnalysis.currentVersion,
+                   analysis.fingerprint == item.thumbnailKey,
+                   analysis.textRecognitionNeedsRetry != true,
+                   analysis.textRecognitionNeedsRetry != nil || !analysis.lines.isEmpty else {
++                let previousPath = analysis.flatMap { record in
++                    record.fingerprint.lastIndex(of: ":").map { String(record.fingerprint[..<$0]) }
++                }
++                AppLog.event("library", "capture_library_read_scheduled", fields: [
++                    "id": AppLog.identifier(item.id),
++                    "analysis_present": String(analysis != nil),
++                    "version_current": String(analysis?.version == CaptureAnalysis.currentVersion),
++                    "fingerprint_matches": String(analysis?.fingerprint == item.thumbnailKey),
++                    "source_matches": String(analysis?.fingerprint == item.thumbnailKey),
++                    "retry": analysis?.textRecognitionNeedsRetry.map(String.init) ?? "unknown",
++                    "path_matches": String(previousPath == item.fileURL.path)
++                ])
+                 reads.append(item)
+                 continue
+             }
+@@ -147,6 +226,107 @@ final class CaptureLibraryIndex {
+         return await store.nearest(to: id, among: withPrints, limit: limit)
+     }
+ 
++    @discardableResult
++    func analyzeDeferredCapture(_ id: String) async -> Bool {
++        await ensureLoaded()
++        if let request = deferredRequests[id] { return await request.value }
++        guard deferredAnalyses[id] != nil else { return false }
++        let request = Task {
++            defer { deferredRequests[id] = nil }
++            return await performDeferredCaptureRead(id)
++        }
++        deferredRequests[id] = request
++        return await request.value
++    }
++
++    private func performDeferredCaptureRead(_ id: String) async -> Bool {
++        if let record = deferredAnalyses[id] {
++            let validated = await store.validateSources(current: [:], deferred: [id: record])
++            if deferredAnalyses[id] == record { deferredAnalyses[id] = validated.deferred[id] }
++        }
++        guard let record = deferredAnalyses[id] else { return false }
++        guard record.deferredAnalysis != nil,
++              let separator = record.fingerprint.lastIndex(of: ":"),
++              let owner = ScreenshotHistoryStore.shared.items.first(where: { $0.id.uuidString == id }),
++              owner.url.standardizedFileURL == URL(fileURLWithPath: String(record.fingerprint[..<separator])).standardizedFileURL else {
++            deferredAnalyses[id] = nil
++            revision &+= 1
++            CaptureSearchCoordinator.scheduleSync()
++            CaptureLibraryModel.shared.refresh()
++            return false
++        }
++        if latestItems == nil { await CaptureLibraryModel.shared.ensureItemsLoaded() }
++        guard let item = latestItemsByID[id],
++              let expectedIdentity = deferredAnalyses[id]?.deferredAnalysis?.identity else { return true }
++        if deferredAnalyses[id]?.deferredAnalysis?.historicalSearch != nil || deferredAnalyses[id]?.deferredAnalysis?.automaticRecognitionState != nil {
++            await updateHistoricalAttempt(id, state: .running)
++            let deferred = deferredAnalyses[id]?.deferredAnalysis
++            guard (deferred?.automaticRecognitionState ?? deferred?.historicalSearch?.state) == .running else { return true }
++        }
++        readingCaptureIDs.insert(id)
++        defer { readingCaptureIDs.remove(id) }
++        let work = Task.detached(priority: .userInitiated) {
++            await CaptureLibraryAnalyzer.read(item, previous: nil)
++        }
++        guard let result = await work.value, result.analysis.textRecognitionNeedsRetry != true else {
++            await updateHistoricalAttempt(id, state: .failed)
++            return true
++        }
++        let matchesSource = await Task.detached(priority: .utility) {
++            expectedIdentity.matchesSource(at: item.fileURL, pixelFingerprint: result.analysis.pixelFingerprint)
++                && result.analysis.matchesSource(at: item.fileURL)
++        }.value
++        guard matchesSource,
++              ScreenshotHistoryStore.shared.items.contains(where: {
++                  $0.id.uuidString == id && $0.url.standardizedFileURL == item.fileURL.standardizedFileURL
++                    && (deferredAnalyses[id]?.deferredAnalysis?.historicalSearch == nil || !$0.hasEdits)
++              }),
++              ScreenshotMetadataWriter.fingerprint(at: item.fileURL) == result.analysis.fingerprint else {
++            deferredAnalyses[id] = nil
++            revision &+= 1
++            CaptureSearchCoordinator.scheduleSync()
++            CaptureLibraryModel.shared.refresh()
++            return true
++        }
++        var accepted = result.analysis
++        accepted.historicalSearch = deferredAnalyses[id]?.deferredAnalysis?.historicalSearch
++        accepted.historicalSearch?.state = .completed
++        accepted.retireHistoricalFields(accepted.authoritativeSearchFields ?? [])
++        guard await store.save(accepted, featurePrint: result.featurePrint) else {
++            await updateHistoricalAttempt(id, state: .failed)
++            return true
++        }
++        deferredAnalyses[id] = nil
++        analyses[id] = accepted
++        revision &+= 1
++        CaptureLibraryModel.shared.indexDidChange(changed: [id])
++        CaptureSearchCoordinator.scheduleSync()
++        if result.analysis.classifier != .model, !result.analysis.modelDeclined,
++           CaptureLibraryAnalyzer.isModelAvailable, isDueForSorting(item) {
++            sortQueue.append(item)
++            updateCounts()
++            if runner == nil { runner = Task { await drain() } }
++        }
++        return true
++    }
++
++    private func updateHistoricalAttempt(_ id: String, state: CaptureHistoricalSearch.State) async {
++        guard var record = deferredAnalyses[id],
++              record.deferredAnalysis?.historicalSearch != nil || record.deferredAnalysis?.automaticRecognitionState != nil else { return }
++        record.deferredAnalysis?.historicalSearch?.state = state
++        if record.deferredAnalysis?.automaticRecognitionState != nil { record.deferredAnalysis?.automaticRecognitionState = state }
++        if !(await store.save(record, featurePrint: nil)) {
++            record.deferredAnalysis?.historicalSearch?.state = .failed
++            if record.deferredAnalysis?.automaticRecognitionState != nil { record.deferredAnalysis?.automaticRecognitionState = .failed }
++        }
++        deferredAnalyses[id] = record
++        revision &+= 1
++        CaptureLibraryModel.shared.indexDidChange(changed: [id])
++        if let state = record.deferredAnalysis?.historicalSearch?.state {
++            _ = await CaptureSearchDatabase.shared.updateHistoricalState(id: id, state: state)
++        }
++    }
++
+     private func drain() async {
+         defer { runner = nil }
+         while UpshotPreferences.libraryAnalyzeCaptures {
+@@ -160,7 +340,23 @@ final class CaptureLibraryIndex {
+             if isReading { readQueue.removeFirst() } else { sortQueue.removeFirst() }
+             inFlight = item
+             defer { inFlight = nil }
++            if deferredAnalyses[item.id]?.deferredAnalysis?.historicalSearch != nil || deferredAnalyses[item.id]?.deferredAnalysis?.automaticRecognitionState != nil {
++                let deferred = deferredAnalyses[item.id]?.deferredAnalysis
++                guard (deferred?.automaticRecognitionState ?? deferred?.historicalSearch?.state) == .pending else { continue }
++                await analyzeDeferredCapture(item.id)
++                updateCounts()
++                continue
++            }
+             let previous = analyses[item.id] ?? unpublished[item.id]
++            if isReading, let previous, previous.matchesSource(at: item.fileURL), previous.textRecognitionNeedsRetry == false { continue }
++            if !isReading, let previous, !previous.matchesSource(at: item.fileURL) {
++                analyses[item.id] = nil
++                unpublished[item.id] = nil
++                CaptureLibraryModel.shared.refresh()
++                continue
++            }
++            if isReading { readingCaptureIDs.insert(item.id) }
++            defer { if isReading { readingCaptureIDs.remove(item.id) } }
+             let work = Task.detached(priority: .background) { () -> CaptureLibraryAnalyzer.Result? in
+                 if !isReading, let previous {
+                     return .init(analysis: await CaptureLibraryAnalyzer.sort(previous, item: item), featurePrint: nil)
+@@ -168,22 +364,34 @@ final class CaptureLibraryIndex {
+                 return await CaptureLibraryAnalyzer.read(item, previous: previous)
+             }
+             if let result = await work.value {
+-                await store.save(result.analysis, featurePrint: result.featurePrint)
+-                if !item.isVideo {
++                var accepted = result.analysis
++                guard accepted.matchesSource(at: item.fileURL) else { continue }
++                if !item.isVideo, accepted.sourceIdentity == nil {
++                    accepted.sourceIdentity = ScreenshotFileIdentity.read(item.fileURL)
++                    let fileURL = item.fileURL
++                    accepted.pixelFingerprint = await Task.detached(priority: .utility) { CaptureImageFingerprint.pixels(at: fileURL) }.value
++                }
++                guard await store.save(accepted, featurePrint: result.featurePrint) else { continue }
++                if !item.isVideo, accepted.sourceIdentity.map({ auditedIdentities[item.id]?.hasSameContentAttributes(as: $0) }) != true {
+                     let payload = CaptureFileMetadataPayload(
+                         captureID: item.id,
+                         title: result.analysis.title ?? item.source?.windowTitle ?? item.name,
+                         ocrText: result.analysis.text,
+                         category: result.analysis.category?.rawValue,
+                         keywords: result.analysis.keywords,
+-                        source: item.source
++                        source: item.source,
++                        expectedFingerprint: accepted.fingerprint,
++                        expectedIdentity: accepted.sourceIdentity
+                     )
+                     let fileURL = item.fileURL
+-                    Task.detached(priority: .utility) {
++                    let identity = await Task.detached(priority: .utility) {
+                         ScreenshotMetadataWriter.write(payload, to: fileURL)
+-                    }
++                    }.value
++                    if let identity { accepted.sourceIdentity = identity }
++                    guard accepted.matchesSource(at: fileURL) else { continue }
++                    _ = await store.save(accepted, featurePrint: nil)
+                 }
+-                unpublished[item.id] = result.analysis
++                unpublished[item.id] = accepted
+                 schedulePublish()
+ 
+                 if isReading, result.analysis.classifier != .model, !result.analysis.modelDeclined, CaptureLibraryAnalyzer.isModelAvailable {
+@@ -225,7 +433,10 @@ final class CaptureLibraryIndex {
+         publishTask = nil
+         guard !unpublished.isEmpty else { return }
+         let changed = Set(unpublished.keys)
+-        analyses.merge(unpublished) { _, new in new }
++        let validated = unpublished.filter { id, analysis in
++            latestItemsByID[id].map { $0.isVideo || $0.thumbnailKey == analysis.fingerprint } ?? true
++        }
++        analyses.merge(validated) { _, new in new }
+         unpublished = [:]
+         revision &+= 1
+         CaptureLibraryModel.shared.indexDidChange(changed: changed)
+@@ -247,31 +458,178 @@ final class CaptureLibraryIndex {
+ 
+ actor CaptureLibraryIndexStore {
+     private let directory: URL
++    private let repairHistoryURL: URL
++    private let repairHistoryDirectory: URL
++    private let repairLogsDirectory: URL
+     private var pack: CaptureFeaturePrintPack
+ 
+     private var unpackable: Set<CaptureFeaturePrintPack.Key> = []
+ 
+-    init(directory: URL) {
++    init(directory: URL, historyURL: URL? = nil, historyDirectory: URL? = nil, logsDirectory: URL? = nil) {
+         self.directory = directory
+         pack = CaptureFeaturePrintPack(url: directory.appendingPathComponent("Feature Prints.pack"))
+-    }
+-
+-    func loadAll() -> [String: CaptureAnalysis] {
+-        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
++        let support = directory.deletingLastPathComponent()
++        repairHistoryURL = historyURL ?? support.appendingPathComponent("history.json")
++        repairHistoryDirectory = historyDirectory ?? support.appendingPathComponent("History")
++        repairLogsDirectory = logsDirectory ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Upshot")
++    }
++
++    private(set) var skippedRecordIDs: Set<String> = []
++
++    func loadAll() throws -> (current: [String: CaptureAnalysis], deferred: [String: CaptureAnalysis], cohort: [String: ScreenshotFileIdentity]) {
++        let manager = FileManager.default
++        skippedRecordIDs = []
++        guard manager.fileExists(atPath: directory.path) else { return ([:], [:], [:]) }
++        let files = try manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
++            .filter { $0.lastPathComponent.range(of: #"^[a-f0-9]{32}\.json$"#, options: .regularExpression) != nil }
++        if files.isEmpty, !manager.fileExists(atPath: repairHistoryURL.path) { return ([:], [:], [:]) }
++        _ = try JSONDecoder().decode([CaptureAnalysisRepair.HistoryEntry].self, from: Data(contentsOf: repairHistoryURL))
++        let repair = CaptureAnalysisRepair(historyURL: repairHistoryURL, historyDirectory: repairHistoryDirectory, logsDirectory: repairLogsDirectory)
++        let priorRows: [String: CaptureHistoricalSearchMigration.PriorSearchRow]
++        do { priorRows = try CaptureHistoricalSearchMigration.previousRows(directory: directory) }
++        catch {
++            priorRows = [:]
++            AppLog.event("library", "capture_library_prior_search_unreadable", fields: ["error": AppLog.error(error)])
++        }
++        let cohort: CaptureHistoricalSearchCohort?
++        do { cohort = try CaptureHistoricalSearchMigration.cohort(in: directory) }
++        catch {
++            cohort = nil
++            AppLog.event("library", "capture_library_migration_cohort_unreadable", fields: ["error": AppLog.error(error)])
++        }
++        let previousText = (try? CaptureHistoricalSearchMigration.previousSearchText(directory: directory,
++            historyDirectory: repairHistoryDirectory, history: repair.history, cohortOverride: cohort)) ?? [:]
++        let owners = Dictionary(repair.history.keys.map { (url($0, "json").lastPathComponent, $0) }, uniquingKeysWith: { first, _ in first })
+         let decoder = JSONDecoder()
+         var result: [String: CaptureAnalysis] = [:]
+-        for file in files where file.pathExtension == "json" {
+-            guard let data = try? Data(contentsOf: file),
+-                  let analysis = try? decoder.decode(CaptureAnalysis.self, from: data) else { continue }
+-            result[analysis.id] = analysis
++        var deferred: [String: CaptureAnalysis] = [:]
++        var inferredCount = 0
++        var recognitionCount = 0
++        var recognizedIDs: Set<String> = []
++        for file in files {
++            var recordID = owners[file.lastPathComponent]
++            do {
++                let analysis = try decoder.decode(CaptureAnalysis.self, from: Data(contentsOf: file))
++                recordID = analysis.id
++                guard file.lastPathComponent == url(analysis.id, "json").lastPathComponent else {
++                    throw CaptureHistoricalSearchMigration.Failure.incompleteImport
++                }
++                if !analysis.id.hasPrefix("recording:"), repair.history[analysis.id] == nil {
++                    throw CaptureHistoricalSearchMigration.Failure.incompleteImport
++                }
++                let attributes = try manager.attributesOfItem(atPath: file.path)
++                guard let savedAt = attributes[.modificationDate] as? Date else { throw CaptureHistoricalSearchMigration.Failure.incompleteImport }
++                switch repair.resolve(analysis, savedAt: savedAt) {
++                case .valid(let current):
++                    let normalized = addingCurrentSourceBaseline(current)
++                    if normalized != analysis, !save(normalized, featurePrint: nil) { throw CaptureHistoricalSearchMigration.Failure.incompleteImport }
++                    result[current.id] = normalized
++                case .inferred(let repaired):
++                    let normalized = addingCurrentSourceBaseline(repaired)
++                    guard save(normalized, featurePrint: nil) else { throw CaptureHistoricalSearchMigration.Failure.incompleteImport }
++                    result[repaired.id] = normalized
++                    inferredCount += 1
++                case .deferred(var record):
++                    if record.deferredAnalysis?.historicalSearch != nil || record.deferredAnalysis?.automaticRecognitionState != nil {
++                        guard cohort?.identities[record.id] != nil else { throw CaptureHistoricalSearchMigration.Failure.incompleteImport }
++                    }
++                    if record.deferredAnalysis?.historicalSearch == nil, let prior = priorRows[record.id],
++                       !prior.fields.isEmpty, prior.id == record.id, !prior.hasEdits,
++                       let row = repair.history[record.id], row.hasEdits != true,
++                       URL(fileURLWithPath: prior.path).standardizedFileURL == repairHistoryDirectory.appendingPathComponent(row.fileName).standardizedFileURL {
++                        guard previousText[record.id] != nil else { throw CaptureHistoricalSearchMigration.Failure.incompleteImport }
++                    }
++                    if record.deferredAnalysis?.historicalSearch == nil,
++                       let (identity, text, state) = previousText[record.id],
++                       record.deferredAnalysis?.identity.hasSameContentAttributes(as: identity) == true {
++                        var libraryFields: [String: String] = ["ocr_text": analysis.text, "keywords": analysis.keywords.joined(separator: "\n")]
++                        libraryFields["category"] = analysis.category?.title
++                        libraryFields["ai_title"] = analysis.title
++                        record.deferredAnalysis?.identity = identity
++                        record.deferredAnalysis?.historicalSearch = CaptureHistoricalSearch(text: text, state: state, observedIdentity: identity,
++                            indexedFields: priorRows[record.id]?.fields, libraryFields: libraryFields)
++                    }
++                    if record.deferredAnalysis?.historicalSearch?.state == .running { record.deferredAnalysis?.historicalSearch?.state = .failed }
++                    if record.deferredAnalysis?.automaticRecognitionState == .running { record.deferredAnalysis?.automaticRecognitionState = .failed }
++                    record = addingCurrentSourceBaseline(record)
++                    if record != analysis, !save(record, featurePrint: nil) { throw CaptureHistoricalSearchMigration.Failure.incompleteImport }
++                    deferred[record.id] = record
++                case .needsRecognition(let reason):
++                    recognitionCount += 1
++                    recognizedIDs.insert(analysis.id)
++                    if let expected = cohort?.identities[analysis.id], let row = repair.history[analysis.id],
++                       let identity = ScreenshotFileIdentity.read(repairHistoryDirectory.appendingPathComponent(row.fileName)),
++                       expected.hasSameContentAttributes(as: identity) {
++                        var record = analysis
++                        record.deferredAnalysis = CaptureDeferredAnalysis(identity: identity, originalIndexSaveTime: savedAt,
++                            reason: reason, automaticRecognitionState: .pending)
++                        record = addingCurrentSourceBaseline(record)
++                        guard save(record, featurePrint: nil) else { throw CaptureHistoricalSearchMigration.Failure.incompleteImport }
++                        deferred[record.id] = record
++                    }
++                }
++            } catch {
++                if let recordID { skippedRecordIDs.insert(recordID) }
++                AppLog.event("library", "capture_library_index_entry_skipped", fields: [
++                    "record": recordID.map(AppLog.identifier) ?? file.deletingPathExtension().lastPathComponent,
++                    "error": AppLog.error(error)
++                ])
++            }
+         }
+-        return result
+-    }
+-
+-    func save(_ analysis: CaptureAnalysis, featurePrint: Data?) {
++        for (id, prior) in priorRows where prior.requiresAnalysis && manager.fileExists(atPath: prior.path) {
++            guard result[id] == nil, deferred[id] == nil, !recognizedIDs.contains(id), !skippedRecordIDs.contains(id) else { continue }
++            skippedRecordIDs.insert(id)
++            AppLog.event("library", "capture_library_index_entry_skipped", fields: ["record": AppLog.identifier(id), "reason": "missing_analysis_or_history_entry"])
++        }
++        AppLog.event("library", "capture_library_index_reconciled", fields: [
++            "current": String(result.count), "inferred_metadata_only": String(inferredCount),
++            "deferred": String(deferred.count), "targeted_recognition": String(recognitionCount), "skipped": String(skippedRecordIDs.count)
++        ])
++        return (result, deferred, cohort?.identities ?? [:])
++    }
++
++    func validateSources(current: [String: CaptureAnalysis], deferred: [String: CaptureAnalysis]) -> (current: [String: CaptureAnalysis], deferred: [String: CaptureAnalysis]) {
++        func validated(_ records: [String: CaptureAnalysis]) -> [String: CaptureAnalysis] {
++            var result: [String: CaptureAnalysis] = [:]
++            for (id, record) in records {
++                guard let separator = record.fingerprint.lastIndex(of: ":") else { continue }
++                let source = URL(fileURLWithPath: String(record.fingerprint[..<separator]))
++                if id.hasPrefix("recording:") { result[id] = record; continue }
++                if let deferred = record.deferredAnalysis {
++                    guard deferred.identity.matchesSource(at: source, pixelFingerprint: record.pixelFingerprint) else { continue }
++                } else if !record.matchesSource(at: source) { continue }
++                let updated = addingCurrentSourceBaseline(record)
++                if updated != record, !save(updated, featurePrint: nil) { continue }
++                result[id] = updated
++            }
++            return result
++        }
++        return (validated(current), validated(deferred))
++    }
++
++    private func addingCurrentSourceBaseline(_ analysis: CaptureAnalysis) -> CaptureAnalysis {
++        guard !analysis.id.hasPrefix("recording:"), let separator = analysis.fingerprint.lastIndex(of: ":") else { return analysis }
++        let source = URL(fileURLWithPath: String(analysis.fingerprint[..<separator]))
++        guard let identity = ScreenshotFileIdentity.read(source) else { return analysis }
++        var updated = analysis
++        if updated.pixelFingerprint == nil { updated.pixelFingerprint = CaptureImageFingerprint.pixels(at: source) }
++        if updated.deferredAnalysis != nil {
++            updated.deferredAnalysis?.identity = identity
++            updated.deferredAnalysis?.historicalSearch?.observedIdentity = identity
++            updated.deferredAnalysis?.historicalSearch?.pixelFingerprint = updated.pixelFingerprint
++        } else { updated.sourceIdentity = identity }
++        updated.historicalSearch?.observedIdentity = identity
++        updated.historicalSearch?.pixelFingerprint = updated.pixelFingerprint
++        return updated
++    }
++
++    @discardableResult
++    func save(_ analysis: CaptureAnalysis, featurePrint: Data?) -> Bool {
+         do {
++            let source = analysis.fingerprint.lastIndex(of: ":").map { URL(fileURLWithPath: String(analysis.fingerprint[..<$0])) }
++            let validatesIdentity = analysis.sourceIdentity != nil || analysis.metadataRepair != nil
++            if analysis.deferredAnalysis == nil, validatesIdentity, let source, !analysis.matchesSource(at: source) { return false }
+             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+-            try JSONEncoder().encode(analysis).write(to: url(analysis.id, "json"), options: .atomic)
+             if let featurePrint {
+                 try featurePrint.write(to: url(analysis.id, "print"), options: .atomic)
+ 
+@@ -282,8 +640,11 @@ actor CaptureLibraryIndexStore {
+                     pack.append([(key, elements)])
+                 }
+             }
++            try JSONEncoder().encode(analysis).write(to: url(analysis.id, "json"), options: .atomic)
++            return analysis.deferredAnalysis != nil || !validatesIdentity || source.map { analysis.matchesSource(at: $0) } != false
+         } catch {
+             AppLog.event("library", "failed_to_save_library_index_entry", fields: ["error": AppLog.error(error)])
++            return false
+         }
+     }
+ 
+@@ -459,13 +820,21 @@ nonisolated struct CaptureFeaturePrintPack {
+ }
+ 
+ extension CaptureLibraryIndex {
+-    func installRenderAnalyses(_ fixtureAnalyses: [String: CaptureAnalysis], unsortedExistingCount fixtureUnsortedExistingCount: Int, readingCount fixtureReadingCount: Int) {
++    func installRenderAnalyses(_ fixtureAnalyses: [String: CaptureAnalysis], unsortedExistingCount fixtureUnsortedExistingCount: Int, readingCount fixtureReadingCount: Int, deferredAnalyses fixtureDeferredAnalyses: [String: CaptureAnalysis] = [:]) {
+         precondition(UpshotStorage.isRenderingStates)
+         analyses = fixtureAnalyses
++        deferredAnalyses = fixtureDeferredAnalyses
++        readingCaptureIDs = Set(fixtureDeferredAnalyses.compactMap { id, analysis in
++            let deferred = analysis.deferredAnalysis
++            return (deferred?.automaticRecognitionState ?? deferred?.historicalSearch?.state) == .running ? id : nil
++        })
++        latestItems = nil
++        latestItemsByID = [:]
+         unsortedExistingCount = fixtureUnsortedExistingCount
+         readingCount = fixtureReadingCount
+         sortingCount = 0
+         isLoaded = true
+         revision &+= 1
++        CaptureLibraryModel.shared.indexDidChange(changed: Set(fixtureAnalyses.keys).union(fixtureDeferredAnalyses.keys))
+     }
+ }
+diff --git a/Upshot/CaptureLibraryInspector.swift b/Upshot/CaptureLibraryInspector.swift
+index f0e0a20..c23fc97 100644
+--- a/Upshot/CaptureLibraryInspector.swift
++++ b/Upshot/CaptureLibraryInspector.swift
+@@ -71,7 +71,7 @@ struct CaptureLibraryInspector: View {
+ 
+     private var similarityKey: String {
+         guard items.count == 1, let item = items.first else { return "" }
+-        return "\(item.id)|\(index.analyses[item.id]?.hasFeaturePrint == true)|\(model.items.count)"
++        return "\(item.id)|\(index.analysis(for: item)?.hasFeaturePrint == true)|\(model.items.count)"
+     }
+ }
+ 
+@@ -171,7 +171,7 @@ private struct CaptureLibraryInspectorTitle: View {
+     let item: CaptureLibraryItem
+ 
+     var body: some View {
+-        let analysis = CaptureLibraryIndex.shared.analyses[item.id]
++        let analysis = CaptureLibraryIndex.shared.analysis(for: item)
+         let hasDefaultName = item.name == item.fileURL.lastPathComponent || item.name.hasPrefix("Upshot_")
+         let headline = (hasDefaultName ? analysis?.title : nil) ?? item.name
+         let secondary = headline == item.name ? analysis?.title : item.name
+@@ -238,7 +238,7 @@ private struct CaptureLibraryInspectorText: View {
+     var body: some View {
+         let index = CaptureLibraryIndex.shared
+         Group {
+-            if let analysis = index.analyses[itemID], analysis.version == CaptureAnalysis.currentVersion {
++            if let item = model.item(id: itemID), let analysis = index.analysis(for: item), analysis.version == CaptureAnalysis.currentVersion {
+                 let paragraphs = orderedParagraphs(analysis)
+                 if !paragraphs.isEmpty {
+                     InterfaceSection("Text") {
+@@ -266,7 +266,7 @@ private struct CaptureLibraryInspectorText: View {
+                         }
+                     }
+                 }
+-            } else if index.pendingCount > 0 {
++            } else if index.isReadingText(for: itemID) {
+                 InterfaceSection("Text") {
+                     HStack(spacing: Space.s) {
+                         ProgressView().controlSize(.mini)
+diff --git a/Upshot/CaptureLibraryModel.swift b/Upshot/CaptureLibraryModel.swift
+index 4ea83e2..7b6f7ab 100644
+--- a/Upshot/CaptureLibraryModel.swift
++++ b/Upshot/CaptureLibraryModel.swift
+@@ -146,10 +146,13 @@ final class CaptureLibraryModel {
+     @ObservationIgnored private var searchTask: Task<Void, Never>?
+     @ObservationIgnored private var visibleIndices: [String: Int] = [:]
+     @ObservationIgnored private var itemsByID: [String: CaptureLibraryItem] = [:]
++    @ObservationIgnored private var validatedAnalyses: [String: CaptureAnalysis] = [:]
++    @ObservationIgnored private var validatedHistoricalSearch: [String: CaptureHistoricalSearch] = [:]
+     @ObservationIgnored private var renderItemOverrides: [String: CaptureLibraryItem] = [:]
+ 
+     @ObservationIgnored private var corpus: [String: String] = [:]
+     @ObservationIgnored private var corpusItems: [String: CaptureLibraryItem] = [:]
++    @ObservationIgnored private var historicalCorpusIDs: Set<String> = []
+     @ObservationIgnored private var corpusTask: Task<Void, Never>?
+     @ObservationIgnored private var pendingCorpusIDs: Set<String> = []
+     @ObservationIgnored var openWindow: (() -> Void)?
+@@ -216,6 +219,11 @@ final class CaptureLibraryModel {
+         }
+     }
+ 
++    func ensureItemsLoaded() async {
++        if items.isEmpty && !isLoading { refresh() }
++        if let refreshTask { await refreshTask.value }
++    }
++
+     func refresh() {
+         refreshTask?.cancel()
+         let history = ScreenshotHistoryStore.shared.items.map(CaptureLibraryHistorySnapshot.init)
+@@ -234,18 +242,22 @@ final class CaptureLibraryModel {
+             } onCancel: { scan.cancel() }
+             guard !Task.isCancelled else { return }
+             let result = renderItemOverrides.isEmpty ? scanned : scanned.map(applyingRenderOverride)
++            await CaptureLibraryIndex.shared.refreshSourceValidation()
++            guard !Task.isCancelled else { return }
+             items = result
+             itemsByID = Dictionary(result.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
++            CaptureLibraryIndex.shared.sync(result)
++            updateAnalysisSnapshot()
+             screenshotCount = result.lazy.filter { !$0.isVideo }.count
+             updateFacets()
+             updateVisibleItems()
+             rebuildCorpus(changed: [])
+             isLoading = false
+-            CaptureLibraryIndex.shared.sync(result)
+         }
+     }
+ 
+     func indexDidChange(changed: Set<String>) {
++        updateAnalysisSnapshot()
+         updateFacets()
+         rebuildCorpus(changed: changed)
+         if case .category = scope { updateVisibleItems() }
+@@ -256,16 +268,18 @@ final class CaptureLibraryModel {
+         guard isWindowOpen, CaptureLibraryIndex.shared.isLoaded else { return }
+         pendingCorpusIDs.formUnion(changed)
+         corpusTask?.cancel()
+-        let analyses = CaptureLibraryIndex.shared.analyses
++        let analyses = validatedAnalyses
+         let live = Set(items.map(\.id))
++        let historical = validatedHistoricalSearch
+         let stale = items.filter { corpusItems[$0.id] != $0 || corpus[$0.id] == nil || pendingCorpusIDs.contains($0.id) }
+         guard !stale.isEmpty || corpus.count != live.count else { return }
+         corpusTask = Task {
+             let built = await Task.detached(priority: .utility) {
+-                stale.map { ($0.id, CaptureLibrarySearch.document(for: $0, analysis: analyses[$0.id])) }
++                stale.map { ($0.id, CaptureLibrarySearch.document(for: $0, analysis: analyses[$0.id], historicalText: historical[$0.id]?.libraryText)) }
+             }.value
+             guard !Task.isCancelled else { return }
+             corpus = corpus.filter { live.contains($0.key) }
++            historicalCorpusIDs = Set(historical.keys)
+             corpusItems = corpusItems.filter { live.contains($0.key) }
+             for (item, entry) in zip(stale, built) {
+                 corpus[entry.0] = entry.1
+@@ -276,9 +290,18 @@ final class CaptureLibraryModel {
+         }
+     }
+ 
++    private func updateAnalysisSnapshot() {
++        var result: [String: CaptureAnalysis] = [:]
++        for item in items {
++            if let analysis = CaptureLibraryIndex.shared.analysis(for: item) { result[item.id] = analysis }
++        }
++        validatedAnalyses = result
++        validatedHistoricalSearch = CaptureLibraryIndex.shared.historicalSearch
++    }
++
+     private func updateFacets() {
+         let index = CaptureLibraryIndex.shared
+-        let analyses = index.analyses
++        let analyses = validatedAnalyses
+         var categories: [CaptureCategory: Int] = [:]
+         var apps: [String: (source: CaptureSource, count: Int)] = [:]
+         for item in items {
+@@ -312,7 +335,9 @@ final class CaptureLibraryModel {
+     private func updateVisibleItems() {
+         searchTask?.cancel()
+         let tokens = CaptureLibrarySearch.tokens(searchText)
+-        let analyses = CaptureLibraryIndex.shared.analyses
++        let analyses = validatedAnalyses
++        let invalidAnalysisIDs = Set(CaptureLibraryIndex.shared.analyses.keys).subtracting(analyses.keys)
++        let historical = validatedHistoricalSearch
+         let scoped = items.filter { item in
+             switch scope ?? .kind(.all) {
+             case .kind(let filter): filter == .all || (filter == .recordings ? item.isVideo : !item.isVideo)
+@@ -322,10 +347,13 @@ final class CaptureLibraryModel {
+         }
+         guard !tokens.isEmpty else { return apply(scoped, tokens: tokens) }
+         let corpus = corpus
++        let historicalCorpusIDs = historicalCorpusIDs
+         searchTask = Task {
+             let matches = await Task.detached(priority: .userInitiated) {
+                 scoped.filter { item in
+-                    let text = corpus[item.id] ?? CaptureLibrarySearch.document(for: item, analysis: analyses[item.id])
++                    let text = historical[item.id] != nil || historicalCorpusIDs.contains(item.id) || invalidAnalysisIDs.contains(item.id)
++                        ? CaptureLibrarySearch.document(for: item, analysis: analyses[item.id], historicalText: historical[item.id]?.libraryText)
++                        : corpus[item.id] ?? CaptureLibrarySearch.document(for: item, analysis: analyses[item.id])
+                     return tokens.allSatisfy(text.contains)
+                 }
+             }.value
+@@ -437,6 +465,7 @@ extension CaptureLibraryModel {
+         scope = .kind(.all)
+         items = fixtureItems
+         itemsByID = Dictionary(uniqueKeysWithValues: fixtureItems.map { ($0.id, $0) })
++        updateAnalysisSnapshot()
+         renderItemOverrides = itemsByID
+         screenshotCount = fixtureItems.filter { !$0.isVideo }.count
+         updateFacets()
+diff --git a/Upshot/CaptureLibrarySearch.swift b/Upshot/CaptureLibrarySearch.swift
+index 02f9489..66592b6 100644
+--- a/Upshot/CaptureLibrarySearch.swift
++++ b/Upshot/CaptureLibrarySearch.swift
+@@ -21,8 +21,7 @@ nonisolated enum CaptureLibrarySearch {
+         fold(query).split(whereSeparator: \.isWhitespace).map(String.init)
+     }
+ 
+-    /// The folded text a capture is searched by.
+-    static func document(for item: CaptureLibraryItem, analysis: CaptureAnalysis?) -> String {
++    static func document(for item: CaptureLibraryItem, analysis: CaptureAnalysis?, historicalText: String? = nil) -> String {
+         var fields = [item.name, item.fileURL.lastPathComponent, item.kindTitle]
+         if let source = item.source {
+             fields.append(source.appName)
+@@ -33,7 +32,6 @@ nonisolated enum CaptureLibrarySearch {
+             if let branch = source.gitBranch { fields.append(branch) }
+             if let docPath = source.documentPath { fields.append(docPath) }
+         }
+-        // "october", "friday" or "2026" narrow by when.
+         fields.append(item.createdAt.formatted(.dateTime.month(.wide).year().weekday(.wide)))
+         if let analysis {
+             if let category = analysis.category { fields.append(category.title) }
+@@ -42,6 +40,7 @@ nonisolated enum CaptureLibrarySearch {
+             fields.append(analysis.text)
+             if let transcript = analysis.transcript { fields.append(transcript) }
+         }
++        if let historicalText { fields.append(historicalText) }
+         return fold(fields.joined(separator: "\n"))
+     }
+ 
+diff --git a/Upshot/CaptureSearchDatabase.swift b/Upshot/CaptureSearchDatabase.swift
+index ee63b75..6124d81 100644
+--- a/Upshot/CaptureSearchDatabase.swift
++++ b/Upshot/CaptureSearchDatabase.swift
+@@ -39,16 +39,39 @@ nonisolated struct CaptureSearchRecord: Sendable {
+     var appearance: String?
+     var colors: [CaptureColor] = []
+     var imageLabels: [String] = []
++    var historicalSearchText: String?
++    var historicalSearchState: String?
++    var historicalSearchFields: [String: String]?
++    var validationIdentity: ScreenshotFileIdentity?
++    var validationPixelFingerprint: String?
+ 
+-    func addingVisualTraits(from analysis: CaptureAnalysis?) -> CaptureSearchRecord {
+-        guard let analysis else { return self }
++    func addingHistoricalSearch(_ historical: CaptureHistoricalSearch?) -> Self {
+         var record = self
+-        record.platform = analysis.platform?.rawValue
+-        record.interfaceKind = analysis.interfaceKind?.rawValue
+-        record.visualDescription = analysis.visualDescription
+-        record.appearance = analysis.appearance?.rawValue
+-        record.colors = analysis.colors
+-        record.imageLabels = analysis.imageLabels
++        record.historicalSearchText = historical?.text
++        record.historicalSearchState = historical?.provenance
++        record.historicalSearchFields = historical?.fields
++        if let historical {
++            record.validationIdentity = historical.observedIdentity
++            record.validationPixelFingerprint = historical.pixelFingerprint
++        }
++        return record
++    }
++
++    func replacingAnalysis(with analysis: CaptureAnalysis?) -> CaptureSearchRecord {
++        var record = self
++        record.category = analysis?.category?.rawValue
++        record.aiTitle = analysis?.title
++        record.keywords = analysis?.keywords ?? []
++        record.ocrText = analysis?.text.isEmpty == false ? analysis?.text : nil
++        record.transcript = analysis?.transcript
++        record.platform = analysis?.platform?.rawValue
++        record.interfaceKind = analysis?.interfaceKind?.rawValue
++        record.visualDescription = analysis?.visualDescription
++        record.appearance = analysis?.appearance?.rawValue
++        record.colors = analysis?.colors ?? []
++        record.imageLabels = analysis?.imageLabels ?? []
++        record.validationIdentity = analysis?.sourceIdentity ?? analysis?.metadataRepair?.inferredIdentity
++        record.validationPixelFingerprint = analysis?.pixelFingerprint
+         return record
+     }
+ 
+@@ -163,7 +186,11 @@ nonisolated struct CaptureSearchHit: Sendable {
+         if let v = record.gitBranch, !v.isEmpty { source["gitBranch"] = .string(v) }
+         if !source.isEmpty { obj["source"] = .object(source) }
+ 
+-        if let snippet, !snippet.isEmpty { obj["snippet"] = .string(snippet) }
++        if let state = record.historicalSearchState {
++            obj["historicalSearchProvenance"] = .string(state)
++            obj["historicalSearchFields"] = .array((record.historicalSearchFields?.keys.sorted() ?? ["ocr_text"]).map { .string($0) })
++        }
++        if record.historicalSearchState == nil, let snippet, !snippet.isEmpty { obj["snippet"] = .string(snippet) }
+         if let score { obj["bm25Score"] = .number((score * 1000).rounded() / 1000) }
+         if let wordMatch { obj["queryMatch"] = .string(wordMatch.resultValue) }
+         if includeOCR, let ocr = record.ocrText, !ocr.isEmpty { obj["ocrText"] = .string(ocr) }
+@@ -173,6 +200,37 @@ nonisolated struct CaptureSearchHit: Sendable {
+ }
+ 
+ actor CaptureSearchDatabase {
++    enum Failure: LocalizedError {
++        case unavailable
++        var errorDescription: String? { "Library search is temporarily unavailable. Retry to rebuild it from saved analysis." }
++    }
++
++    private var currentViewReady = false
++    private var queryFailed = false
++    private var validatedFiles: [String: ScreenshotFileIdentity] = [:]
++    private var validatedPixels: [String: String] = [:]
++
++    private var filesUnchanged: Bool {
++        for (path, expected) in validatedFiles {
++            let url = URL(fileURLWithPath: path)
++            guard expected.matchesSource(at: url, pixelFingerprint: validatedPixels[path]),
++                  let current = ScreenshotFileIdentity.read(url) else { return false }
++            if current != expected { validatedFiles[path] = current }
++        }
++        return true
++    }
++    func updateHistoricalState(id: String, state: CaptureHistoricalSearch.State) -> Bool {
++        var succeeded = false
++        defer { if !succeeded { currentViewReady = false } }
++        guard ensureOpen() else { return false }
++        var statement: OpaquePointer?
++        guard sqlite3_prepare_v2(db, "UPDATE captures SET historical_search_state = ? WHERE library_id = ? AND historical_search_state IS NOT NULL", -1, &statement, nil) == SQLITE_OK else { return false }
++        defer { sqlite3_finalize(statement) }
++        bindText(statement, 1, state == .failed ? "unverified_failed" : "unverified_pending")
++        bindText(statement, 2, id)
++        succeeded = sqlite3_step(statement) == SQLITE_DONE
++        return succeeded
++    }
+     static let shared = CaptureSearchDatabase(
+         url: UpshotStorage.applicationSupportDirectory
+             .appendingPathComponent("Library Index", isDirectory: true)
+@@ -186,15 +244,17 @@ actor CaptureSearchDatabase {
+         self.url = url
+     }
+ 
+-    deinit {
++    isolated deinit {
+         if let db { sqlite3_close(db) }
+     }
+ 
+-    func sync(records: [CaptureSearchRecord]) {
+-        guard ensureOpen() else { return }
+-        exec("BEGIN IMMEDIATE;")
+-        exec("DELETE FROM captures;")
+-        exec("DELETE FROM captures_fts;")
++    @discardableResult
++    func sync(records: [CaptureSearchRecord]) -> Bool {
++        currentViewReady = false
++        guard ensureOpen(), exec("BEGIN IMMEDIATE;") else { return false }
++        var committed = false
++        defer { if !committed { exec("ROLLBACK;") } }
++        guard exec("DELETE FROM captures;"), exec("DELETE FROM captures_fts;") else { return false }
+ 
+         let insertSQL = """
+         INSERT OR REPLACE INTO captures (
+@@ -203,14 +263,15 @@ actor CaptureSearchDatabase {
+             url, domain, document_path, repo_name, repo_root, git_branch,
+             category, ai_title, keywords, ocr_text, transcript,
+             cloud_url, has_edits, recording_id, package_path,
+-            platform, interface_kind, visual_description, appearance, colors, image_labels
++            platform, interface_kind, visual_description, appearance, colors, image_labels,
++            historical_search_text, historical_search_state, historical_search_fields
+         ) VALUES (
+             ?, ?, ?, ?, ?, ?, ?, ?,
+             ?, ?, ?, ?, ?, ?,
+             ?, ?, ?, ?, ?, ?,
+             ?, ?, ?, ?, ?,
+             ?, ?, ?, ?,
+-            ?, ?, ?, ?, ?, ?
++            ?, ?, ?, ?, ?, ?, ?, ?, ?
+         );
+         """
+         let ftsSQL = """
+@@ -228,8 +289,7 @@ actor CaptureSearchDatabase {
+               sqlite3_prepare_v2(db, ftsSQL, -1, &ftsStmt, nil) == SQLITE_OK else {
+             if let insertStmt { sqlite3_finalize(insertStmt) }
+             if let ftsStmt { sqlite3_finalize(ftsStmt) }
+-            exec("ROLLBACK;")
+-            return
++            return false
+         }
+         defer {
+             sqlite3_finalize(insertStmt)
+@@ -276,7 +336,11 @@ actor CaptureSearchDatabase {
+             bindOptionalText(insertStmt, 33, record.appearance)
+             bindOptionalText(insertStmt, 34, Self.encodedColors(record.colors))
+             bindOptionalText(insertStmt, 35, record.imageLabels.isEmpty ? nil : record.imageLabels.joined(separator: ", "))
+-            _ = sqlite3_step(insertStmt)
++            bindOptionalText(insertStmt, 36, record.historicalSearchText)
++            bindOptionalText(insertStmt, 37, record.historicalSearchState)
++            let historicalJSON = try? JSONEncoder().encode(record.historicalSearchFields)
++            bindOptionalText(insertStmt, 38, historicalJSON.map { String(decoding: $0, as: UTF8.self) })
++            guard sqlite3_step(insertStmt) == SQLITE_DONE else { return false }
+ 
+             sqlite3_reset(ftsStmt)
+             sqlite3_clear_bindings(ftsStmt)
+@@ -289,28 +353,39 @@ actor CaptureSearchDatabase {
+             bindText(ftsStmt, 7, record.repoName ?? "")
+             bindText(ftsStmt, 8, record.gitBranch ?? "")
+             bindText(ftsStmt, 9, record.documentPath ?? "")
+-            bindText(ftsStmt, 10, record.category ?? "")
+-            bindText(ftsStmt, 11, record.aiTitle ?? "")
+-            bindText(ftsStmt, 12, keywordsJoined)
+-            bindText(ftsStmt, 13, record.ocrText ?? "")
+-            bindText(ftsStmt, 14, record.transcript ?? "")
++            func searchField(_ name: String, _ current: String) -> String { record.historicalSearchFields?[name] ?? current }
++            bindText(ftsStmt, 10, searchField("category", record.category ?? ""))
++            bindText(ftsStmt, 11, searchField("ai_title", record.aiTitle ?? ""))
++            bindText(ftsStmt, 12, searchField("keywords", keywordsJoined))
++            bindText(ftsStmt, 13, searchField("ocr_text", record.ocrText ?? record.historicalSearchText ?? ""))
++            bindText(ftsStmt, 14, searchField("transcript", record.transcript ?? ""))
+             let visualText = record.visualSearchText
+-            bindText(ftsStmt, 15, record.visualDescription ?? "")
+-            bindText(ftsStmt, 16, visualText.platform)
+-            bindText(ftsStmt, 17, visualText.interfaceKind)
+-            bindText(ftsStmt, 18, visualText.appearance)
+-            bindText(ftsStmt, 19, visualText.colors)
+-            bindText(ftsStmt, 20, visualText.imageLabels)
+-            _ = sqlite3_step(ftsStmt)
++            bindText(ftsStmt, 15, searchField("visual_description", record.visualDescription ?? ""))
++            bindText(ftsStmt, 16, searchField("platform", visualText.platform))
++            bindText(ftsStmt, 17, searchField("interface_kind", visualText.interfaceKind))
++            bindText(ftsStmt, 18, searchField("appearance", visualText.appearance))
++            bindText(ftsStmt, 19, searchField("colors", visualText.colors))
++            bindText(ftsStmt, 20, searchField("image_labels", visualText.imageLabels))
++            guard sqlite3_step(ftsStmt) == SQLITE_DONE else { return false }
+         }
+ 
+-        exec("COMMIT;")
++        let expected = records.compactMap { record in record.validationIdentity.map { (record.path, $0) } }
++        let pixels = Dictionary(records.compactMap { record in record.validationPixelFingerprint.map { (record.path, $0) } }, uniquingKeysWith: { first, _ in first })
++        guard expected.allSatisfy({ $0.1.matchesSource(at: URL(fileURLWithPath: $0.0), pixelFingerprint: pixels[$0.0]) }) else { return false }
++        committed = exec("COMMIT;")
++        if committed {
++            validatedFiles = Dictionary(expected, uniquingKeysWith: { first, _ in first })
++            validatedPixels = pixels
++            currentViewReady = true
++        }
++        return committed
+     }
+ 
+-    func search(_ query: CaptureSearchQuery) -> CaptureSearchPage {
++    func search(_ query: CaptureSearchQuery) throws -> CaptureSearchPage {
+         let allWordsMatch = Self.ftsExpression(from: query.query, wordMatch: .allWords)
+         let sort: CaptureSearchSort = query.sort == .relevance && allWordsMatch == nil ? .newest : query.sort
+-        guard ensureOpen() else { return .empty(sort: sort) }
++        guard ensureOpen(), currentViewReady, filesUnchanged else { throw Failure.unavailable }
++        queryFailed = false
+         let limit = max(1, min(query.limit, CaptureSearchQuery.maximumLimit))
+         let offset = max(0, min(query.offset, CaptureSearchQuery.maximumOffset))
+         let window = offset + limit + 1
+@@ -324,6 +399,7 @@ actor CaptureSearchDatabase {
+         }
+         let total = countRows(query, ftsMatch: anyWordMatch ?? allWordsMatch)
+         let pageEnd = offset + limit
++        guard !queryFailed, filesUnchanged else { throw Failure.unavailable }
+         return CaptureSearchPage(
+             hits: Array(hits.dropFirst(offset).prefix(limit)),
+             total: max(total, hits.count),
+@@ -333,17 +409,21 @@ actor CaptureSearchDatabase {
+         )
+     }
+ 
+-    func filterValues(valueLimit: Int) -> JSONValue {
+-        guard ensureOpen() else { return ["captureCount": 0, "filters": [:]] }
++    func filterValues(valueLimit: Int) throws -> JSONValue {
++        guard ensureOpen(), currentViewReady, filesUnchanged else { throw Failure.unavailable }
++        queryFailed = false
+         let iso = ISO8601DateFormatter()
+         let captureCount = scalarInt("SELECT COUNT(*) FROM captures;")
+ 
+         func counts(_ sql: String) -> [(value: String, extra: String?, count: Int)] {
+             var stmt: OpaquePointer?
+-            guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
++            guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { queryFailed = true; return [] }
+             defer { sqlite3_finalize(stmt) }
+             var rows: [(value: String, extra: String?, count: Int)] = []
+-            while sqlite3_step(stmt) == SQLITE_ROW {
++            while true {
++                let status = sqlite3_step(stmt)
++                if status == SQLITE_DONE { break }
++                guard status == SQLITE_ROW else { queryFailed = true; break }
+                 guard let value = colOptionalString(stmt, 0) else { continue }
+                 let extra = sqlite3_column_count(stmt) > 2 ? colOptionalString(stmt, 2) : nil
+                 rows.append((value: value, extra: extra, count: Int(sqlite3_column_int64(stmt, 1))))
+@@ -400,9 +480,12 @@ actor CaptureSearchDatabase {
+ 
+         var dateRange: [String: JSONValue] = [:]
+         var stmt: OpaquePointer?
+-        if sqlite3_prepare_v2(db, "SELECT MIN(created_at), MAX(created_at) FROM captures;", -1, &stmt, nil) == SQLITE_OK,
+-           sqlite3_step(stmt) == SQLITE_ROW,
+-           sqlite3_column_type(stmt, 0) != SQLITE_NULL {
++        guard sqlite3_prepare_v2(db, "SELECT MIN(created_at), MAX(created_at) FROM captures;", -1, &stmt, nil) == SQLITE_OK,
++              sqlite3_step(stmt) == SQLITE_ROW else {
++            sqlite3_finalize(stmt)
++            throw Failure.unavailable
++        }
++        if sqlite3_column_type(stmt, 0) != SQLITE_NULL {
+             dateRange["oldest"] = .string(iso.string(from: Date(timeIntervalSince1970: sqlite3_column_double(stmt, 0))))
+             dateRange["newest"] = .string(iso.string(from: Date(timeIntervalSince1970: sqlite3_column_double(stmt, 1))))
+         }
+@@ -410,7 +493,7 @@ actor CaptureSearchDatabase {
+ 
+         let kindCounts = Dictionary(counts("SELECT kind, COUNT(*) FROM captures GROUP BY kind;").map { ($0.value, $0.count) }, uniquingKeysWith: +)
+ 
+-        return [
++        let response: JSONValue = [
+             "captureCount": .number(Double(captureCount)),
+             "filters": [
+                 "kind": ["values": .array(["screenshot", "recording"].map { kind -> JSONValue in
+@@ -428,13 +511,16 @@ actor CaptureSearchDatabase {
+                 "date": .object(dateRange),
+             ],
+         ]
++        guard !queryFailed, filesUnchanged else { throw Failure.unavailable }
++        return response
+     }
+ 
+     private func scalarInt(_ sql: String) -> Int {
+         var stmt: OpaquePointer?
+-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return 0 }
++        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { queryFailed = true; return 0 }
+         defer { sqlite3_finalize(stmt) }
+-        return sqlite3_step(stmt) == SQLITE_ROW ? Int(sqlite3_column_int64(stmt, 0)) : 0
++        guard sqlite3_step(stmt) == SQLITE_ROW else { queryFailed = true; return 0 }
++        return Int(sqlite3_column_int64(stmt, 0))
+     }
+ 
+     private func filterClauses(_ query: CaptureSearchQuery, ftsMatch: String?) -> (whereSQL: String, bindings: [BindingValue]) {
+@@ -542,10 +628,11 @@ actor CaptureSearchDatabase {
+             ? "SELECT COUNT(*) FROM captures c \(whereSQL);"
+             : "SELECT COUNT(*) FROM captures_fts JOIN captures c ON c.id = captures_fts.capture_id \(whereSQL);"
+         var stmt: OpaquePointer?
+-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return 0 }
++        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { queryFailed = true; return 0 }
+         defer { sqlite3_finalize(stmt) }
+         bind(bindings, to: stmt)
+-        return sqlite3_step(stmt) == SQLITE_ROW ? Int(sqlite3_column_int64(stmt, 0)) : 0
++        guard sqlite3_step(stmt) == SQLITE_ROW else { queryFailed = true; return 0 }
++        return Int(sqlite3_column_int64(stmt, 0))
+     }
+ 
+     private func searchRows(
+@@ -568,7 +655,8 @@ actor CaptureSearchDatabase {
+                 c.cloud_url, c.has_edits, c.recording_id, c.package_path,
+                 bm25(captures_fts, 0.0, 4.0, 3.0, 3.0, 3.0, 3.0, 3.0, 2.0, 2.0, 2.0, 4.0, 3.0, 1.0, 1.0, 2.0, 1.0, 1.0, 1.0, 1.0, 1.0) AS rank_score,
+                 snippet(captures_fts, -1, '', '', '…', 20) AS hit_snippet,
+-                c.platform, c.interface_kind, c.visual_description, c.appearance, c.colors, c.image_labels
++                c.platform, c.interface_kind, c.visual_description, c.appearance, c.colors, c.image_labels,
++                c.historical_search_text, c.historical_search_state, c.historical_search_fields
+             FROM captures_fts
+             JOIN captures c ON c.id = captures_fts.capture_id
+             \(whereSQL)
+@@ -585,7 +673,8 @@ actor CaptureSearchDatabase {
+                 c.cloud_url, c.has_edits, c.recording_id, c.package_path,
+                 NULL AS rank_score,
+                 NULL AS hit_snippet,
+-                c.platform, c.interface_kind, c.visual_description, c.appearance, c.colors, c.image_labels
++                c.platform, c.interface_kind, c.visual_description, c.appearance, c.colors, c.image_labels,
++                c.historical_search_text, c.historical_search_state, c.historical_search_fields
+             FROM captures c
+             \(whereSQL)
+             ORDER BY \(orderSQL)
+@@ -594,17 +683,20 @@ actor CaptureSearchDatabase {
+         }
+ 
+         var stmt: OpaquePointer?
+-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { return [] }
++        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else { queryFailed = true; return [] }
+         defer { sqlite3_finalize(stmt) }
+ 
+         bind(bindings, to: stmt)
+         sqlite3_bind_int(stmt, Int32(bindings.count + 1), Int32(limit))
+ 
+         var hits: [CaptureSearchHit] = []
+-        while sqlite3_step(stmt) == SQLITE_ROW {
++        while true {
++                let status = sqlite3_step(stmt)
++                if status == SQLITE_DONE { break }
++                guard status == SQLITE_ROW else { queryFailed = true; break }
+             let keywordsRaw = colOptionalString(stmt, 22) ?? ""
+             let keywords = keywordsRaw.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+-            let record = CaptureSearchRecord(
++            var record = CaptureSearchRecord(
+                 id: colString(stmt, 0),
+                 libraryID: colString(stmt, 1),
+                 kind: colString(stmt, 2),
+@@ -638,10 +730,20 @@ actor CaptureSearchDatabase {
+                 interfaceKind: colOptionalString(stmt, 32),
+                 visualDescription: colOptionalString(stmt, 33),
+                 appearance: colOptionalString(stmt, 34),
+-                colors: Self.decodedColors(colOptionalString(stmt, 35)),
++                colors: decodedColors(colOptionalString(stmt, 35)),
+                 imageLabels: (colOptionalString(stmt, 36) ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+             )
+             let score = sqlite3_column_type(stmt, 29) == SQLITE_NULL ? nil : sqlite3_column_double(stmt, 29)
++            record.historicalSearchText = colOptionalString(stmt, 37)
++            record.historicalSearchState = colOptionalString(stmt, 38)
++            if let fields = colOptionalString(stmt, 39) {
++                do {
++                    record.historicalSearchFields = try JSONDecoder().decode([String: String]?.self, from: Data(fields.utf8))
++                } catch {
++                    queryFailed = true
++                    return []
++                }
++            }
+             let snippet = colOptionalString(stmt, 30)
+             hits.append(CaptureSearchHit(record: record, score: score, snippet: snippet, wordMatch: wordMatch))
+         }
+@@ -686,19 +788,20 @@ actor CaptureSearchDatabase {
+         return String(data: data, encoding: .utf8)
+     }
+ 
+-    private static func decodedColors(_ json: String?) -> [CaptureColor] {
+-        guard let data = json?.data(using: .utf8),
+-              let colors = try? JSONDecoder().decode([CaptureColor].self, from: data) else { return [] }
++    private func decodedColors(_ json: String?) -> [CaptureColor] {
++        guard let json else { return [] }
++        guard let data = json.data(using: .utf8),
++              let colors = try? JSONDecoder().decode([CaptureColor].self, from: data) else { queryFailed = true; return [] }
+         return colors
+     }
+ 
+     private static let schemaVersion: Int32 = 2
+ 
+-    private func storedSchemaVersion() -> Int32 {
++    private func storedSchemaVersion() -> Int32? {
+         var stmt: OpaquePointer?
+-        guard sqlite3_prepare_v2(db, "PRAGMA user_version;", -1, &stmt, nil) == SQLITE_OK else { return 0 }
++        guard sqlite3_prepare_v2(db, "PRAGMA user_version;", -1, &stmt, nil) == SQLITE_OK else { return nil }
+         defer { sqlite3_finalize(stmt) }
+-        return sqlite3_step(stmt) == SQLITE_ROW ? sqlite3_column_int(stmt, 0) : 0
++        return sqlite3_step(stmt) == SQLITE_ROW ? sqlite3_column_int(stmt, 0) : nil
+     }
+ 
+     private enum BindingValue {
+@@ -718,7 +821,12 @@ actor CaptureSearchDatabase {
+         db = handle
+         exec("PRAGMA journal_mode=WAL;")
+         exec("PRAGMA synchronous=NORMAL;")
+-        if storedSchemaVersion() < Self.schemaVersion {
++        guard let storedVersion = storedSchemaVersion() else {
++            db = nil
++            sqlite3_close(handle)
++            return false
++        }
++        if storedVersion < Self.schemaVersion {
+             exec("DROP TABLE IF EXISTS captures;")
+             exec("DROP TABLE IF EXISTS captures_fts;")
+         }
+@@ -786,13 +894,31 @@ actor CaptureSearchDatabase {
+             tokenize='unicode61 remove_diacritics 2'
+         );
+         """)
++        for column in ["historical_search_text", "historical_search_state", "historical_search_fields"] where !hasCaptureColumn(column) {
++            guard exec("ALTER TABLE captures ADD COLUMN \(column) TEXT;") else {
++                db = nil
++                sqlite3_close(handle)
++                return false
++            }
++        }
+         exec("PRAGMA user_version = \(Self.schemaVersion);")
+         return true
+     }
+ 
+-    private func exec(_ sql: String) {
+-        guard let db else { return }
+-        sqlite3_exec(db, sql, nil, nil, nil)
++    @discardableResult
++    private func exec(_ sql: String) -> Bool {
++        guard let db else { return false }
++        return sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK
++    }
++
++    private func hasCaptureColumn(_ column: String) -> Bool {
++        var statement: OpaquePointer?
++        guard sqlite3_prepare_v2(db, "PRAGMA table_info(captures);", -1, &statement, nil) == SQLITE_OK else { return false }
++        defer { sqlite3_finalize(statement) }
++        while sqlite3_step(statement) == SQLITE_ROW {
++            if colString(statement, 1) == column { return true }
++        }
++        return false
+     }
+ 
+     private func bindText(_ stmt: OpaquePointer?, _ index: Int32, _ value: String) {
+@@ -832,6 +958,7 @@ enum CaptureSearchCoordinator {
+     static func snapshotRecords() -> [CaptureSearchRecord] {
+         ScreenshotHistoryStore.shared.reload()
+         let analyses = CaptureLibraryIndex.shared.analyses
++        let historical = CaptureLibraryIndex.shared.historicalSearch
+         var records: [CaptureSearchRecord] = []
+         var seenRecordingPaths = Set<String>()
+ 
+@@ -882,7 +1009,7 @@ enum CaptureSearchCoordinator {
+                 hasEdits: item.hasEdits,
+                 recordingID: recordingID,
+                 packagePath: packagePath
+-            ).addingVisualTraits(from: analysis))
++            ).replacingAnalysis(with: analysis).addingHistoricalSearch(historical[libraryID]))
+         }
+ 
+         for session in RecordingSessionStore.allSessions() {
+@@ -926,16 +1053,19 @@ enum CaptureSearchCoordinator {
+                 hasEdits: session.hasSavedProject || session.hasUnsavedDraft,
+                 recordingID: recID,
+                 packagePath: session.directoryURL.path
+-            ).addingVisualTraits(from: analysis))
++            ).replacingAnalysis(with: analysis).addingHistoricalSearch(historical[libraryID]))
+         }
+ 
+         return records
+     }
+ 
+-    static func syncNow() async {
++    @discardableResult
++    static func syncNow() async -> Bool {
+         await CaptureLibraryIndex.shared.ensureLoaded()
++        guard CaptureLibraryIndex.shared.isLoaded else { return false }
++        await CaptureLibraryIndex.shared.refreshSourceValidation()
+         let records = snapshotRecords()
+-        await CaptureSearchDatabase.shared.sync(records: records)
++        return await CaptureSearchDatabase.shared.sync(records: records)
+     }
+ 
+     static func scheduleSync() {
+diff --git a/Upshot/CaptureVisualTraits.swift b/Upshot/CaptureVisualTraits.swift
+index ebb3793..a4bdded 100644
+--- a/Upshot/CaptureVisualTraits.swift
++++ b/Upshot/CaptureVisualTraits.swift
+@@ -8,6 +8,8 @@ nonisolated enum CaptureVisualTraits {
+         var appearance: CaptureAppearance?
+         var colors: [CaptureColor]
+         var imageLabels: [String]
++        var colorsSucceeded = false
++        var labelsSucceeded = false
+     }
+ 
+     private static let clusterCount = 8
+@@ -24,10 +26,12 @@ nonisolated enum CaptureVisualTraits {
+ 
+     static func measure(_ image: CGImage) -> Result {
+         let colors = dominantColors(of: image)
+-        return Result(appearance: appearance(of: colors), colors: colors, imageLabels: imageLabels(of: image))
++        let labels = imageLabels(of: image)
++        return Result(appearance: appearance(of: colors ?? []), colors: colors ?? [], imageLabels: labels ?? [],
++            colorsSucceeded: colors != nil, labelsSucceeded: labels != nil)
+     }
+ 
+-    private static func dominantColors(of image: CGImage) -> [CaptureColor] {
++    private static func dominantColors(of image: CGImage) -> [CaptureColor]? {
+         let scale = min(1, measuringSize / CGFloat(max(image.width, image.height)))
+         let input = CIImage(cgImage: image).transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+         let filter = CIFilter.kMeans()
+@@ -36,7 +40,7 @@ nonisolated enum CaptureVisualTraits {
+         filter.count = clusterCount
+         filter.passes = 10
+         filter.perceptual = false
+-        guard let output = filter.outputImage else { return [] }
++        guard let output = filter.outputImage else { return nil }
+         var pixels = [Float](repeating: 0, count: clusterCount * 4)
+         context.render(output, toBitmap: &pixels, rowBytes: clusterCount * 4 * MemoryLayout<Float>.size,
+                        bounds: CGRect(x: 0, y: 0, width: clusterCount, height: 1), format: .RGBAf, colorSpace: sRGB)
+@@ -45,7 +49,7 @@ nonisolated enum CaptureVisualTraits {
+              blue: Double(pixels[index * 4 + 2]), share: Double(pixels[index * 4 + 3]))
+         }
+         let total = clusters.reduce(0) { $0 + $1.share }
+-        guard total > 0 else { return [] }
++        guard total > 0 else { return nil }
+         return clusters
+             .map { cluster in
+                 CaptureColor(
+@@ -72,15 +76,16 @@ nonisolated enum CaptureVisualTraits {
+         return .mixed
+     }
+ 
+-    private static func imageLabels(of image: CGImage) -> [String] {
++    private static func imageLabels(of image: CGImage) -> [String]? {
+         let request = VNClassifyImageRequest()
+         do {
+             try VNImageRequestHandler(cgImage: image).perform([request])
+         } catch {
+             AppLog.event("library", "capture_library_image_classification_failed", fields: ["error": AppLog.error(error)])
+-            return []
++            return nil
+         }
+-        return (request.results ?? [])
++        guard let results = request.results else { return nil }
++        return results
+             .filter { $0.hasMinimumPrecision(labelPrecision, forRecall: labelRecall) }
+             .sorted { $0.confidence > $1.confidence }
+             .prefix(maximumImageLabels)
+diff --git a/Upshot/ScreenshotEditFileTransaction.swift b/Upshot/ScreenshotEditFileTransaction.swift
+index 5e38487..34277c8 100644
+--- a/Upshot/ScreenshotEditFileTransaction.swift
++++ b/Upshot/ScreenshotEditFileTransaction.swift
+@@ -1,9 +1,17 @@
+ import Foundation
+ 
+-/// Stage every file before changing the editable screenshot. Keep backups until
+-/// the image, base, and document have all been installed successfully.
+ nonisolated enum ScreenshotEditFileTransaction {
++    private static let imageAccessLock = NSRecursiveLock()
++
++    static func withImageAccess<T>(_ operation: () throws -> T) rethrows -> T {
++        try imageAccessLock.withLock(operation)
++    }
++
+     static func apply(replacements: [(source: URL, destination: URL)], removing: [URL] = []) throws {
++        try withImageAccess { try perform(replacements: replacements, removing: removing) }
++    }
++
++    private static func perform(replacements: [(source: URL, destination: URL)], removing: [URL]) throws {
+         let manager = FileManager.default
+         guard let directory = (replacements.first?.destination ?? removing.first)?.deletingLastPathComponent() else { return }
+         let staging = directory.appendingPathComponent(".upshot-save-\(UUID().uuidString)", isDirectory: true)
+diff --git a/Upshot/ScreenshotFileIdentity.swift b/Upshot/ScreenshotFileIdentity.swift
+new file mode 100644
+index 0000000..26848c1
+--- /dev/null
++++ b/Upshot/ScreenshotFileIdentity.swift
+@@ -0,0 +1,79 @@
++import Darwin
++import Foundation
++
++nonisolated struct ScreenshotFileIdentity: Codable, Sendable, Equatable {
++    var device: Int32
++    var inode: UInt64
++    var size: Int64
++    var modifiedSeconds: Int64
++    var modifiedNanoseconds: Int64
++    var changedSeconds: Int64
++    var changedNanoseconds: Int64
++
++    var modificationTime: TimeInterval {
++        Double(modifiedSeconds) + Double(modifiedNanoseconds) / 1_000_000_000
++    }
++
++    func hasSameContentAttributes(as other: Self) -> Bool {
++        device == other.device && inode == other.inode && size == other.size
++            && modifiedSeconds == other.modifiedSeconds && modifiedNanoseconds == other.modifiedNanoseconds
++    }
++
++    func matchesSource(at url: URL, pixelFingerprint: String?) -> Bool {
++        guard let current = Self.read(url), hasSameContentAttributes(as: current) else { return false }
++        guard current != self, let pixelFingerprint else { return true }
++        guard CaptureImageFingerprint.pixels(at: url) == pixelFingerprint,
++              let after = Self.read(url), current.hasSameContentAttributes(as: after) else { return false }
++        return after == current || CaptureImageFingerprint.pixels(at: url) == pixelFingerprint
++    }
++
++    static func read(_ url: URL) -> Self? {
++        var value = stat()
++        guard lstat(url.path, &value) == 0, value.st_mode & S_IFMT == S_IFREG else { return nil }
++        return Self(device: value.st_dev, inode: value.st_ino, size: value.st_size,
++                    modifiedSeconds: Int64(value.st_mtimespec.tv_sec), modifiedNanoseconds: Int64(value.st_mtimespec.tv_nsec),
++                    changedSeconds: Int64(value.st_ctimespec.tv_sec), changedNanoseconds: Int64(value.st_ctimespec.tv_nsec))
++    }
++}
++
++nonisolated struct CaptureDeferredAnalysis: Codable, Sendable, Equatable {
++    var identity: ScreenshotFileIdentity
++    var originalIndexSaveTime: Date
++    var reason: String
++    var historicalSearch: CaptureHistoricalSearch?
++    var automaticRecognitionState: CaptureHistoricalSearch.State?
++}
++
++nonisolated struct CaptureHistoricalSearch: Codable, Sendable, Equatable {
++    enum State: String, Codable, Sendable {
++        case pending, running, failed, completed
++    }
++    var text: String
++    var state: State
++    var observedIdentity: ScreenshotFileIdentity?
++    var indexedFields: [String: String]?
++    var libraryFields: [String: String]?
++    var pixelFingerprint: String?
++
++    var fields: [String: String] { indexedFields ?? (text.isEmpty ? [:] : ["ocr_text": text]) }
++    var fieldNames: [String] { fields.keys.sorted() }
++    var libraryText: String { (libraryFields ?? ["ocr_text": text]).sorted { $0.key < $1.key }.map(\.value).joined(separator: "\n") }
++    var provenance: String { state == .completed ? "unverified_fields" : state == .failed ? "unverified_failed" : "unverified_pending" }
++
++    mutating func retire(_ names: Set<String>) {
++        indexedFields = fields.filter { !names.contains($0.key) }
++        libraryFields = (libraryFields ?? ["ocr_text": text]).filter { !names.contains($0.key) }
++        text = indexedFields?["ocr_text"] ?? ""
++    }
++}
++
++nonisolated struct CaptureHistoricalSearchCohort: Codable, Sendable {
++    var identities: [String: ScreenshotFileIdentity]
++}
++
++nonisolated struct CaptureMetadataRepairProvenance: Codable, Sendable, Equatable {
++    var originalFingerprint: String
++    var originalIndexSaveTime: Date
++    var writeEventTime: Date
++    var inferredIdentity: ScreenshotFileIdentity
++}
+diff --git a/Upshot/ScreenshotHistoryStore.swift b/Upshot/ScreenshotHistoryStore.swift
+index 1f66a05..3834617 100644
+--- a/Upshot/ScreenshotHistoryStore.swift
++++ b/Upshot/ScreenshotHistoryStore.swift
+@@ -170,7 +170,9 @@ final class ScreenshotHistoryStore {
+             let metadataPayload = CaptureFileMetadataPayload(
+                 captureID: item.id.uuidString,
+                 title: item.displayName ?? source?.windowTitle,
+-                source: source
++                source: source,
++                expectedFingerprint: ScreenshotMetadataWriter.fingerprint(at: destinationURL),
++                expectedIdentity: ScreenshotFileIdentity.read(destinationURL)
+             )
+             Task.detached(priority: .utility) {
+                 ScreenshotMetadataWriter.write(metadataPayload, to: destinationURL)
+diff --git a/Upshot/ScreenshotMetadataWriter.swift b/Upshot/ScreenshotMetadataWriter.swift
+index a5e8652..8255d8e 100644
+--- a/Upshot/ScreenshotMetadataWriter.swift
++++ b/Upshot/ScreenshotMetadataWriter.swift
+@@ -10,6 +10,8 @@ nonisolated struct CaptureFileMetadataPayload: Sendable {
+     var category: String?
+     var keywords: [String] = []
+     var source: CaptureSource?
++    var expectedFingerprint: String?
++    var expectedIdentity: ScreenshotFileIdentity?
+ }
+ 
+ nonisolated enum ScreenshotMetadataWriter {
+@@ -18,12 +20,18 @@ nonisolated enum ScreenshotMetadataWriter {
+     static let whereFromsAttr = "com.apple.metadata:kMDItemWhereFroms"
+     static let keywordsAttr = "com.apple.metadata:kMDItemKeywords"
+ 
+-    private static let writeLock = NSLock()
+-
+-    static func write(_ payload: CaptureFileMetadataPayload, to url: URL) {
+-        writeLock.withLock {
+-            guard FileManager.default.fileExists(atPath: url.path) else { return }
+-            let method = writeXMP(payload, to: url)
++    @discardableResult
++    static func write(_ payload: CaptureFileMetadataPayload, to url: URL) -> ScreenshotFileIdentity? {
++        ScreenshotEditFileTransaction.withImageAccess {
++            guard FileManager.default.fileExists(atPath: url.path) else { return nil }
++            if let expected = payload.expectedIdentity, ScreenshotFileIdentity.read(url) != expected { return nil }
++            if let expected = payload.expectedFingerprint, fingerprint(at: url) != expected {
++                AppLog.event("library", "screenshot_xmp_write_skipped", fields: [
++                    "file": url.lastPathComponent, "reason": "image_changed_since_analysis"
++                ])
++                return nil
++            }
++            guard let method = writeXMP(payload, to: url) else { return nil }
+             writeSpotlightAttributes(payload, to: url)
+             let readBack = readCaptureIdentifier(at: url)
+             AppLog.event("library", "screenshot_file_metadata_written", fields: [
+@@ -35,6 +43,7 @@ nonisolated enum ScreenshotMetadataWriter {
+                 "has_repo": String(payload.source?.repoName != nil),
+                 "has_ocr": String(payload.ocrText?.isEmpty == false),
+             ])
++            return ScreenshotFileIdentity.read(url)
+         }
+     }
+ 
+@@ -189,20 +198,34 @@ nonisolated enum ScreenshotMetadataWriter {
+         ]
+     }
+ 
+-    private static func fileIdentity(at url: URL) -> [FileAttributeKey: AnyHashable]? {
+-        guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path) else { return nil }
+-        var identity: [FileAttributeKey: AnyHashable] = [:]
+-        for key in [FileAttributeKey.systemFileNumber, .size, .modificationDate] {
+-            if let value = attributes[key] as? AnyHashable { identity[key] = value }
+-        }
+-        return identity
++    static func fingerprint(at url: URL) -> String? {
++        guard let modified = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate else { return nil }
++        return "\(url.path):\(modified.timeIntervalSince1970)"
+     }
+ 
+-    private static func writeXMP(_ payload: CaptureFileMetadataPayload, to url: URL) -> String {
+-        let originalIdentity = fileIdentity(at: url)
++    static func matchesStoredAnalysis(_ payload: CaptureFileMetadataPayload, at url: URL) -> Bool {
++        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
++              let metadata = CGImageSourceCopyMetadataAtIndex(source, 0, nil),
++              let identifier = payload.captureID else { return false }
++        func value(_ path: String) -> String {
++            CGImageMetadataCopyStringValueWithPath(metadata, nil, path as CFString) as String? ?? ""
++        }
++        let expectedText = trimmedNonEmpty(payload.ocrText).map { String($0.prefix(2000)) } ?? ""
++        guard value("upshot:captureId") == identifier,
++              value("upshot:category") == (trimmedNonEmpty(payload.category) ?? ""),
++              value("dc:title") == (trimmedNonEmpty(payload.title ?? payload.source?.windowTitle) ?? ""),
++              value("dc:description") == expectedText else { return false }
++        let fields = read(at: url)
++        let tags = fields["xmp"]?["subjects"]?.arrayValue?.compactMap(\.stringValue) ?? []
++        return Set(tags) == Set(combinedTags(for: payload))
++    }
++
++    private static func writeXMP(_ payload: CaptureFileMetadataPayload, to url: URL) -> String? {
++        guard let originalIdentity = ScreenshotFileIdentity.read(url),
++              let originalDate = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate else { return nil }
+         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+               let type = CGImageSourceGetType(source) else {
+-            return "unreadable"
++            return nil
+         }
+         let metadata: CGMutableImageMetadata
+         if let existing = CGImageSourceCopyMetadataAtIndex(source, 0, nil),
+@@ -266,7 +289,7 @@ nonisolated enum ScreenshotMetadataWriter {
+         defer { try? FileManager.default.removeItem(at: stagingURL) }
+ 
+         guard let destination = CGImageDestinationCreateWithURL(stagingURL as CFURL, type, 1, nil) else {
+-            return "destination_unavailable"
++            return nil
+         }
+         let method: String
+         if UTType(type as String)?.conforms(to: .png) == true {
+@@ -277,7 +300,7 @@ nonisolated enum ScreenshotMetadataWriter {
+                     "method": method,
+                     "error": "image_decode_failed",
+                 ])
+-                return method
++                return nil
+             }
+             var properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] ?? [:]
+             properties.removeValue(forKey: kCGImagePropertyExifDictionary)
+@@ -289,7 +312,7 @@ nonisolated enum ScreenshotMetadataWriter {
+                     "method": method,
+                     "error": "finalize_failed",
+                 ])
+-                return method
++                return nil
+             }
+         } else {
+             method = "lossless_copy"
+@@ -305,27 +328,35 @@ nonisolated enum ScreenshotMetadataWriter {
+                     "method": method,
+                     "error": err.map { String(describing: $0) } ?? "unknown",
+                 ])
+-                return method
++                return nil
+             }
+         }
+ 
+-        guard originalIdentity != nil, fileIdentity(at: url) == originalIdentity else {
+-            AppLog.event("library", "screenshot_xmp_write_skipped", fields: [
+-                "file": url.lastPathComponent,
+-                "method": method,
+-                "reason": "file_changed_during_metadata_write",
+-            ])
+-            return method
++        var coordinationError: NSError?
++        var replacementSucceeded = false
++        NSFileCoordinator().coordinate(writingItemAt: url, options: .forReplacing, error: &coordinationError) { destinationURL in
++            guard ScreenshotFileIdentity.read(destinationURL) == originalIdentity else {
++                AppLog.event("library", "screenshot_xmp_write_skipped", fields: [
++                    "file": url.lastPathComponent, "method": method, "reason": "file_changed_during_metadata_write"
++                ])
++                return
++            }
++            do {
++                try FileManager.default.setAttributes([.modificationDate: originalDate], ofItemAtPath: stagingURL.path)
++                _ = try FileManager.default.replaceItemAt(destinationURL, withItemAt: stagingURL)
++                replacementSucceeded = true
++            } catch {
++                AppLog.event("library", "screenshot_xmp_replace_failed", fields: [
++                    "file": url.lastPathComponent, "error": AppLog.error(error)
++                ])
++            }
+         }
+-        do {
+-            _ = try FileManager.default.replaceItemAt(url, withItemAt: stagingURL)
+-        } catch {
++        if let coordinationError {
+             AppLog.event("library", "screenshot_xmp_replace_failed", fields: [
+-                "file": url.lastPathComponent,
+-                "error": AppLog.error(error),
++                "file": url.lastPathComponent, "error": AppLog.error(coordinationError)
+             ])
+         }
+-        return method
++        return replacementSucceeded ? method : nil
+     }
+ 
+     private static func writeSpotlightAttributes(_ payload: CaptureFileMetadataPayload, to url: URL) {
+diff --git a/Upshot/StateRenderAlertCatalog.swift b/Upshot/StateRenderAlertCatalog.swift
+index 4a9e860..0fabea8 100644
+--- a/Upshot/StateRenderAlertCatalog.swift
++++ b/Upshot/StateRenderAlertCatalog.swift
+@@ -30,6 +30,8 @@ enum StateRenderAlertCatalog {
+                        alert: AppAlerts.libraryTrash(count: 3)),
+             AlertState(name: "library-error", source: "CaptureLibraryView", marker: ".alert(",
+                        alert: AppAlerts.libraryActionFailed(message: "“Release Overview.png” couldn’t be opened because it was moved or deleted.")),
++            AlertState(name: "library-search-unavailable", source: "CaptureLibraryView", marker: ".alert(",
++                       alert: AppAlerts.libraryActionFailed(message: CaptureSearchDatabase.Failure.unavailable.localizedDescription)),
+             AlertState(name: "cloud-delete", source: "CaptureLibraryInspector", marker: ".alert(",
+                        alert: AppAlerts.cloudCopyDeletion),
+             AlertState(name: "annotation-delete-style", source: "AnnotationStyleStrip", marker: ".alert(",
+diff --git a/Upshot/StateRenderLibraryCatalog.swift b/Upshot/StateRenderLibraryCatalog.swift
+index be8ea45..901e388 100644
+--- a/Upshot/StateRenderLibraryCatalog.swift
++++ b/Upshot/StateRenderLibraryCatalog.swift
+@@ -5,6 +5,7 @@ enum StateRenderLibraryCatalog {
+     private struct LibraryFixture {
+         var items: [CaptureLibraryItem]
+         var analyses: [String: CaptureAnalysis] = [:]
++        var deferredAnalyses: [String: CaptureAnalysis] = [:]
+         var unsortedExistingCount = 0
+         var readingCount = 0
+     }
+@@ -15,32 +16,34 @@ enum StateRenderLibraryCatalog {
+             "search", "search-empty", "inspector", "no-selection", "multi-selection",
+             "screenshots", "recordings", "categories", "category", "app", "scope-empty",
+             "selected-analyzed", "selected-recording", "selected-shared", "list-selected",
+-            "sort-offer", "indexing", "busy", "categories-collapsed", "update-available"
++            "sort-offer", "indexing", "busy", "categories-collapsed", "update-available",
++            "historical-search-pending", "historical-search-failed", "historical-search-completed-ocr"
+         ]
+         return variants.map { variant in
+             StateRenderDefinition("library-\(variant)", source: "CaptureLibraryView", marker: "struct CaptureLibraryView",
+                                   size: CGSize(width: 1280, height: 850)) {
+-                AnyView(makeView(variant: variant, fixtures: fixtures))
++                AnyView(try makeView(variant: variant, fixtures: fixtures))
+             }
+         }
+     }
+ 
+-    private static func makeView(variant: String, fixtures: StateRenderFixtures) -> CaptureLibraryView {
++    private static func makeView(variant: String, fixtures: StateRenderFixtures) throws -> CaptureLibraryView {
+         let defaults = UpshotStorage.defaults
+         let model = CaptureLibraryModel.shared
++        let historicalSearch = variant.hasPrefix("historical-search-")
+         let analyzed = ["categories", "category", "scope-empty", "selected-analyzed", "search", "sort-offer", "indexing", "categories-collapsed", "app"].contains(variant)
+         let fixture = variant.hasSuffix("empty") && !variant.hasPrefix("search") && variant != "scope-empty"
+             ? LibraryFixture(items: [])
+-            : libraryFixture(items: fixtures.items, analyzed: analyzed, variant: variant)
+-        defaults.set(analyzed, forKey: UpshotPreferences.libraryAnalyzeCapturesKey)
++            : try libraryFixture(items: fixtures.items, analyzed: analyzed, variant: variant)
++        defaults.set(analyzed || historicalSearch, forKey: UpshotPreferences.libraryAnalyzeCapturesKey)
+         defaults.set(variant == "sort-offer" ? false : true, forKey: UpshotPreferences.librarySortExistingKey)
+         defaults.set(false, forKey: UpshotPreferences.librarySortOfferDismissedKey)
+         defaults.set(variant != "categories-collapsed", forKey: "captureLibrary.categoriesExpanded")
+         defaults.set(true, forKey: "captureLibrary.appsExpanded")
+         defaults.set(variant.hasPrefix("list") ? "list" : "grid", forKey: "captureLibrary.layout")
+-        let showsInspector = variant.hasPrefix("inspector") || variant.hasPrefix("selected") || variant == "no-selection" || ["multi-selection", "categories", "sort-offer", "indexing", "list-selected", "search"].contains(variant)
++        let showsInspector = historicalSearch || variant.hasPrefix("inspector") || variant.hasPrefix("selected") || variant == "no-selection" || ["multi-selection", "categories", "sort-offer", "indexing", "list-selected", "search"].contains(variant)
+         defaults.set(showsInspector, forKey: "captureLibrary.inspectorVisible")
+-        CaptureLibraryIndex.shared.installRenderAnalyses(fixture.analyses, unsortedExistingCount: fixture.unsortedExistingCount, readingCount: fixture.readingCount)
++        CaptureLibraryIndex.shared.installRenderAnalyses(fixture.analyses, unsortedExistingCount: fixture.unsortedExistingCount, readingCount: fixture.readingCount, deferredAnalyses: fixture.deferredAnalyses)
+         model.installRenderItems(fixture.items)
+         model.operationTitle = variant == "busy" ? "Exporting 2 captures…" : nil
+         let screenshot = fixture.items.first { !$0.isVideo && $0.source != nil }
+@@ -52,10 +55,11 @@ enum StateRenderLibraryCatalog {
+         case "app": model.scope = .app("com.apple.Safari")
+         case "search": model.searchText = "Release"
+         case "search-empty": model.searchText = "No matching capture"
++        case "historical-search-pending", "historical-search-failed", "historical-search-completed-ocr": model.searchText = "Archived capture text"
+         default: break
+         }
+         switch variant {
+-        case "inspector", "selected-analyzed", "categories", "sort-offer", "indexing", "list-selected", "search":
++        case "inspector", "selected-analyzed", "categories", "sort-offer", "indexing", "list-selected", "search", "historical-search-pending", "historical-search-failed", "historical-search-completed-ocr":
+             if let screenshot { model.selection = [screenshot.id] }
+         case "selected-recording":
+             if let recording = fixture.items.first(where: { $0.session != nil }) { model.selection = [recording.id] }
+@@ -68,7 +72,7 @@ enum StateRenderLibraryCatalog {
+         return CaptureLibraryView(presentedUpdateVersion: variant == "update-available" ? "2.4" : nil)
+     }
+ 
+-    private static func libraryFixture(items: [CaptureLibraryItem], analyzed: Bool, variant: String) -> LibraryFixture {
++    private static func libraryFixture(items: [CaptureLibraryItem], analyzed: Bool, variant: String) throws -> LibraryFixture {
+         let sources: [String: CaptureSource] = [
+             "Release Overview": CaptureSource(bundleIdentifier: "com.apple.Safari", appName: "Safari", windowTitle: "Release Overview – Upshot Release"),
+             "Capture Workflow": CaptureSource(bundleIdentifier: "com.apple.Preview", appName: "Preview", windowTitle: "Capture Workflow.pdf"),
+@@ -110,6 +114,44 @@ enum StateRenderLibraryCatalog {
+             fixture.readingCount = 3
+             fixture.analyses[first.id] = nil
+         }
++        if variant.hasPrefix("historical-search-") {
++            guard let item = fixture.items.first(where: { !$0.isVideo && $0.source != nil }),
++                  let identity = ScreenshotFileIdentity.read(item.fileURL) else {
++                throw StateRenderFailure(message: "Historical-search fixture image is unavailable")
++            }
++            let completedOCR = variant.hasSuffix("completed-ocr")
++            let indexedFields = completedOCR
++                ? ["ai_title": "Archived capture text", "keywords": "archive review", "visual_description": "Archived capture description"]
++                : ["ocr_text": "Archived capture text", "ai_title": "Archived capture title", "keywords": "archive review", "visual_description": "Archived capture description"]
++            let historical = CaptureHistoricalSearch(text: completedOCR ? "" : "Archived capture text",
++                state: completedOCR ? .completed : variant.hasSuffix("failed") ? .failed : .running,
++                observedIdentity: identity, indexedFields: indexedFields,
++                libraryFields: completedOCR ? ["ai_title": "Archived capture text", "keywords": "archive review"]
++                    : ["ocr_text": "Archived capture text", "ai_title": "Archived capture title", "keywords": "archive review"])
++            var analysis = CaptureAnalysis(id: item.id, fingerprint: item.thumbnailKey)
++            if completedOCR {
++                analysis.lines = textLines(title: "Current capture text")
++                analysis.textRecognitionNeedsRetry = false
++                analysis.sourceIdentity = identity
++                analysis.historicalSearch = historical
++                fixture.analyses[item.id] = analysis
++            } else {
++                analysis.deferredAnalysis = CaptureDeferredAnalysis(identity: identity, originalIndexSaveTime: item.createdAt,
++                    reason: "render_fixture", historicalSearch: historical)
++                fixture.deferredAnalyses[item.id] = analysis
++            }
++            fixture.readingCount = variant.hasSuffix("pending") ? 1 : 0
++            if variant.hasSuffix("failed"),
++               let other = fixture.items.first(where: { $0.id != item.id && !$0.isVideo }),
++               let otherIdentity = ScreenshotFileIdentity.read(other.fileURL) {
++                var active = CaptureAnalysis(id: other.id, fingerprint: other.thumbnailKey)
++                active.deferredAnalysis = CaptureDeferredAnalysis(identity: otherIdentity,
++                    originalIndexSaveTime: other.createdAt, reason: "render_fixture", automaticRecognitionState: .running)
++                fixture.analyses[other.id] = nil
++                fixture.deferredAnalyses[other.id] = active
++                fixture.readingCount = 1
++            }
++        }
+         return fixture
+     }
+ 
+diff --git a/scripts/release.sh b/scripts/release.sh
+index 394a93c..0613680 100755
+--- a/scripts/release.sh
++++ b/scripts/release.sh
+@@ -65,6 +65,16 @@ step() {
+     printf '\n== %s\n' "$*"
+ }
+ 
++mac_is_locked() {
++    [[ "$(ioreg -n Root -d1 -a | plutil -extract IOConsoleLocked raw -)" == true ]]
++}
++
++wait_until_mac_is_unlocked() {
++    mac_is_locked || return 0
++    printf 'The Mac is locked, so macOS denies access to the notarytool keychain profile. Continuing after the unlock.\n'
++    while mac_is_locked; do sleep 10; done
++}
++
+ sha256_of() {
+     shasum -a 256 "$1" | cut -d' ' -f1
+ }
+@@ -134,8 +144,9 @@ if [[ "$MODE" == release && ! -x "$ARTIFACT_CLI" ]]; then
+ fi
+ 
+ step 'Preflight'
+-xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1 ||
+-    fail "No notarytool keychain profile named \"$NOTARY_PROFILE\". Create it once with: xcrun notarytool store-credentials $NOTARY_PROFILE --apple-id <Apple ID> --team-id $TEAM_ID"
++wait_until_mac_is_unlocked
++NOTARY_ERROR="$(xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" 2>&1 >/dev/null)" ||
++    fail "The Mac is unlocked, and notarytool could not sign in with the keychain profile \"$NOTARY_PROFILE\": $NOTARY_ERROR Only if the profile does not exist, create it with: xcrun notarytool store-credentials $NOTARY_PROFILE --apple-id <Apple ID> --team-id $TEAM_ID"
+ security find-identity -v -p codesigning | grep -qF "$SIGNING_IDENTITY" ||
+     fail "The login keychain has no \"$SIGNING_IDENTITY\" certificate."
+ CONFIGURED_FEED="$(/usr/libexec/PlistBuddy -c 'Print :SUFeedURL' "$PROJECT_DIR/Upshot/Info.plist")"
+@@ -226,6 +237,7 @@ codesign --verify --deep --strict "$APP"
+ 
+ notarize() {
+     local file="$1" record="${DIST_DIR}/notarization-$2.json" status id
++    wait_until_mac_is_unlocked
+     xcrun notarytool submit "$file" --keychain-profile "$NOTARY_PROFILE" --wait --timeout 30m \
+         --output-format json > "$record" || true
+     status="$(jq -r '.status // empty' "$record")"

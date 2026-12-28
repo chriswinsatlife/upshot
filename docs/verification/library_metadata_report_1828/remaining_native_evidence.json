@@ -74,6 +74,12 @@
       "scope": "Eight primary runs and three report-only workloads; accepted by Operations Lead for f61de9b."
     },
     {
+      "name": "Representative large-image first launch",
+      "status": "open",
+      "job": "6e6e8579278f0762752e082f855ea92e",
+      "scope": "Release run over 1,860 generated PNGs without saved pixel fingerprints, memory and visible Library evidence, forced termination/resume, and second launch."
+    },
+    {
       "name": "Installed classification disposition and privacy permissions",
       "status": "open",
       "job": null,
@@ -88,5 +94,5 @@
   ],
   "applicationSourceChanged": false,
   "packageApproved": false,
-  "prePackageNativeEvidenceComplete": true
+  "prePackageNativeEvidenceComplete": false
 }
