@@ -1,0 +1,27 @@
+{
+  "status": "preparation_builds_passed",
+  "failedJob": "3cbc646da3ca12904594279c1b155912",
+  "replacementJob": "bd65fa5dc772685a33c2ce22c7b88858",
+  "failureScope": "Disposable timing instrumentation; application source was not changed by this build failure.",
+  "diagnoses": [
+    {
+      "failure": "Original SwiftUI function lost its ViewBuilder annotation",
+      "repair": "Preserve ViewBuilder on the original function and leave the timing accessor unannotated"
+    },
+    {
+      "failure": "CGFloat passed to an unsupported String initializer",
+      "repair": "Convert the measured scroll offset to Double before formatting"
+    }
+  ],
+  "replacementMilestones": [
+    "DEVICE_QUEUE_PROGRESS: performance_baseline_release_build_complete",
+    "DEVICE_QUEUE_PROGRESS: performance_candidate_release_build_complete",
+    "DEVICE_QUEUE_PROGRESS: native_performance_fixture_validation_built"
+  ],
+  "timingsProducedByFailedJob": false,
+  "candidateSource": "6666cfa",
+  "finalSource": "f61de9b",
+  "finalSourceBuildResult": "pending_automatic_delivery",
+  "finalPerformanceResult": "pending_automatic_delivery",
+  "signingAndInstallation": "paused"
+}
