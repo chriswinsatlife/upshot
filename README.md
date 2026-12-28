@@ -328,7 +328,7 @@ Cloud sharing is optional, self-hosted, and Cloudflare-first:
 
 Shared recordings get a Loom-style page:
 
-- A video player with captions, playback speed, picture-in-picture, and thumbnail previews while scrubbing.
+- A video player with captions, playback speed, a floating player window, and thumbnail previews while scrubbing.
 - A synced, searchable transcript that follows playback and seeks when clicked.
 - Comments that can be attached to moments in the video.
 - View counts, a poster image, and rich previews when the link is pasted into chat.

@@ -68,7 +68,7 @@ The token stays the same.
 
 Anyone with a recording link sees a share page with:
 
-- A video player with hover scrub previews, captions, playback speed, and picture-in-picture
+- A video player with hover scrub previews, captions, playback speed, and a floating player window
 - A live transcript panel — the active line follows playback, clicking a line seeks, search filters with highlighting
 - Comments, optionally pinned to a timestamp, and likes — both require signing in with GitHub or Google (see [Comment sign-in](#comment-sign-in-required-oauth) below); an upload can also turn both off entirely
 - View counts, and OG tags so links unfurl with a poster image in chat apps
