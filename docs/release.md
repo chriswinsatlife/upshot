@@ -19,6 +19,7 @@ approval_status: not_approved
 
 `scripts/release.sh` runs these steps and stops at the first failure:
 
+- Waits while the Mac is locked, because macOS then denies access to the notarytool keychain profile and `notarytool` reports the profile as missing. The script waits again before each notarization.
 - Reads the published feed. A 404 starts a new feed.
 - Archives the Release configuration with the build number set to the current Unix time and `UPSHOT_SPARKLE_UPDATES_ENABLED=YES`.
 - Exports with Developer ID signing and checks the build number, the Sparkle switch, the feed address, and the signature.

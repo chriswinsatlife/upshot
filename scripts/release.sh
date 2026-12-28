@@ -65,6 +65,16 @@ step() {
     printf '\n== %s\n' "$*"
 }
 
+mac_is_locked() {
+    [[ "$(ioreg -n Root -d1 -a | plutil -extract IOConsoleLocked raw -)" == true ]]
+}
+
+wait_until_mac_is_unlocked() {
+    mac_is_locked || return 0
+    printf 'The Mac is locked, so macOS denies access to the notarytool keychain profile. Continuing after the unlock.\n'
+    while mac_is_locked; do sleep 10; done
+}
+
 sha256_of() {
     shasum -a 256 "$1" | cut -d' ' -f1
 }
@@ -134,8 +144,9 @@ if [[ "$MODE" == release && ! -x "$ARTIFACT_CLI" ]]; then
 fi
 
 step 'Preflight'
-xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1 ||
-    fail "No notarytool keychain profile named \"$NOTARY_PROFILE\". Create it once with: xcrun notarytool store-credentials $NOTARY_PROFILE --apple-id <Apple ID> --team-id $TEAM_ID"
+wait_until_mac_is_unlocked
+NOTARY_ERROR="$(xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" 2>&1 >/dev/null)" ||
+    fail "The Mac is unlocked, and notarytool could not sign in with the keychain profile \"$NOTARY_PROFILE\": $NOTARY_ERROR Only if the profile does not exist, create it with: xcrun notarytool store-credentials $NOTARY_PROFILE --apple-id <Apple ID> --team-id $TEAM_ID"
 security find-identity -v -p codesigning | grep -qF "$SIGNING_IDENTITY" ||
     fail "The login keychain has no \"$SIGNING_IDENTITY\" certificate."
 CONFIGURED_FEED="$(/usr/libexec/PlistBuddy -c 'Print :SUFeedURL' "$PROJECT_DIR/Upshot/Info.plist")"
@@ -226,6 +237,7 @@ codesign --verify --deep --strict "$APP"
 
 notarize() {
     local file="$1" record="${DIST_DIR}/notarization-$2.json" status id
+    wait_until_mac_is_unlocked
     xcrun notarytool submit "$file" --keychain-profile "$NOTARY_PROFILE" --wait --timeout 30m \
         --output-format json > "$record" || true
     status="$(jq -r '.status // empty' "$record")"
