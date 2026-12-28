@@ -25,5 +25,13 @@
   "nativeMeasurementStarted": false,
   "correction": "Native cp -c with independent file identities and a mutation of a disposable copy to verify source preservation; complete generated images are reused.",
   "preparationJob": "a71f0a780d54e3db8802a4e8594e0e38",
-  "oversizedInputStillRejected": true
+  "oversizedInputStillRejected": true,
+  "supersededMeasurement": {
+    "job": "a01e86e7ec5eb4770ad2e519209ff60e",
+    "status": "prerequisite_failed_without_execution",
+    "exitCode": 1,
+    "failure": "prerequisite 102df9d0ec39a17443796fae3b9964da failed or missing outcome",
+    "replacementPreparationJob": "a71f0a780d54e3db8802a4e8594e0e38",
+    "replacementMeasurementJob": "e90f0fe154ee18d8e32bf1d5d6cfe26f"
+  }
 }
