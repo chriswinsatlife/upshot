@@ -1,0 +1,91 @@
+{
+  "sourceRevision": "f61de9b09b0655189f44b21dcb235cf49037d5ea",
+  "items": [
+    {
+      "name": "Preview",
+      "status": "open",
+      "job": "63488444ea5691d20543011d13362bcc",
+      "scope": "Final-source repeat; earlier native Preview execution passed with attribute changes."
+    },
+    {
+      "name": "Finder tags and attribute changes during search and before restart",
+      "status": "open",
+      "job": "63488444ea5691d20543011d13362bcc",
+      "scope": "Final-source repeat of current, inferred and deferred records and 60 concurrent queries."
+    },
+    {
+      "name": "Isolated bad records",
+      "status": "open",
+      "job": "63488444ea5691d20543011d13362bcc",
+      "scope": "Final-source corrupt, orphan and cohort cases."
+    },
+    {
+      "name": "Crash recovery",
+      "status": "open",
+      "job": "ba13d485f33bf55717f357a31fff3fa3",
+      "scope": "Forced termination after a saved recognition; restart and durable search/result verification."
+    },
+    {
+      "name": "CLI and MCP search",
+      "status": "done",
+      "job": "7ca34eab18c2a3505131d92873b902f7",
+      "scope": "Two final-source repetitions with provenance, mixed fields, failures and invalidation."
+    },
+    {
+      "name": "Library visible search",
+      "status": "done",
+      "job": "0e564c40c3c23b5764b4c04776e7675f",
+      "scope": "Final-source native text entry, historical retirement and current/name retention; strict restoration."
+    },
+    {
+      "name": "Unchanged exports",
+      "status": "open",
+      "job": "ba13d485f33bf55717f357a31fff3fa3",
+      "scope": "Byte equality of image-return JPEG before and after migration/restart, with source image digest preservation."
+    },
+    {
+      "name": "Revised render states",
+      "status": "done",
+      "job": "b943f7086c422accf1ce98af7f22da61",
+      "scope": "Eight final-source native-size frames, four states and two appearances; isolation and display restoration."
+    },
+    {
+      "name": "Startup of already edited captures",
+      "status": "open",
+      "job": "ba13d485f33bf55717f357a31fff3fa3",
+      "scope": "Alter pixels and set hasEdits while closed; stale search absent on startup, current recognition saved, no repeated recognition after crash."
+    },
+    {
+      "name": "Quick Look and Annotate actions",
+      "status": "done",
+      "job": "e82f48e5137bb9c493dd1508ffd4c0f6",
+      "scope": "Native actions and current text, one deliberate read per action, unchanged images; earlier source. Shared-request final-source behavior additionally verified in 7ca34eab18c2a3505131d92873b902f7."
+    },
+    {
+      "name": "Overlapping reads and interrupted migration",
+      "status": "done",
+      "job": "7ca34eab18c2a3505131d92873b902f7",
+      "scope": "Two final-source repetitions; one recognition for overlapping requests, interrupted retry, passive refresh/restart zero repeats."
+    },
+    {
+      "name": "Speed comparison",
+      "status": "done",
+      "job": "9b8b195a9daf1417d85f2665d369ad8f",
+      "scope": "Eight primary runs and three report-only workloads; accepted by Operations Lead for f61de9b."
+    },
+    {
+      "name": "Installed classification disposition and privacy permissions",
+      "status": "open",
+      "job": null,
+      "scope": "After approved package installation: actual combined classification log and screen capture/Accessibility without new dialog."
+    },
+    {
+      "name": "Package, signing and installation",
+      "status": "open",
+      "job": null,
+      "scope": "Prepare after remaining native evidence. Requires Operations Lead approval of package before signing or installation."
+    }
+  ],
+  "applicationSourceChanged": false,
+  "packageApproved": false
+}

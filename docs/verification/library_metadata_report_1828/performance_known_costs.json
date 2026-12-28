@@ -1,0 +1,24 @@
+{
+  "sourceRevision": "f61de9b09b0655189f44b21dcb235cf49037d5ea",
+  "acceptedAsNonblocking": true,
+  "followUpReport": 1984,
+  "initialLoadingSeconds": {
+    "baselineRange": [
+      0.6585546666756272,
+      0.6932109585031867
+    ],
+    "candidateRange": [
+      1.0499594998545945,
+      1.0932667083106935
+    ]
+  },
+  "changedCaptureMedianMilliseconds": {
+    "baseline": 4.982875194400549,
+    "candidate": 10.887416545301676
+  },
+  "possibleSourcesUnproven": [
+    "Source validation in loadAll and refreshSourceValidation",
+    "Rebuilding validatedAnalyses and historicalSearch on each change"
+  ],
+  "sourceChangesForCostsDeferred": true
+}
