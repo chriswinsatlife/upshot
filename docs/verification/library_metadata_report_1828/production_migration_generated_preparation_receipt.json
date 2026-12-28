@@ -1,0 +1,12 @@
+{
+  "job": "e0df27d0d76e80e5d498625de3f993e0",
+  "exitCode": 0,
+  "state": "completed",
+  "captures": 1860,
+  "inferred": 1817,
+  "historicalDeferred": 3,
+  "targeted": 38,
+  "current": 2,
+  "migrationListInitiallyAbsent": true,
+  "applicationSequenceExecuted": false
+}

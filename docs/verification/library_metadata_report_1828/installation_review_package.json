@@ -202,6 +202,8 @@
     },
     "lockedSigningGuardReceipt": "locked_signing_guard_receipt.json",
     "actualRunQueueCountsIncludeVideos": true,
-    "imageWriteCountsExcludeVideos": true
+    "imageWriteCountsExcludeVideos": true,
+    "generatedPreparationReceipt": "production_migration_generated_preparation_receipt.json",
+    "generatedApplicationSequenceSubmitted": false
   }
 }
