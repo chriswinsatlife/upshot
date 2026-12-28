@@ -1,0 +1,26 @@
+{
+  "passed": true,
+  "productionFileOperationsUsed": true,
+  "productionMigrationFunctionUsed": true,
+  "syntheticApplicationBuilds": [
+    "100001",
+    "100002"
+  ],
+  "actualDeveloperIDSigningTested": false,
+  "adHocApplicationSignaturesVerified": true,
+  "freshApplicationAndIndexBackupsVerified": true,
+  "migrationCreatedAfterStopAndBackup": true,
+  "migrationCaptures": 41,
+  "candidateStarted": true,
+  "candidateAnalysisEnabled": true,
+  "returnedApplicationStarted": true,
+  "returnAnalysisDisabled": true,
+  "originalApplicationRestoredBeforeStart": true,
+  "originalIndexRestoredBeforeStart": true,
+  "candidateIndexRetained": true,
+  "cohortRemovedWithCandidateIndex": true,
+  "originalBackupsUnchanged": true,
+  "previousApplicationLeftoverRemoved": true,
+  "allHistoryFilesAndDatesUnchanged": true,
+  "historyEntryFileUnchanged": true
+}

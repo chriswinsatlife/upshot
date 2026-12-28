@@ -1,0 +1,20 @@
+{
+  "selectedCaptures": 41,
+  "requiredWriteEvents": 1817,
+  "matchedWriteEvents": 1817,
+  "currentLogEvidenceCounts": {
+    "upshot.log": 1817,
+    "upshot.log.1": 0,
+    "upshot.log.2": 0,
+    "upshot.log.3": 0
+  },
+  "preservedLogHashes": {
+    "upshot.log": "ecb1ebcde15ec1302148e46978a48d11a4766370ec1a3c6cddb965c80b8dcb5f",
+    "upshot.log.1": "5e6c3c54428bcd60c68fb8bd3ab506eb99822dd556043d9b42a37fe830361c98",
+    "upshot.log.2": "faaede96a29193119aded7b771eb3a9fcaa9912f2b4d68e019d68cdfc76f90b6",
+    "upshot.log.3": "de80cf6bc068010be429f2ab10a77a3a40f0b45d47f5da5615cc6fb7edb00265"
+  },
+  "currentInputsVerified": true,
+  "readOnlyValidationRun": true,
+  "productionInstallationPerformed": false
+}

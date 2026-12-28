@@ -1,0 +1,412 @@
+diff --git a/sign_local_candidate.mjs b/sign_local_candidate.mjs
+--- a/sign_local_candidate.mjs
++++ b/sign_local_candidate.mjs
+@@ -1,5 +1,4 @@
+ import {spawnSync} from 'node:child_process';
+-import {setTimeout as delay} from 'node:timers/promises';
+ import {readFileSync,writeFileSync,mkdirSync,readdirSync,lstatSync,openSync,readSync,closeSync,existsSync,rmSync} from 'node:fs';
+ import {join,dirname} from 'node:path';
+ import {createHash} from 'node:crypto';
+@@ -30,10 +29,8 @@ function macIsLocked(){
+  const registry=execute('/usr/sbin/ioreg',['-n','Root','-d1','-a']).stdout;
+  return execute('/usr/bin/plutil',['-extract','IOConsoleLocked','raw','-'],registry).stdout.trim()==='true';
+ }
+-async function waitUntilMacIsUnlocked(){
+- if(!macIsLocked())return;
+- console.log('The Mac is locked; signing resumes after it unlocks.');
+- while(macIsLocked())await delay(10000);
++function requireUnlockedMac(){
++ if(macIsLocked())throw Error('Signing deferred: the Mac is locked. No signing or installation was performed.');
+ }
+ const plist=(path,key)=>execute('/usr/libexec/PlistBuddy',['-c','Print :'+key,join(path,'Contents/Info.plist')]).stdout.trim();
+ const requirement=path=>{const result=execute('/usr/bin/codesign',['-d','-r-',path]);return (result.stdout+'\n'+result.stderr).split('\n').find(line=>line.startsWith('designated => '))?.slice(14);};
+@@ -47,7 +44,7 @@ assert.equal(sha(join(release,'unsigned_release.zip')),manifest.archiveSHA256);
+ const previousRequirement=requirement(installed);
+ assert(previousRequirement,'Installed designated requirement unavailable');
+ const previousEntitlements=entitlements(installed);
+-await waitUntilMacIsUnlocked();
++requireUnlockedMac();
+ if(existsSync(destination)){
+  assert(lstatSync(destination).isDirectory()&&!lstatSync(destination).isSymbolicLink(),'Unexpected signing destination');
+  assert(!existsSync(join(destination,'signing_receipt.json')),'Completed signed candidate must be preserved');
+@@ -94,7 +91,7 @@ assert.deepEqual(entitlements(application).value,previousEntitlements.value);
+ console.log('DEVICE_QUEUE_PROGRESS: nested_signatures_requirement_and_entitlements_verified');
+ const submission=join(destination,'notarization_submission.zip');
+ execute('/usr/bin/ditto',['-c','-k','--sequesterRsrc','--keepParent',application,submission]);
+-await waitUntilMacIsUnlocked();
++requireUnlockedMac();
+ const notarization=JSON.parse(execute('/usr/bin/xcrun',['notarytool','submit',submission,'--keychain-profile','development','--wait','--timeout','20m','--output-format','json']).stdout);
+ writeFileSync(join(destination,'notarization.json'),JSON.stringify(notarization,null,2)+'\n');
+ assert.equal(notarization.status,'Accepted');
+diff --git a/install_or_return_candidate.mjs b/install_or_return_candidate.mjs
+--- a/install_or_return_candidate.mjs
++++ b/install_or_return_candidate.mjs
+@@ -1,11 +1,14 @@
+ import assert from 'node:assert/strict';
+ import {spawnSync} from 'node:child_process';
+-import {readFileSync,writeFileSync,existsSync,mkdirSync,lstatSync,renameSync,rmSync,readdirSync,readlinkSync} from 'node:fs';
++import {readFileSync,writeFileSync,existsSync,rmSync} from 'node:fs';
+ import {homedir} from 'node:os';
+ import {join,dirname} from 'node:path';
+ import {fileURLToPath} from 'node:url';
+ import {createHash} from 'node:crypto';
+ import {setTimeout as delay} from 'node:timers/promises';
++import {preflightMigration,createMigrationCohort,cohortName} from './production_migration/create_migration_cohort.mjs';
++import {copyVerified,swapCandidateApplication,restoreInstallationFiles,removeVerifiedPreviousApplication,registerInstalledApplication} from './production_migration/installation_files.mjs';
++import {verifyInstallationEvidence} from './production_migration/installation_evidence.mjs';
+ 
+ const root=dirname(fileURLToPath(import.meta.url));
+ const manifest=JSON.parse(readFileSync(join(root,'release_candidate_final/manifest.json')));
+@@ -33,6 +36,13 @@ const config=join(homedir(),'.config/upshot/config.yaml');
+ const statePath=join(backup,'installation_state.json');
+ const temporaryOld=`/Applications/.Upshot-report-1828-${manifest.build}-previous.app`;
+ const temporaryNew=`/Applications/.Upshot-report-1828-${manifest.build}-candidate.app`;
++const migrationAudit=JSON.parse(readFileSync(join(root,'production_migration/audit_receipt.json')));
++const migrationPrograms=JSON.parse(readFileSync(join(root,'production_migration/program_receipt.json')));
++const migrationOptions={support,logs:join(homedir(),'Library/Logs/Upshot'),
++ probe:join(root,'production_migration/migration_rehearsal'),scratch:join(root,'production_migration'),
++ auditPath:join(root,'production_migration/private_audit.json'),auditSHA256:migrationAudit.auditSHA256};
++const evidenceOptions={support,selectionReceipt:join(root,'production_migration/selection_diagnostic_receipt.json'),
++ rehearsalReceipt:join(root,'production_migration/actual_rehearsal_receipt.json'),preservedLogReceipt:join(root,'production_migration/preserved_log_receipt.json')};
+ const sha=path=>createHash('sha256').update(readFileSync(path)).digest('hex');
+ const execute=(command,args,input)=>{
+  const result=spawnSync(command,args,{encoding:'utf8',input,timeout:120000,maxBuffer:8*1024*1024});
+@@ -85,23 +95,9 @@ function setAnalysis(enabled){
+  assert.equal(execute('/usr/bin/defaults',['read',domain,'libraryAnalyzeCaptures']),enabled?'1':'0');
+  assert.equal(readFileSync(config,'utf8'),value);
+ }
+-function copyVerified(source,destination){
+- assert(!existsSync(destination),'Preserve an existing destination');
+- mkdirSync(dirname(destination),{recursive:true});
+- execute('/usr/bin/ditto',[source,destination]);
+- assert.equal(directoryDigest(destination),directoryDigest(source),'Copied contents differ from source');
+-}
+-function directoryDigest(directory){
+- const digest=createHash('sha256');
+- function visit(path,relative){
+-  const info=lstatSync(path);digest.update(JSON.stringify([relative,info.isSymbolicLink()?'link':info.isDirectory()?'directory':'file'])+'\n');
+-  if(info.isSymbolicLink())digest.update(readlinkSync(path));
+-  else if(info.isDirectory())for(const name of readdirSync(path).sort())visit(join(path,name),relative+'/'+name);
+-  else digest.update(readFileSync(path));
+- }
+- visit(directory,'');return digest.digest('hex');
+-}
+ async function start(expectedBuild){
++ assert.equal(plist(application,'CFBundleVersion'),expectedBuild,'Preserve an installation from another update');
++ registerInstalledApplication(application);
+  execute('/usr/bin/open',['-g','-j',application]);
+  await until(()=>running().length===1);
+  assert.equal(running()[0].path,application);
+@@ -120,17 +116,10 @@ async function restoreOriginal(reason){
+  await stop();
+  const state=JSON.parse(readFileSync(statePath));
+  verifyApplication(originalApplication,'1798383853',state.designatedRequirement,state.entitlements);
+- const retainedIndex=join(dirname(originalIndex),`Library Index after candidate ${Date.now()}`);
+- if(existsSync(index))renameSync(index,retainedIndex);
+- copyVerified(originalIndex,index);
+- const returnedCandidate=`/Applications/.Upshot-report-1828-${manifest.build}-returned-${Date.now()}.app`;
+- if(existsSync(application))renameSync(application,returnedCandidate);
+- try{copyVerified(originalApplication,application);}catch(error){
+-  if(!existsSync(application)&&existsSync(returnedCandidate))renameSync(returnedCandidate,application);
+-  throw error;
+- }
++ const {retainedIndex,returnedCandidate}=restoreInstallationFiles({application,originalApplication,index,originalIndex,candidateBuild:manifest.build});
+  setAnalysis(false);
+  const status=await start('1798383853');
++ removeVerifiedPreviousApplication(temporaryOld,originalApplication,path=>verifyApplication(path,'1798383853',state.designatedRequirement,state.entitlements));
+  state.returned={reason,retainedIndex,analysisEnabled:false,historyReplaced:false,originalBackupPreserved:existsSync(originalApplication),serverStatus:status};
+  writeFileSync(statePath,JSON.stringify(state,null,2)+'\n');
+  if(existsSync(returnedCandidate))rmSync(returnedCandidate,{recursive:true});
+@@ -150,9 +139,21 @@ if(mode==='return'){
+  execute('/usr/sbin/spctl',['-a','-vv','-t','execute',candidate]);
+  const currentConfig=readFileSync(config,'utf8');
+  assert.equal([...currentConfig.matchAll(/^(\s*libraryAnalyzeCaptures:\s*)(true|false)(\s*)$/gm)].length,1);
++ assert(/^\s*libraryAnalyzeCaptures:\s*false\s*$/m.test(currentConfig));
++ assert.equal(execute('/usr/bin/defaults',['read',domain,'libraryAnalyzeCaptures']),'0');
++ assert.equal(sha(migrationOptions.probe),migrationPrograms.probeSHA256);
++ assert.equal(sha(join(root,'production_migration/create_migration_cohort.mjs')),migrationPrograms.migrationModuleSHA256);
++ assert.equal(approval.migrationAuditSHA256,migrationAudit.auditSHA256);
++ assert.equal(approval.installationFilesSHA256,sha(join(root,'production_migration/installation_files.mjs')));
++ assert.equal(approval.installationEvidenceSHA256,sha(join(root,'production_migration/installation_evidence.mjs')));
++ assert.equal(JSON.parse(readFileSync(join(root,'production_migration/actual_rehearsal_receipt.json'))).passed,true);
++ requireIdleInstallation();
++ preflightMigration(migrationOptions);
++ verifyInstallationEvidence(evidenceOptions);
+  requireIdleInstallation();
+  await stop();
+  let swapped=false;
++ let createdMigration=false;
+  try{
+  copyVerified(application,originalApplication);
+  verifyApplication(originalApplication,'1798383853',expectedRequirement,expectedEntitlements);
+@@ -161,21 +162,22 @@ if(mode==='return'){
+  writeFileSync(join(backup,'config_before_install.yaml'),readFileSync(config));
+  const state={oldBuild:'1798383853',candidateBuild:manifest.build,originalApplication,originalIndex,designatedRequirement:expectedRequirement,entitlements:expectedEntitlements,historyReplaced:false};
+  writeFileSync(statePath,JSON.stringify(state,null,2)+'\n');
+-  copyVerified(candidate,temporaryNew);
+-  verifyApplication(temporaryNew,manifest.build,expectedRequirement,expectedEntitlements);
+-  renameSync(application,temporaryOld);
+-  try{renameSync(temporaryNew,application);swapped=true;}catch(error){renameSync(temporaryOld,application);throw error;}
++  state.migration=createMigrationCohort(migrationOptions);
++  createdMigration=true;
++  state.installationEvidence={...verifyInstallationEvidence(evidenceOptions),verifiedDuringInstallation:true};
++  writeFileSync(statePath,JSON.stringify(state,null,2)+'\n');
++  swapCandidateApplication({application,candidate,temporaryNew,temporaryOld},path=>verifyApplication(path,manifest.build,expectedRequirement,expectedEntitlements));swapped=true;
+   setAnalysis(true);
+   const status=await start(manifest.build);
+   state.installed={analysisEnabled:true,historyReplaced:false,serverStatus:status};
+   writeFileSync(statePath,JSON.stringify(state,null,2)+'\n');
+-  if(existsSync(temporaryOld))rmSync(temporaryOld,{recursive:true});
++  removeVerifiedPreviousApplication(temporaryOld,originalApplication,path=>verifyApplication(path,'1798383853',expectedRequirement,expectedEntitlements));
+   console.log(JSON.stringify({installed:true,build:manifest.build,originalApplication,originalIndex,analysisEnabled:true,historyReplaced:false}));
+  }catch(error){
+   if(swapped)await restoreOriginal('installation_failure: '+String(error));
+   else{
++   if(createdMigration)rmSync(join(index,cohortName));
+    if(existsSync(temporaryNew))rmSync(temporaryNew,{recursive:true});
+-   setAnalysis(false);
+    await start('1798383853');
+   }
+   throw error;
+diff --git a/production_migration/installation_files.mjs b/production_migration/installation_files.mjs
+new file mode 100644
+--- /dev/null
++++ b/production_migration/installation_files.mjs
+@@ -0,0 +1,48 @@
++import assert from 'node:assert/strict';
++import {spawnSync} from 'node:child_process';
++import {createHash} from 'node:crypto';
++import {existsSync,mkdirSync,lstatSync,readdirSync,readlinkSync,readFileSync,renameSync,rmSync} from 'node:fs';
++import {join,dirname} from 'node:path';
++
++export function directoryDigest(directory){
++ const digest=createHash('sha256');
++ function visit(path,relative){
++  const info=lstatSync(path);digest.update(JSON.stringify([relative,info.isSymbolicLink()?'link':info.isDirectory()?'directory':'file'])+'\n');
++  if(info.isSymbolicLink())digest.update(readlinkSync(path));
++  else if(info.isDirectory())for(const name of readdirSync(path).sort())visit(join(path,name),relative+'/'+name);
++  else digest.update(readFileSync(path));
++ }
++ visit(directory,'');return digest.digest('hex');
++}
++export function copyVerified(source,destination){
++ assert(!existsSync(destination),'Preserve an existing destination');mkdirSync(dirname(destination),{recursive:true});
++ const result=spawnSync('/usr/bin/ditto',[source,destination],{encoding:'utf8',timeout:120000,maxBuffer:8*1024*1024});
++ assert.equal(result.status,0,'Copy failed');assert.equal(directoryDigest(destination),directoryDigest(source),'Copied contents differ from source');
++}
++export function registerInstalledApplication(application){
++ const result=spawnSync('/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister',
++  ['-f',application],{encoding:'utf8',timeout:30000,maxBuffer:1024*1024});
++ assert.equal(result.status,0,'Application registration failed');
++}
++export function swapCandidateApplication({application,candidate,temporaryNew,temporaryOld},verifyCandidate){
++ assert(!existsSync(temporaryNew)&&!existsSync(temporaryOld),'Preserve an existing application transaction');
++ copyVerified(candidate,temporaryNew);verifyCandidate(temporaryNew);renameSync(application,temporaryOld);
++ try{renameSync(temporaryNew,application);}catch(error){renameSync(temporaryOld,application);throw error;}
++}
++export function restoreInstallationFiles({application,originalApplication,index,originalIndex,candidateBuild}){
++ const retainedIndex=join(dirname(originalIndex),`Library Index after candidate ${Date.now()}`);
++ if(existsSync(index))renameSync(index,retainedIndex);
++ copyVerified(originalIndex,index);
++ const returnedCandidate=join(dirname(application),`.Upshot-report-1828-${candidateBuild}-returned-${Date.now()}.app`);
++ if(existsSync(application))renameSync(application,returnedCandidate);
++ try{copyVerified(originalApplication,application);}catch(error){
++  if(!existsSync(application)&&existsSync(returnedCandidate))renameSync(returnedCandidate,application);
++  throw error;
++ }
++ return {retainedIndex,returnedCandidate};
++}
++export function removeVerifiedPreviousApplication(temporaryOld,originalApplication,verifyPrevious){
++ if(!existsSync(temporaryOld))return false;
++ verifyPrevious(temporaryOld);assert.equal(directoryDigest(temporaryOld),directoryDigest(originalApplication),'Preserve an unexpected previous application');
++ rmSync(temporaryOld,{recursive:true});return true;
++}
+diff --git a/production_migration/installation_evidence.mjs b/production_migration/installation_evidence.mjs
+new file mode 100644
+--- /dev/null
++++ b/production_migration/installation_evidence.mjs
+@@ -0,0 +1,24 @@
++import assert from 'node:assert/strict';
++import {readFileSync} from 'node:fs';
++import {join} from 'node:path';
++import {sha} from './create_migration_cohort.mjs';
++
++export function verifyInstallationEvidence({support,selectionReceipt,rehearsalReceipt,preservedLogReceipt}){
++ const selection=JSON.parse(readFileSync(selectionReceipt)),reference=JSON.parse(readFileSync(rehearsalReceipt));
++ assert.equal(reference.passed,true);assert.equal(selection.nativeExit,0);
++ assert.equal(selection.selected,41);assert.equal(selection.readableSelected,41);
++ assert.equal(selection.onlyInAudit,0);assert.equal(selection.onlyInNative,0);
++ const expected=reference.results.with.inferred,evidence=selection.metadataWriteEvidence;
++ assert.equal(evidence?.inferredWithWriteTime,expected,'The inferred capture evidence changed; preserve the installation');
++ assert.equal(evidence?.matchedInferredCaptures,expected,'Required metadata-write evidence is missing; preserve the installation');
++ const preserved=JSON.parse(readFileSync(preservedLogReceipt));
++ assert.equal(preserved.allFourByteEqualToBackup,true);
++ const directory=join(support,'Library Index Backups/report_1828_20261227_1528/Logs before installation');
++ const hashes={};
++ for(const file of preserved.files){
++  assert(/^upshot\.log(?:\.\d+)?$/.test(file.name));
++  const digest=sha(readFileSync(join(directory,file.name)));assert.equal(digest,file.sha256,'Preserved metadata-write log changed');hashes[file.name]=digest;
++ }
++ return {selectedCaptures:41,requiredWriteEvents:expected,matchedWriteEvents:evidence.matchedInferredCaptures,
++  currentLogEvidenceCounts:evidence.byLogFile,preservedLogHashes:hashes,currentInputsVerified:true};
++}
+diff --git a/production_migration/create_migration_cohort.mjs b/production_migration/create_migration_cohort.mjs
+new file mode 100644
+--- /dev/null
++++ b/production_migration/create_migration_cohort.mjs
+@@ -0,0 +1,155 @@
++import assert from 'node:assert/strict';
++import {createHash,randomUUID} from 'node:crypto';
++import {spawnSync} from 'node:child_process';
++import {readFileSync,writeFileSync,statSync,readdirSync,lstatSync,existsSync,mkdtempSync,rmSync,openSync,readSync,closeSync,fsyncSync,fstatSync} from 'node:fs';
++import {join,resolve} from 'node:path';
++
++export const cohortName='Historical Search Migration.json';
++export const sha=data=>createHash('sha256').update(data).digest('hex');
++export class MigrationRefusal extends Error{
++ constructor(reasonCode,counts={}){super('Migration refused: '+reasonCode);this.reasonCode=reasonCode;this.counts=counts;}
++}
++export function canonical(value){
++ if(Array.isArray(value))return '['+value.map(canonical).join(',')+']';
++ if(value!==null&&typeof value==='object')return '{'+Object.keys(value).sort().map(key=>JSON.stringify(key)+':'+canonical(value[key])).join(',')+'}';
++ return JSON.stringify(value);
++}
++export function identity(path){
++ const value=statSync(path,{bigint:true});
++ assert(value.isFile(),'Source must remain a regular file');
++ const result={device:Number(BigInt.asIntN(32,value.dev)),inode:Number(value.ino),size:Number(value.size),
++ modifiedSeconds:Number(value.mtimeNs/1000000000n),modifiedNanoseconds:Number(value.mtimeNs%1000000000n),
++ changedSeconds:Number(value.ctimeNs/1000000000n),changedNanoseconds:Number(value.ctimeNs%1000000000n)};
++ assert(Object.values(result).every(Number.isSafeInteger),'Source identity cannot be represented exactly');return result;
++}
++export function signature(path){
++ const before=identity(path),digest=createHash('sha256'),descriptor=openSync(path,'r'),buffer=Buffer.alloc(1024*1024);
++ try{for(;;){const count=readSync(descriptor,buffer,0,buffer.length,null);if(count===0)break;digest.update(buffer.subarray(0,count));}}
++ finally{closeSync(descriptor);}
++ assert.deepEqual(identity(path),before,'File changed while reading');
++ return {identity:before,sha256:digest.digest('hex')};
++}
++export function directorySignature(directory){
++ const result={};
++ function visit(path,relative){
++  const info=lstatSync(path);assert(!info.isSymbolicLink(),'Refuse symbolic links in preserved data');
++  if(info.isDirectory())for(const name of readdirSync(path).sort())visit(join(path,name),relative?relative+'/'+name:name);
++  else{assert(info.isFile());result[relative]=signature(path);}
++ }
++ visit(directory,'');return result;
++}
++export function verifyAudit(options){
++ const {support,auditPath,auditSHA256}=options;
++ const auditData=readFileSync(auditPath);assert.equal(sha(auditData),auditSHA256,'Migration audit receipt changed');
++ const audit=JSON.parse(auditData);assert.equal(audit.schema,1);
++ assert.equal(Object.keys(audit.records).length,41,'Expected the audited 41 captures');
++ const definingData=readFileSync(audit.definingReceipt);
++ assert.equal(sha(definingData),audit.definingReceiptSHA256,'Defining receipt changed');
++ const defining=JSON.parse(definingData).identities;
++ assert.deepEqual(Object.keys(audit.records).sort(),Object.keys(defining).sort(),'Audited set changed');
++ const history=JSON.parse(readFileSync(join(support,'history.json')));
++ const owners=new Map();for(const row of history){assert(!owners.has(row.id),'Duplicate history ownership');owners.set(row.id,row);}
++ const identities={};
++ for(const [id,record]of Object.entries(audit.records)){
++  const row=owners.get(id);assert(row,'Audited history entry is missing');
++  assert.equal(sha(canonical(row)),record.historySHA256,'Audited history entry or edit state changed');
++  assert.equal(Boolean(row.hasEdits),record.hasEdits,'Audited edit state changed');
++  const image=join(support,'History',row.fileName);
++  assert.equal(resolve(image),resolve(record.image),'Audited image ownership changed');
++  assert.deepEqual(signature(image),record.imageSignature,'Audited image changed');
++  assert.deepEqual(identity(image),defining[id],'Image identity differs from defining receipt');
++  assert.deepEqual(signature(join(support,'Library Index',record.analysisFile)),record.analysisSignature,'Audited analysis changed');
++  identities[id]=identity(image);
++ }
++ return {audit,identities};
++}
++export function selectMigration(options){
++ const {support,logs,probe,scratch}=options;
++ const temporary=mkdtempSync(join(scratch,'migration_selection_'));
++ try{
++  const copy=join(temporary,'Library Index');
++  const result=spawnSync('/usr/bin/ditto',[join(support,'Library Index'),copy],{encoding:'utf8'});
++  assert.equal(result.status,0,'Failed to copy index for selection');
++  const output=join(temporary,'selection.json');
++  const request=join(temporary,'request.json');
++  writeFileSync(request,JSON.stringify({mode:'selection',index:copy,support,logs,output}),{mode:0o600});
++  const selected=spawnSync(probe,[request],{encoding:'utf8',timeout:300000,maxBuffer:1024*1024});
++  const payload=existsSync(output)?JSON.parse(readFileSync(output)):null;
++  const token=randomUUID();
++  if(payload)writeFileSync(join(scratch,'private_selection_'+token+'.json'),JSON.stringify(payload),{flag:'wx',mode:0o600});
++  writeFileSync(join(scratch,'private_selection_'+token+'.stderr'),selected.stderr??'',{flag:'wx',mode:0o600});
++  let nativeFailure={};try{nativeFailure=JSON.parse((selected.stderr??'').trim());}catch{}
++  return {payload,exit:selected.status,signal:selected.signal??null,
++   nativeReasonCode:/^[a-z_]+$/.test(nativeFailure.reasonCode??'')?nativeFailure.reasonCode:null,
++   processed:Number.isInteger(nativeFailure.processed)?nativeFailure.processed:null};
++ }finally{rmSync(temporary,{recursive:true});}
++}
++export function metadataEvidenceCounts(payload,options){
++ const wanted=payload?.diagnostics??{},history=new Map(JSON.parse(readFileSync(join(options.support,'history.json'))).map(row=>[row.id,row.fileName]));
++ const counts={},matched=new Set();
++ for(const name of readdirSync(options.logs).filter(name=>name==='upshot.log'||/^upshot\.log\.\d+$/.test(name)).sort()){
++  let count=0;
++  for(const line of readFileSync(join(options.logs,name),'utf8').split('\n')){
++   if(!line.includes('event=screenshot_file_metadata_written '))continue;
++   const seconds=Date.parse(line.slice(0,line.indexOf(' ')))/1000;if(!Number.isFinite(seconds))continue;
++   const fields={};for(const match of line.matchAll(/(?:^| )([a-z_]+)=("(?:\\.|[^"\\])*")/g)){try{fields[match[1]]=JSON.parse(match[2]);}catch{}}
++   const id=fields.capture_id,record=wanted[id];
++   if(record?.inOriginalScreenshotScope&&Number.isFinite(record.metadataWriteTime)
++    &&Math.abs(record.metadataWriteTime-seconds)<0.0006&&fields.file===history.get(id)&&!matched.has(id)){count++;matched.add(id);}
++  }
++  counts[name]=count;
++ }
++ return {byLogFile:counts,matchedInferredCaptures:matched.size,
++  inferredWithWriteTime:Object.values(wanted).filter(record=>record.inOriginalScreenshotScope&&Number.isFinite(record.metadataWriteTime)).length};
++}
++export function preflightMigration(options){
++ let reasonCode='existing_migration_list';
++ try{
++ const destination=options.destination??join(options.support,'Library Index');
++ assert(!existsSync(join(destination,cohortName)),'Preserve an existing migration list');
++ reasonCode='audited_inputs_changed_before_selection';const before=verifyAudit(options);
++ reasonCode='native_selection_execution';const selection=selectMigration(options);
++ const payload=selection.payload,selected=payload?.identities??{};
++ const selectedIDs=payload?.selectedIDs??Object.keys(selected),auditedIDs=Object.keys(before.identities);
++ const nativeSet=new Set(selectedIDs),auditSet=new Set(auditedIDs);
++ const onlyInAudit=auditedIDs.filter(id=>!nativeSet.has(id)),onlyInNative=selectedIDs.filter(id=>!auditSet.has(id));
++ const diagnostics=payload?.diagnostics??{};
++ const count=(ids,property)=>{const result={};for(const id of ids){const raw=diagnostics[id]?.[property],value=typeof raw==='string'&&/^[a-z_]+$/.test(raw)?raw:'unreported';result[value]=(result[value]??0)+1;}return result;};
++ const counts={nativeExit:selection.exit,nativeSignal:selection.signal,nativeReasonCode:selection.nativeReasonCode,processed:selection.processed,
++  selected:selectedIDs.length,readableSelected:Object.keys(selected).length,onlyInAudit:onlyInAudit.length,onlyInNative:onlyInNative.length,
++  onlyInAuditFinalReasons:count(onlyInAudit,'reason'),onlyInAuditOriginalReasons:count(onlyInAudit,'auditReason'),
++  onlyInNativeFinalReasons:count(onlyInNative,'reason'),onlyInNativeOriginalReasons:count(onlyInNative,'auditReason'),
++  originalScopeFinalResolutions:count(Object.keys(diagnostics).filter(id=>diagnostics[id].inOriginalScreenshotScope),'resolution'),
++  originalScopeOriginalResolutions:count(Object.keys(diagnostics).filter(id=>diagnostics[id].inOriginalScreenshotScope),'auditResolution'),
++  selectedOutsideOriginalScreenshotScope:selectedIDs.filter(id=>diagnostics[id]?.inOriginalScreenshotScope===false).length,
++  selectedVideoEntries:selectedIDs.filter(id=>diagnostics[id]?.isVideo===true).length,
++  selectedRecordingRecords:selectedIDs.filter(id=>id.startsWith('recording:')).length,metadataWriteEvidence:null};
++ let evidenceReadable=true;
++ if(Object.keys(diagnostics).length){try{counts.metadataWriteEvidence=metadataEvidenceCounts(payload,options);}catch{evidenceReadable=false;counts.metadataEvidenceReadError=true;}}
++ writeFileSync(join(options.scratch,'selection_diagnostic_receipt.json'),JSON.stringify(counts,null,2)+'\n');
++ if(selection.exit!==0)throw new MigrationRefusal('native_selection_failed',counts);
++ if(onlyInAudit.length||onlyInNative.length)throw new MigrationRefusal('native_selection_differs_from_audit',counts);
++ if(!evidenceReadable)throw new MigrationRefusal('metadata_evidence_unreadable',counts);
++ reasonCode='audited_inputs_changed_after_selection';
++ const after=verifyAudit(options);
++ assert.deepEqual(selected,after.identities,'Selected image identities changed');
++ return {...after,selectionCounts:counts};
++ }catch(error){if(error instanceof MigrationRefusal)throw error;throw new MigrationRefusal(reasonCode);}
++}
++export function createMigrationCohort(options){
++ const {audit,identities,selectionCounts}=preflightMigration(options);
++ const destination=options.destination??join(options.support,'Library Index');
++ const path=join(destination,cohortName);
++ try{
++ const data=JSON.stringify({identities})+'\n',descriptor=openSync(path,'wx',0o600),created=fstatSync(descriptor);
++ let completed=false;
++ try{writeFileSync(descriptor,data);fsyncSync(descriptor);completed=true;}
++ finally{
++  closeSync(descriptor);
++  if(!completed&&existsSync(path)){const remaining=lstatSync(path);if(remaining.dev===created.dev&&remaining.ino===created.ino)rmSync(path);}
++ }
++ return {count:Object.keys(identities).length,cohortSHA256:sha(data),auditSHA256:options.auditSHA256,
++ definingReceiptSHA256:audit.definingReceiptSHA256};
++ }catch(error){throw new MigrationRefusal('migration_list_write_failed',{...selectionCounts,
++  filesystemErrorCode:typeof error?.code==='string'&&/^[A-Z_]+$/.test(error.code)?error.code:'unreported'});}
++}

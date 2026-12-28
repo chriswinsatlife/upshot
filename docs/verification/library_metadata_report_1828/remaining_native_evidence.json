@@ -106,14 +106,21 @@
     },
     {
       "name": "Application installation and return using shared file operations",
-      "status": "pending",
+      "status": "done",
       "job": "8ff7a58067f59834232e2ef0e50e73e8",
-      "scope": "Two ad hoc signed synthetic application versions, real bundle replacement, fresh backups, migration creation, return and leftover previous-application cleanup."
+      "scope": "Two ad hoc signed synthetic application versions, real bundle replacement, fresh backups, migration creation, return and leftover previous-application cleanup.",
+      "receipt": "production_migration_installation_return_receipt.json"
+    },
+    {
+      "name": "Refused installation restarts the unchanged original application",
+      "status": "pending",
+      "job": "263e94b7a0941e9e9d2ececdb3008a6f",
+      "scope": "Changed history edit state after stop; refuse before swap or list creation and restart the original application unchanged."
     }
   ],
   "applicationSourceChanged": false,
   "packageApproved": false,
-  "prePackageNativeEvidenceComplete": true,
-  "firstLaunchReviewPending": true,
+  "prePackageNativeEvidenceComplete": false,
+  "firstLaunchReviewPending": false,
   "prePackageComplete": false
 }
