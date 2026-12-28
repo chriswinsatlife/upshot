@@ -4,26 +4,26 @@
     {
       "name": "Preview",
       "status": "open",
-      "job": "5689db0d547902ddb9977d44c3acbfbc",
+      "job": "79449747d9eaebd791613d6a5a632ad3",
       "scope": "Final-source repeat; earlier native Preview execution passed with attribute changes."
     },
     {
       "name": "Finder tags and attribute changes during search and before restart",
       "status": "open",
-      "job": "5689db0d547902ddb9977d44c3acbfbc",
+      "job": "79449747d9eaebd791613d6a5a632ad3",
       "scope": "Final-source repeat of current, inferred and deferred records and 60 concurrent queries."
     },
     {
       "name": "Isolated bad records",
       "status": "open",
-      "job": "5689db0d547902ddb9977d44c3acbfbc",
+      "job": "79449747d9eaebd791613d6a5a632ad3",
       "scope": "Final-source corrupt, orphan and cohort cases."
     },
     {
       "name": "Crash recovery",
       "status": "open",
-      "job": "1609f1d34efacaaf47b0d1babd66fd6c",
-      "scope": "Forced termination after a saved recognition; restart and durable search/result verification."
+      "job": "b75b825d191631f7c59d3301804f78a4",
+      "scope": "A previously saved deferred result and current source reads remain correct after forced termination and restart."
     },
     {
       "name": "CLI and MCP search",
@@ -40,7 +40,7 @@
     {
       "name": "Unchanged exports",
       "status": "open",
-      "job": "1609f1d34efacaaf47b0d1babd66fd6c",
+      "job": "b75b825d191631f7c59d3301804f78a4",
       "scope": "Byte equality of image-return JPEG before and after migration/restart, with source image digest preservation."
     },
     {
@@ -52,13 +52,13 @@
     {
       "name": "Startup of already edited captures",
       "status": "open",
-      "job": "1609f1d34efacaaf47b0d1babd66fd6c",
-      "scope": "Alter pixels and set hasEdits while closed; stale search absent on startup, current recognition saved, no repeated recognition after crash."
+      "job": "b75b825d191631f7c59d3301804f78a4",
+      "scope": "Unique prior OCR probe matches before the closed-app edit and is absent on restart; on-demand current OCR is correct before and after forced termination. This direct read is separate from saved deferred analysis."
     },
     {
       "name": "Quick Look and Annotate actions",
       "status": "open",
-      "job": "e7b293987c07d6baa505e0e246c60ea7",
+      "job": "1a8093bac7e75328c4b714128254b339",
       "scope": "Final-source native repeat required; earlier action evidence is retained but does not close this item."
     },
     {
