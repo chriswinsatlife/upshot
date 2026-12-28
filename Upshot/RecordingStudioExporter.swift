@@ -239,8 +239,7 @@ nonisolated final class RecordingStudioExporter: @unchecked Sendable {
             if configuration.deliveryOptions.format == .gif { settings.resolutionUsesLongestEdge = false }
             outputSize = try Self.outputSize(source: sourceSize, settings: settings)
         }
-        let canvasWidth = max(2, Int(outputSize.width.rounded()) & ~1)
-        let canvasHeight = max(2, Int(outputSize.height.rounded()) & ~1)
+        let (canvasWidth, canvasHeight) = Self.encodedDimensions(for: outputSize)
         let canvasSize = CGSize(width: canvasWidth, height: canvasHeight)
         AppLog.event("recording", "retina_export", fields: ["fps": String(describing: timing.framesPerSecond), "motionBlur": String(describing: timing.motionBlurLevel.rawValue), "width": String(describing: canvasWidth), "scale": String(describing: pixelScale), "height": String(describing: canvasHeight)])
 
@@ -719,6 +718,10 @@ nonisolated final class RecordingStudioExporter: @unchecked Sendable {
             .appendingPathComponent("StudioExports", isDirectory: true)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         return directory.appendingPathComponent("\(UUID().uuidString).\(container.fileExtension)")
+    }
+
+    static func encodedDimensions(for outputSize: CGSize) -> (width: Int, height: Int) {
+        (max(2, Int(outputSize.width.rounded()) & ~1), max(2, Int(outputSize.height.rounded()) & ~1))
     }
 
     static func outputSize(

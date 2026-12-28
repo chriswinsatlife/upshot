@@ -116,6 +116,9 @@ final class CloudUploader: NSObject {
                 let projectSettings = configuration.exportSettings
                 configuration.exportSettings = try projectSettings.playableInBrowsers(sourceSize: configuration.outputSourceSize)
                 let matchesProjectSettings = configuration.exportSettings == projectSettings
+                let dimensions = RecordingStudioExporter.encodedDimensions(for: try RecordingStudioExporter.outputSize(
+                    source: configuration.outputSourceSize, settings: configuration.exportSettings
+                ))
                 let source = GrowingCloudUploadSource()
                 configuration.growingUploadSource = source
                 let container = configuration.exportSettings.effectiveContainer
@@ -125,7 +128,7 @@ final class CloudUploader: NSObject {
                 let pendingDestination = destination
                 async let uploading = Self.streamUpload(
                     fileURL: pendingDestination, filename: filename, contentType: contentType,
-                    mediaType: "video", width: nil, height: nil,
+                    mediaType: "video", width: dimensions.width, height: dimensions.height,
                     duration: duration, title: title, socialEnabled: socialEnabled,
                     creds: creds, progress: report, growingSource: source
                 )
