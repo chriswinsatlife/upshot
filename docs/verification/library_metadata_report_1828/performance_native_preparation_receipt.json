@@ -1,0 +1,169 @@
+{
+  "status": "native_preparation_partially_passed_measurement_not_accepted",
+  "receipts": [
+    {
+      "job": "31d5335fc9a80fe732a364a9c463b876",
+      "operation": "upshot-report-1828-controlled-analysis-publication-optimized-builds",
+      "status": "completed",
+      "exitCode": 0,
+      "stdoutSHA256": "5ebce113939ceac0fb93db8b9c55107672d5a8d305632bd33153af5cd206f4d1",
+      "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "job": "20757d61ff1a5133e0d79b8b7fb49d30",
+      "operation": "upshot-report-1828-revised-heterogeneous-optimized-builds",
+      "status": "completed",
+      "exitCode": 0,
+      "stdoutSHA256": "3cf1db63906285ab584addea7905c1c05e3f7f6241409de380611a3c0f7b14ce",
+      "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "job": "ab6b751db942d8c1f3af5aad24115dea",
+      "operation": "upshot-report-1828-revised-program-failed-startup-restoration-isolated-template-absent-directory-safe",
+      "status": "completed",
+      "exitCode": 0,
+      "stdoutSHA256": "694abd88e405eef0060941f55f99e709d95e90586d1543a0c0071c37bd88abac",
+      "stderrSHA256": "d5c5b56d21c8c48c8725855cedd3a577211c6b98dbf3f9ad5b2b6bcfaa24a318"
+    },
+    {
+      "job": "befe205c5a5b2b72a4b2aa2d3a798630",
+      "operation": "upshot-report-1828-representative-deferred-and-current-history-fixtures-isolated-template",
+      "status": "completed",
+      "exitCode": 0,
+      "stdoutSHA256": "89c2856871641cfbfc78c67552fdebbaf4dd539cc47bf517f009a565184b66e7",
+      "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "job": "2d3f2813c50076cd8d996b04f86768bb",
+      "operation": "upshot-report-1828-representative-current-history-native-validator",
+      "status": "completed",
+      "exitCode": 0,
+      "stdoutSHA256": "da942eb0af09468fc984271d0b2973b1da3eccae39abdc2ffccf74aa388213e0",
+      "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "job": "8f17833c6c330a0c2a1a7bf267cce54e",
+      "operation": "upshot-report-1828-restore-performance-preferences-by-domain-replacement-absent-directory-safe",
+      "status": "completed",
+      "exitCode": 0,
+      "stdoutSHA256": "d59a3e1e060bbbcb6dcdbfd172d45ffe5bfc805fe17d45efb45dd730b1370488",
+      "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "job": "0fafd076a87921462a0e5b31d57a9bb5",
+      "operation": "upshot-report-1828-native-cancellation-and-complete-preference-restoration",
+      "status": "failed",
+      "exitCode": 1,
+      "stdoutSHA256": "2f9abf11c5b6181dcc782a73b9aa4c02f56e92e1f3c5a717b04c4b75b02dda82",
+      "stderrSHA256": "22d7127b02a8f224a636b7b1614d57cee4856139a2b0a0b22b2e42f556bd2319"
+    }
+  ],
+  "completePreferenceRecovery": true,
+  "actualFailedStartupRestored": true,
+  "representativeStandardFixture": {
+    "current": 1859,
+    "deferred": 41,
+    "historical": 3,
+    "savedRecords": 1900,
+    "imageWrites": 0
+  },
+  "representativeHistoricalFixture": {
+    "current": 1900,
+    "deferred": 0,
+    "historical": 41,
+    "savedRecords": 1900,
+    "imageWrites": 0
+  },
+  "runnablePreparation": {
+    "applications": [
+      {
+        "variant": "baseline",
+        "sourceDirectory": "performance/revised/apps_updated/baseline",
+        "destinationDirectory": "performance/revised/runnable_apps_updated/baseline",
+        "originalCode": [
+          {
+            "segment": "__TEXT",
+            "section": "__text",
+            "length": 10644344,
+            "sha256": "39ab3bb47f0322dbcc35e5eb7a35677b3c5a00a7ea299efc6ea35972bbf38060"
+          },
+          {
+            "segment": "__TEXT",
+            "section": "__stubs",
+            "length": 29112,
+            "sha256": "035d2c46a1abe2fc4f3126d70738a6e7a8e087b0e6df5dffd70ef01509f940c7"
+          },
+          {
+            "segment": "__TEXT",
+            "section": "__objc_stubs",
+            "length": 38272,
+            "sha256": "9f267d058d82416dcbdbd2450b78b4a45cf4d82d8accbac6f3b345b022fdfd31"
+          }
+        ],
+        "sparkleHash": "1197b09ec8464bdcad9119daf9e91cc1f7eeb5ba2de26f58d5aef083ba6c1183",
+        "originalSigningFlags": 65538,
+        "resultingSigningFlags": 2,
+        "entitlementsUnchanged": true,
+        "linkedLibrariesUnchanged": true,
+        "originalApplicationPreserved": true,
+        "releaseOptimizationUnchanged": true
+      },
+      {
+        "variant": "candidate",
+        "sourceDirectory": "performance/revised/apps_updated/candidate",
+        "destinationDirectory": "performance/revised/runnable_apps_updated/candidate",
+        "originalCode": [
+          {
+            "segment": "__TEXT",
+            "section": "__text",
+            "length": 10906484,
+            "sha256": "b40da93f49d5b6325ecf7450a9283fc4d9f6a6b380015b783b5bb434cbb58bd2"
+          },
+          {
+            "segment": "__TEXT",
+            "section": "__stubs",
+            "length": 29280,
+            "sha256": "7fd380f3080a029a2a742326db7dd3f47a587f8f0c584764da9fcd8e876ef64f"
+          },
+          {
+            "segment": "__TEXT",
+            "section": "__objc_stubs",
+            "length": 38304,
+            "sha256": "d0738453d44de2923659e114ad256ff82700837502ae3f6a011373bb4db6c8cb"
+          }
+        ],
+        "sparkleHash": "1197b09ec8464bdcad9119daf9e91cc1f7eeb5ba2de26f58d5aef083ba6c1183",
+        "originalSigningFlags": 65538,
+        "resultingSigningFlags": 2,
+        "entitlementsUnchanged": true,
+        "linkedLibrariesUnchanged": true,
+        "originalApplicationPreserved": true,
+        "releaseOptimizationUnchanged": true
+      }
+    ],
+    "scope": "Disposable optimized timing applications only; the production candidate remains unchanged.",
+    "reason": "The ad hoc Release application exited in dyld before startup because hardened runtime rejected Sparkle without a development Team ID.",
+    "installedBinaryUsed": false,
+    "sourceInputsChanged": false
+  },
+  "failedStartupCleanup": {
+    "applicationStopped": true,
+    "configurationRestored": true,
+    "defaultsRestored": true,
+    "executionFailed": true,
+    "failurePhase": "startup"
+  },
+  "unsuccessfulCancellationAttempt": {
+    "nativeCancellationDelivered": false,
+    "reason": "Native result-count observation timed out before cancellation point",
+    "cleanup": {
+      "applicationStopped": true,
+      "configurationRestored": true,
+      "defaultsRestored": true,
+      "executionFailed": true,
+      "failurePhase": "typing"
+    }
+  },
+  "nativeTimingResults": false,
+  "productionSigningApproved": false
+}

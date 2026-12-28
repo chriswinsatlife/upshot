@@ -1,6 +1,6 @@
 {
   "status": "passed",
-  "scope": "Disposable copies of revised comparison program; no production source or reviewed program changed.",
+  "scope": "Disposable copies of revised comparison programs; no production source changed.",
   "nativeMeasurements": false,
   "plantedDefects": [
     {
@@ -16,16 +16,22 @@
       "failure": "search_work_regression was accepted"
     },
     {
-      "plantedDefect": "facet_rebuild_budget_omitted",
+      "plantedDefect": "missing_native_facet_events_accepted",
       "rejected": true,
       "exitCode": 1,
-      "failure": "facet_rebuild_regression was accepted"
+      "failure": "missing_facet_click_events was accepted"
     },
     {
       "plantedDefect": "rotated_log_accepted",
       "rejected": true,
       "exitCode": 1,
       "failure": "log_rotation was accepted"
+    },
+    {
+      "plantedDefect": "baseline_variation_ignored",
+      "rejected": true,
+      "exitCode": 1,
+      "failure": "excessive_baseline_spread was accepted"
     }
   ],
   "restoredProgramPassed": true

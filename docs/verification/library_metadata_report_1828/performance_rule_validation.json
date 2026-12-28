@@ -6,6 +6,9 @@
       "noiseMilliseconds": 0,
       "trials": 500,
       "identicalRejected": 0,
+      "identicalUndecided": 0,
+      "uniformUndecided": 0,
+      "positionUndecided": 0,
       "uniformSevenMillisecondSlowdownRejected": 500,
       "oneEightMillisecondPositionRejected": 500
     },
@@ -13,6 +16,9 @@
       "noiseMilliseconds": 2,
       "trials": 500,
       "identicalRejected": 0,
+      "identicalUndecided": 0,
+      "uniformUndecided": 0,
+      "positionUndecided": 0,
       "uniformSevenMillisecondSlowdownRejected": 500,
       "oneEightMillisecondPositionRejected": 500
     },
@@ -20,10 +26,15 @@
       "noiseMilliseconds": 4,
       "trials": 500,
       "identicalRejected": 0,
+      "identicalUndecided": 500,
+      "uniformUndecided": 500,
+      "positionUndecided": 500,
       "uniformSevenMillisecondSlowdownRejected": 500,
       "oneEightMillisecondPositionRejected": 500
     }
   ],
   "isolatedLargeOutlierRejected": true,
+  "excessiveBaselineVariationUndecided": true,
+  "firstCycleExcludedFromSpread": true,
   "rule": "Per-position median difference and overall p95 within five milliseconds; every pair above five milliseconds reported and bounded by maximum baseline-to-baseline difference plus five milliseconds."
 }
