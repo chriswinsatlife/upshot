@@ -8,9 +8,12 @@
     "runtime": "8da1c4f753de6351343b18deb177e2d5",
     "visibleSearch": "dc8feeaf0370b5533ab31af051b2196d",
     "nativeStates": "b943f7086c422accf1ce98af7f22da61",
-    "performance": "3cfe5da43de2b12823c53a13ddc21afd",
+    "performance": "cancelled_before_repair",
     "results": "pending_automatic_delivery",
-    "unsignedCandidate": "5384c5b50927a83ff444af3d03f747f9"
+    "unsignedCandidate": "cancelled_before_repair",
+    "recovery": "9267988cb18d6a7e64b2a6d7b9e0edea",
+    "failedStartupRestoration": "909b7ccfbd1b33139b8bbb9405f3f318",
+    "temporaryTimingApplicationPreparation": "b34358ac2977887fdcedffb1d5eabbe7"
   },
   "signingAndInstallation": "paused",
   "sourceCopiesMatched": true,
@@ -32,5 +35,6 @@
     "analysisEnabledAfterInstall": true,
     "analysisEnabledAfterReturn": false,
     "requiresOperationsLeadAdmission": true
-  }
+  },
+  "performanceDecision": "awaiting_Operations_Lead"
 }

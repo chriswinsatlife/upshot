@@ -1,0 +1,43 @@
+{
+  "status": "failed_before_measurement",
+  "job": "a060f37265facbe1edd4c0bd53c8ad82",
+  "fixtureValidationPassed": true,
+  "generatedRecords": 1900,
+  "processStarted": false,
+  "applicationFailure": {
+    "exception": {
+      "codes": "0x0000000000000000, 0x0000000000000000",
+      "rawCodes": [
+        0,
+        0
+      ],
+      "type": "EXC_CRASH",
+      "signal": "SIGABRT"
+    },
+    "terminationNamespace": "DYLD",
+    "terminationIndicator": "Library missing",
+    "reason": "Sparkle rejected during dyld loading: mapping process and framework have different Team IDs"
+  },
+  "signatures": {
+    "application": "ad_hoc_with_hardened_runtime",
+    "framework": "ad_hoc_without_team_identifier",
+    "workingDevelopmentApplication": "ad_hoc_without_hardened_runtime"
+  },
+  "cleanupFailure": "Cleanup indexed an empty running-application array after the process exited; development preference backup remains available for recovery.",
+  "performanceMeasurementsProduced": false,
+  "repair": {
+    "ownedApplicationMayAlreadyBeAbsent": true,
+    "restoreAndCompareSavedPreferences": true,
+    "preserveOriginalExecutionFailure": true,
+    "failedStartupRestorationJob": "909b7ccfbd1b33139b8bbb9405f3f318",
+    "recoveryJob": "9267988cb18d6a7e64b2a6d7b9e0edea",
+    "temporaryTimingApplicationPreparationJob": "b34358ac2977887fdcedffb1d5eabbe7",
+    "temporarySigningScope": "Only disposable timing copies; Release optimization, entitlements, linked libraries, and original applications retained",
+    "measurementMethodDecision": "awaiting_Operations_Lead"
+  },
+  "cancelledJobs": {
+    "timing": "3cfe5da43de2b12823c53a13ddc21afd",
+    "unsignedCandidate": "5384c5b50927a83ff444af3d03f747f9"
+  },
+  "signingAndInstallation": "paused"
+}
