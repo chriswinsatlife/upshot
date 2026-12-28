@@ -85,10 +85,6 @@ private struct CaptureLibraryInspectorDetails: View {
             CaptureLibraryInspectorValueRow("Dimensions", value: item.dimensions)
             if item.isVideo { CaptureLibraryInspectorValueRow("Duration", value: item.durationText) }
             CaptureLibraryInspectorValueRow("Size on Disk", value: sizeText)
-            if let historical = CaptureLibraryIndex.shared.historicalSearch[item.id] {
-                CaptureLibraryInspectorValueRow("Text Provenance",
-                    value: "Unverified fields: " + historical.fieldNames.joined(separator: ", "))
-            }
             CaptureLibraryInspectorValueRow("Created", value: item.createdAt.formatted(date: .numeric, time: .shortened))
             if item.modifiedAt.timeIntervalSince(item.createdAt) >= 60 {
                 CaptureLibraryInspectorValueRow("Modified", value: item.modifiedAt.formatted(date: .numeric, time: .shortened))
