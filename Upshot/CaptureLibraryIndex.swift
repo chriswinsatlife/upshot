@@ -167,6 +167,18 @@ final class CaptureLibraryIndex {
                   analysis.fingerprint == item.thumbnailKey, analysis.matchesSource(at: item.fileURL),
                   analysis.textRecognitionNeedsRetry != true,
                   analysis.textRecognitionNeedsRetry != nil || !analysis.lines.isEmpty else {
+                let previousPath = analysis.flatMap { record in
+                    record.fingerprint.lastIndex(of: ":").map { String(record.fingerprint[..<$0]) }
+                }
+                AppLog.event("library", "capture_library_read_scheduled", fields: [
+                    "id": AppLog.identifier(item.id),
+                    "analysis_present": String(analysis != nil),
+                    "version_current": String(analysis?.version == CaptureAnalysis.currentVersion),
+                    "fingerprint_matches": String(analysis?.fingerprint == item.thumbnailKey),
+                    "source_matches": String(analysis?.matchesSource(at: item.fileURL) == true),
+                    "retry": analysis?.textRecognitionNeedsRetry.map(String.init) ?? "unknown",
+                    "path_matches": String(previousPath == item.fileURL.path)
+                ])
                 reads.append(item)
                 continue
             }
