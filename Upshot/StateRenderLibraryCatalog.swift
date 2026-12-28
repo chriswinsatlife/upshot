@@ -124,7 +124,7 @@ enum StateRenderLibraryCatalog {
                 ? ["ai_title": "Archived capture text", "keywords": "archive review", "visual_description": "Archived capture description"]
                 : ["ocr_text": "Archived capture text", "ai_title": "Archived capture title", "keywords": "archive review", "visual_description": "Archived capture description"]
             let historical = CaptureHistoricalSearch(text: completedOCR ? "" : "Archived capture text",
-                state: completedOCR ? .completed : variant.hasSuffix("failed") ? .failed : .pending,
+                state: completedOCR ? .completed : variant.hasSuffix("failed") ? .failed : .running,
                 observedIdentity: identity, indexedFields: indexedFields,
                 libraryFields: completedOCR ? ["ai_title": "Archived capture text", "keywords": "archive review"]
                     : ["ocr_text": "Archived capture text", "ai_title": "Archived capture title", "keywords": "archive review"])
@@ -141,6 +141,16 @@ enum StateRenderLibraryCatalog {
                 fixture.deferredAnalyses[item.id] = analysis
             }
             fixture.readingCount = variant.hasSuffix("pending") ? 1 : 0
+            if variant.hasSuffix("failed"),
+               let other = fixture.items.first(where: { $0.id != item.id && !$0.isVideo }),
+               let otherIdentity = ScreenshotFileIdentity.read(other.fileURL) {
+                var active = CaptureAnalysis(id: other.id, fingerprint: other.thumbnailKey)
+                active.deferredAnalysis = CaptureDeferredAnalysis(identity: otherIdentity,
+                    originalIndexSaveTime: other.createdAt, reason: "render_fixture", automaticRecognitionState: .running)
+                fixture.analyses[other.id] = nil
+                fixture.deferredAnalyses[other.id] = active
+                fixture.readingCount = 1
+            }
         }
         return fixture
     }

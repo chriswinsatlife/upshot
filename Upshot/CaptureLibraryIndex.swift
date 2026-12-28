@@ -47,6 +47,7 @@ final class CaptureLibraryIndex {
     @ObservationIgnored private var sortQueue: [CaptureLibraryItem] = []
 
     @ObservationIgnored private var inFlight: CaptureLibraryItem?
+    private var readingCaptureIDs: Set<String> = []
 
     @ObservationIgnored private var unreadable: Set<String> = []
     @ObservationIgnored private var runner: Task<Void, Never>?
@@ -60,6 +61,10 @@ final class CaptureLibraryIndex {
 
     func analysis(for item: CaptureLibraryItem) -> CaptureAnalysis? {
         analyses[item.id].flatMap { item.isVideo || $0.matchesSource(at: item.fileURL) ? $0 : nil }
+    }
+
+    func isReadingText(for id: String) -> Bool {
+        readingCaptureIDs.contains(id)
     }
 
     func start() {
@@ -232,6 +237,8 @@ final class CaptureLibraryIndex {
                 let deferred = deferredAnalyses[id]?.deferredAnalysis
                 guard (deferred?.automaticRecognitionState ?? deferred?.historicalSearch?.state) == .running else { return }
             }
+            readingCaptureIDs.insert(id)
+            defer { readingCaptureIDs.remove(id) }
             let work = Task.detached(priority: .userInitiated) {
                 await CaptureLibraryAnalyzer.read(item, previous: nil)
             }
@@ -321,6 +328,8 @@ final class CaptureLibraryIndex {
                 CaptureLibraryModel.shared.refresh()
                 continue
             }
+            if isReading { readingCaptureIDs.insert(item.id) }
+            defer { if isReading { readingCaptureIDs.remove(item.id) } }
             let work = Task.detached(priority: .background) { () -> CaptureLibraryAnalyzer.Result? in
                 if !isReading, let previous {
                     return .init(analysis: await CaptureLibraryAnalyzer.sort(previous, item: item), featurePrint: nil)
@@ -732,6 +741,10 @@ extension CaptureLibraryIndex {
         precondition(UpshotStorage.isRenderingStates)
         analyses = fixtureAnalyses
         deferredAnalyses = fixtureDeferredAnalyses
+        readingCaptureIDs = Set(fixtureDeferredAnalyses.compactMap { id, analysis in
+            let deferred = analysis.deferredAnalysis
+            return (deferred?.automaticRecognitionState ?? deferred?.historicalSearch?.state) == .running ? id : nil
+        })
         latestItems = nil
         unsortedExistingCount = fixtureUnsortedExistingCount
         readingCount = fixtureReadingCount

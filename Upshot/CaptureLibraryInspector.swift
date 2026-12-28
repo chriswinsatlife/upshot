@@ -266,7 +266,7 @@ private struct CaptureLibraryInspectorText: View {
                         }
                     }
                 }
-            } else if index.pendingCount > 0 {
+            } else if index.isReadingText(for: itemID) {
                 InterfaceSection("Text") {
                     HStack(spacing: Space.s) {
                         ProgressView().controlSize(.mini)
