@@ -1,0 +1,103 @@
+{
+  "baseline": "a2f0278",
+  "sourceRevision": "c120bdd303bc83775bf6d903faf472136b0880d5",
+  "matchedFiles": 24,
+  "entries": [
+    {
+      "path": "Upshot/AgentCaptureHandlers.swift",
+      "sha256": "b92c88e3502468a1ef812b785a160d6572cb9ff7523e63987d3fb8d699eef301"
+    },
+    {
+      "path": "Upshot/AgentResources.swift",
+      "sha256": "a0319d9e829700cfe70341c3245b5999227a51974c36f3aa624eeb9afd5c8924"
+    },
+    {
+      "path": "Upshot/AgentServer.swift",
+      "sha256": "693277303c41322b9f1919ba942393bf2cc888d4e9dc4d81dda11d225d2e7377"
+    },
+    {
+      "path": "Upshot/AgentTools.swift",
+      "sha256": "4e7c735f10dafc2bb056e905ae04f9e0777e12653440d52f625c0fae891d2cdc"
+    },
+    {
+      "path": "Upshot/AutomationCommandLine.swift",
+      "sha256": "6652f9d80fbd04f711a34a569a0e8b54e51f8720ea329de4d15033e0e2e15456"
+    },
+    {
+      "path": "Upshot/CaptureAnalysisRepair.swift",
+      "sha256": "1927532a98b4cf9d4fde932706291ad17c69968580a673c6fc0f8964e0cabca6"
+    },
+    {
+      "path": "Upshot/CaptureHistoricalSearchMigration.swift",
+      "sha256": "95bdca77d45727bfb9174a31cffb6a39e33fbc360b162137076fcab0e2be3098"
+    },
+    {
+      "path": "Upshot/CaptureImageFingerprint.swift",
+      "sha256": "8875fd1b074e6e0676a5207e8e5e4cf9b761c61b5f60c43b89fe7709e919640f"
+    },
+    {
+      "path": "Upshot/CaptureLibraryActions.swift",
+      "sha256": "aeb7d8b4e6d07efd1d80707b0446b34bcb7b9f457e03e419cd304bbe0cc70753"
+    },
+    {
+      "path": "Upshot/CaptureLibraryAnalysis.swift",
+      "sha256": "5d469c0a81ef792f29780b8d05a8c6d185d565ea4a4668849914813f7c2ecb26"
+    },
+    {
+      "path": "Upshot/CaptureLibraryAnalyzer.swift",
+      "sha256": "98b7b28e33885cd7cbd39b200eed191f80f4035e1f3d0a22b773be79d0445228"
+    },
+    {
+      "path": "Upshot/CaptureLibraryCollection.swift",
+      "sha256": "ecb0d17466058014ac37dab94f5cec3742e47ea734e7a086b809785db151a143"
+    },
+    {
+      "path": "Upshot/CaptureLibraryIndex.swift",
+      "sha256": "eab652139922cdfb1870f355f743a5e876da6f26c90885ec95adb4f201a5fd61"
+    },
+    {
+      "path": "Upshot/CaptureLibraryInspector.swift",
+      "sha256": "7f221f2860fc05f7bc630ca027d2d8d00e2a44f20900d0559fcca33426cc8867"
+    },
+    {
+      "path": "Upshot/CaptureLibraryModel.swift",
+      "sha256": "e4ab09946951ecada4241e53fc1293ce1f37b3941f998a0af042936ce32e4be1"
+    },
+    {
+      "path": "Upshot/CaptureLibrarySearch.swift",
+      "sha256": "fe333d9c354d510bc66a71ac2d4ec7c259c7adf49a13df942d60c7c32b0b9be9"
+    },
+    {
+      "path": "Upshot/CaptureSearchDatabase.swift",
+      "sha256": "8c22b2512c52b9c836fe60e38d9a25a8743ad3fa5bd3a352e8b070e7ce1a967b"
+    },
+    {
+      "path": "Upshot/CaptureVisualTraits.swift",
+      "sha256": "3e0471bb7ea928b4dd7c07fe209a8c8fb2794fbfe64bf733c7398c2d634b0e45"
+    },
+    {
+      "path": "Upshot/ScreenshotEditFileTransaction.swift",
+      "sha256": "990ad1ba037e6fb8d8878fb6d44b1479e04cc8f8830222bcdb588d1d9b2a70c2"
+    },
+    {
+      "path": "Upshot/ScreenshotFileIdentity.swift",
+      "sha256": "89dcb20d121194576aec89d0375f6cdbeae6b28eac575f4438fbae63c6116940"
+    },
+    {
+      "path": "Upshot/ScreenshotHistoryStore.swift",
+      "sha256": "127ae49852f1c5ac7bb749a6585f54c3ed45729975705ca66f0449a981b1c544"
+    },
+    {
+      "path": "Upshot/ScreenshotMetadataWriter.swift",
+      "sha256": "a3780a3ef2968e114291f8096ffb18f2a7c81c76fe8cacb0864ed89c109e1ce6"
+    },
+    {
+      "path": "Upshot/StateRenderAlertCatalog.swift",
+      "sha256": "92734f686976093f94f1c897ac23e2b99444cbfb114762cc7f2f9c366e7915c9"
+    },
+    {
+      "path": "Upshot/StateRenderLibraryCatalog.swift",
+      "sha256": "0ca29bd3a58bdec87c76bf536aa8c86b9ea8ffbdf9f81034c7b3e0e9e00a2b21"
+    }
+  ]
+}

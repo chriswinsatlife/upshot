@@ -1,0 +1,24 @@
+{
+  "review_status": "functional execution verified",
+  "approval_status": "task authorized",
+  "execution": "45d7feb4d478e7782576c50cbf8af144",
+  "images": 10,
+  "unchangedDigestsAndDates": true,
+  "metadataWrites": 0,
+  "quickLook": {
+    "recognitionCount": 1,
+    "currentText": "ORIGINAL CAPTURE",
+    "historicalTextAbsent": true,
+    "passiveRefreshDidNotRepeat": true
+  },
+  "annotate": {
+    "recognitionCount": 1,
+    "currentText": "ORIGINAL CAPTURE",
+    "historicalTextAbsent": true,
+    "passiveRefreshDidNotRepeat": true,
+    "windowTitle": "Upshot Annotate"
+  },
+  "passiveOpeningRecognitionCount": 0,
+  "originalDisplayRestored": true,
+  "visualCaptureRepeatPending": true
+}
