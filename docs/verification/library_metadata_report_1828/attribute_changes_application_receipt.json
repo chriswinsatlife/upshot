@@ -1,0 +1,31 @@
+{
+  "sourceRevision": "6666cfa",
+  "current": true,
+  "inferred": true,
+  "deferred": true,
+  "openedInPreview": 3,
+  "taggedCaptures": 3,
+  "concurrentQueries": 60,
+  "recognitions": 0,
+  "metadataWrites": 0,
+  "unchangedDigestsAndDates": true,
+  "unchangedFields": true,
+  "analysisEnabledRestart": true,
+  "previewWindows": [
+    "active.png",
+    "verification.png",
+    "interrupted.png"
+  ],
+  "records": [
+    "current",
+    "inferred",
+    "deferred"
+  ],
+  "restartStages": [
+    "DEVICE_QUEUE_PROGRESS: analysis_enabled_restart_does_not_requeue_attribute_changes",
+    "DEVICE_QUEUE_PROGRESS: second_restart_and_refresh_preserve_all_three_record_kinds"
+  ],
+  "stdoutSHA256": "f748caeb5cf14e80e7799c5ec66146bd885abda7705f5e93d80a4326bf4321ca",
+  "generatedImageCount": 10,
+  "privateCaptureDataUsed": false
+}
