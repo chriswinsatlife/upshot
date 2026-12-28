@@ -49,5 +49,7 @@
   "nativeStates": "passed_functional_inspection",
   "nativeStatesReceipt": "coalesced_native_states_receipt.json",
   "runtimeVerification": "passed_with_complete_preference_restoration",
-  "runtimeRestorationReceipt": "coalesced_runtime_restoration_receipt.json"
+  "runtimeRestorationReceipt": "coalesced_runtime_restoration_receipt.json",
+  "visibleSearchVerification": "passed_with_complete_preference_restoration",
+  "visibleSearchRestorationReceipt": "coalesced_visible_search_restoration_receipt.json"
 }

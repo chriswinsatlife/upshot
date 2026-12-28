@@ -1,0 +1,28 @@
+{
+  "status": "passed_visible_search_and_complete_preference_restoration",
+  "sourceRevision": "f61de9b09b0655189f44b21dcb235cf49037d5ea",
+  "job": "0e564c40c3c23b5764b4c04776e7675f",
+  "generatedCapturesOnly": true,
+  "nativeVisibleInput": true,
+  "results": {
+    "images": 10,
+    "unchangedDigestsAndDates": true,
+    "metadataWrites": 0,
+    "recognitionCount": 1,
+    "oldOCRBefore": true,
+    "oldOCRAfter": false,
+    "currentOCRAfter": true,
+    "nameAfter": true,
+    "outstandingHistoricalTitleAfter": true,
+    "passiveRefreshDidNotRepeat": true
+  },
+  "cleanup": {
+    "applicationStopped": true,
+    "configurationRestored": true,
+    "defaultsRestored": true
+  },
+  "stdoutSHA256": "f07211027439ac3fc0288940489de3311cc7ef9d712f532a9fe5ef8a99944830",
+  "stderrEmpty": true,
+  "productionInstallationVerified": false,
+  "performanceAccepted": false
+}
