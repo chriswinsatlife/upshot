@@ -224,6 +224,8 @@
     "logsPreservedReceipt": "production_migration_preserved_log_receipt.json",
     "exactAuditedSetComparisonUnchanged": true,
     "sourceComparisonReceipt": "production_migration_audit_source_comparison_receipt.json",
-    "publicDiagnosticsExcludeCaptureIdentitiesAndContents": true
+    "publicDiagnosticsExcludeCaptureIdentitiesAndContents": true,
+    "nativeDiagnosticBuildCompleted": true,
+    "initialProgramReceipt": "production_migration_initial_program_receipt.json"
   }
 }
