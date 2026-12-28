@@ -139,6 +139,7 @@
   ],
   "stderrEmpty": true,
   "nonfatalSandboxExtensionMessages": 4,
-  "latestRepairVerified": false,
-  "latestRepairNativeStatesJob": "b943f7086c422accf1ce98af7f22da61"
+  "latestRepairVerified": true,
+  "latestRepairNativeStatesJob": "b943f7086c422accf1ce98af7f22da61",
+  "latestRepairNativeStatesReceipt": "coalesced_native_states_receipt.json"
 }

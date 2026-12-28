@@ -1,0 +1,159 @@
+{
+  "status": "passed_functional_native_state_verification",
+  "sourceRevision": "f61de9b09b0655189f44b21dcb235cf49037d5ea",
+  "job": "b943f7086c422accf1ce98af7f22da61",
+  "frames": 8,
+  "entries": [
+    {
+      "state": "library-historical-search-pending",
+      "appearance": "light",
+      "file": "coalesced_native_states/library-historical-search-pending/library-historical-search-pending-light.png",
+      "pixelWidth": 3456,
+      "pixelHeight": 2234,
+      "scale": 2,
+      "captureMethod": "screenCaptureKitDisplayFrame",
+      "sourceFile": "Upshot/CaptureLibraryView.swift",
+      "sourceLine": 23,
+      "sha256": "eb5aa11af4286bedf6b3847564d088ced1c5a74fbd9178615f72af1c5d2fc6c0",
+      "nativeSizeVisuallyInspected": true
+    },
+    {
+      "state": "library-historical-search-pending",
+      "appearance": "dark",
+      "file": "coalesced_native_states/library-historical-search-pending/library-historical-search-pending-dark.png",
+      "pixelWidth": 3456,
+      "pixelHeight": 2234,
+      "scale": 2,
+      "captureMethod": "screenCaptureKitDisplayFrame",
+      "sourceFile": "Upshot/CaptureLibraryView.swift",
+      "sourceLine": 23,
+      "sha256": "5bb277cebe507eed75433d7ddfaedf6cea8793e11bd2122657f2c377c2a80bb9",
+      "nativeSizeVisuallyInspected": true
+    },
+    {
+      "state": "library-historical-search-failed",
+      "appearance": "light",
+      "file": "coalesced_native_states/library-historical-search-failed/library-historical-search-failed-light.png",
+      "pixelWidth": 3456,
+      "pixelHeight": 2234,
+      "scale": 2,
+      "captureMethod": "screenCaptureKitDisplayFrame",
+      "sourceFile": "Upshot/CaptureLibraryView.swift",
+      "sourceLine": 23,
+      "sha256": "b15323a8a870475b5456b0bf485575f910a500c7fe72153943a28a606a32f2b1",
+      "nativeSizeVisuallyInspected": true
+    },
+    {
+      "state": "library-historical-search-failed",
+      "appearance": "dark",
+      "file": "coalesced_native_states/library-historical-search-failed/library-historical-search-failed-dark.png",
+      "pixelWidth": 3456,
+      "pixelHeight": 2234,
+      "scale": 2,
+      "captureMethod": "screenCaptureKitDisplayFrame",
+      "sourceFile": "Upshot/CaptureLibraryView.swift",
+      "sourceLine": 23,
+      "sha256": "c9f2d1d6ad308fc3539ffad6261f895390cebe3ea567743e6f8c28db8394eebf",
+      "nativeSizeVisuallyInspected": true
+    },
+    {
+      "state": "library-historical-search-completed-ocr",
+      "appearance": "light",
+      "file": "coalesced_native_states/library-historical-search-completed-ocr/library-historical-search-completed-ocr-light.png",
+      "pixelWidth": 3456,
+      "pixelHeight": 2234,
+      "scale": 2,
+      "captureMethod": "screenCaptureKitDisplayFrame",
+      "sourceFile": "Upshot/CaptureLibraryView.swift",
+      "sourceLine": 23,
+      "sha256": "5f473840fe75e365008e101876ab20bba84c4f4323523504b8a7f0b3660e0315",
+      "nativeSizeVisuallyInspected": true
+    },
+    {
+      "state": "library-historical-search-completed-ocr",
+      "appearance": "dark",
+      "file": "coalesced_native_states/library-historical-search-completed-ocr/library-historical-search-completed-ocr-dark.png",
+      "pixelWidth": 3456,
+      "pixelHeight": 2234,
+      "scale": 2,
+      "captureMethod": "screenCaptureKitDisplayFrame",
+      "sourceFile": "Upshot/CaptureLibraryView.swift",
+      "sourceLine": 23,
+      "sha256": "a1ffa3ab3bd906e29eb26da714c8495dc57877d4a56f252212e8e10ddc0a23e8",
+      "nativeSizeVisuallyInspected": true
+    },
+    {
+      "state": "alert-library-search-unavailable",
+      "appearance": "light",
+      "file": "coalesced_native_states/alert-library-search-unavailable/alert-library-search-unavailable-light.png",
+      "pixelWidth": 3456,
+      "pixelHeight": 2234,
+      "scale": 2,
+      "captureMethod": "screenCaptureKitDisplayFrame",
+      "sourceFile": "Upshot/CaptureLibraryView.swift",
+      "sourceLine": 128,
+      "sha256": "1ac46b8c4304643d8cd492fc071291db1f8d4e075b8a268e80f4bb50fa19a410",
+      "nativeSizeVisuallyInspected": true
+    },
+    {
+      "state": "alert-library-search-unavailable",
+      "appearance": "dark",
+      "file": "coalesced_native_states/alert-library-search-unavailable/alert-library-search-unavailable-dark.png",
+      "pixelWidth": 3456,
+      "pixelHeight": 2234,
+      "scale": 2,
+      "captureMethod": "screenCaptureKitDisplayFrame",
+      "sourceFile": "Upshot/CaptureLibraryView.swift",
+      "sourceLine": 128,
+      "sha256": "cd68988f9702690462bd8cffcc959a8683f9de415de774fbf9a88f95a626d44c",
+      "nativeSizeVisuallyInspected": true
+    }
+  ],
+  "fixtureIsolationVerified": true,
+  "originalDisplayRestored": true,
+  "displayBefore": [
+    {
+      "backing_scale": 1,
+      "display_id": 2,
+      "height_pt": 1080,
+      "height_px": 1080,
+      "is_main": true,
+      "origin_x_pt": 0,
+      "origin_y_pt": 0,
+      "refresh_rate_hz": 120,
+      "width_pt": 1920,
+      "width_px": 1920
+    }
+  ],
+  "displayAfter": [
+    {
+      "backing_scale": 1,
+      "display_id": 2,
+      "height_pt": 1080,
+      "height_px": 1080,
+      "is_main": true,
+      "origin_x_pt": 0,
+      "origin_y_pt": 0,
+      "refresh_rate_hz": 120,
+      "width_pt": 1920,
+      "width_px": 1920
+    }
+  ],
+  "functionalObservations": {
+    "selectedRunningCaptureShowsReadingText": true,
+    "failedCaptureDoesNotShowAnotherCapturesReadingState": true,
+    "anotherCaptureReadingVisibleInFooter": true,
+    "completedOCRShowsCurrentText": true,
+    "completedOCRHasNoReadingPane": true,
+    "textProvenanceRowAbsent": true,
+    "unavailableSearchAlertShowsSavedAnalysisRetry": true
+  },
+  "inspectionScope": "Inspector content, per-capture recognition state, and unavailable-search alert; live collection behavior is recorded separately.",
+  "stdoutSHA256": "b8532ef37545fc7ab43d1652f5ba185cb51209a0559a820184b60d0aec5d93b2",
+  "stderrEmpty": true,
+  "consoleWarnings": [
+    "sandbox_extension_issue_file_to_process reported Operation not permitted for the development application; all captures and isolation assertions completed successfully."
+  ],
+  "productionInstalledRuntimeVerified": false,
+  "performanceAccepted": false
+}
