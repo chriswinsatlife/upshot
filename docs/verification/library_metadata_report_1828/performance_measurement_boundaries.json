@@ -34,14 +34,39 @@
     "scroll_main",
     "index_did_change"
   ],
-  "budgetEvaluation": "All query positions require median paired difference at most five milliseconds. Candidate p95 must be within five milliseconds. Every single difference above five milliseconds is retained and bounded by the largest baseline-to-baseline difference plus five milliseconds. Facet rebuilding, facet selection, and scrolling require median and p95 differences within five milliseconds.",
+  "budgetEvaluation": "Each query position requires a median paired difference at most five milliseconds. Candidate p95 must be within five milliseconds. Every pair above five milliseconds is retained and bounded by the largest baseline-to-baseline difference plus five milliseconds. Baseline standard deviation above two milliseconds for any query position, excluding the first typing cycle, makes the result undecided. Facet selection and scrolling require median and p95 differences within five milliseconds for native work and combined drawing. Facet rebuilding is reported from native loading and changed-capture events.",
   "changedCaptureMeasurement": {
-    "mechanism": "One supplied classification-result title is saved through the real production analysis store and publication path during typing.",
+    "captures": 10,
+    "distinctCaptureIdentities": true,
+    "mechanism": "Ten supplied classification-result titles are saved through the real production analysis store and publication path, one before each of ten keystrokes.",
     "scope": "Disposable instrumented timing applications only",
-    "imageChanges": false,
-    "recognition": false,
+    "recognitionMeasured": false,
+    "schedulePublishDelayBypassedEquallyMilliseconds": 800,
     "reviewRequired": true
   },
   "nativeMeasurementsAvailable": false,
-  "reviewAccepted": false
+  "reviewAccepted": false,
+  "loadingMeasurement": {
+    "nativeStart": "CaptureLibraryModel.show entry for library/open",
+    "nativeEnd": "corpus_ready for all 1900 captures",
+    "requestWallDurationAlsoReported": true,
+    "typingExcluded": true,
+    "reportOnly": true
+  },
+  "nativeEventPresence": {
+    "requiredForEveryBudgetMetric": true,
+    "exception": "Drawing may have zero events for a query with zero results."
+  },
+  "logIntegrity": {
+    "maximumBytesInBothTimingApplications": 67108864,
+    "finalLogSizeReported": true,
+    "rotationFails": true,
+    "droppedEventFails": true
+  },
+  "nativeCountObservation": {
+    "actualDisplayedValueRetained": true,
+    "groupedDigitsParsed": true,
+    "incorrectQuantitiesRejected": true,
+    "observedDiagnosticValue": "1 900 captures"
+  }
 }

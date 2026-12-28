@@ -1,0 +1,15 @@
+{
+  "status": "passed_diagnostic",
+  "job": "8bd8bfaa38fce5feb5c412569d93a353",
+  "query": "P",
+  "expected": 1900,
+  "observedValue": "1 900 captures",
+  "groupingSeparator": "U+202F NARROW NO-BREAK SPACE",
+  "cause": "The observation required ungrouped digits or comma grouping; the native control used narrow nonbreaking spaces.",
+  "intentionalDiagnosticStop": true,
+  "fullPreferenceRestorationVerified": true,
+  "stdoutSHA256": "6d67ef05f2a59c9cfc7e421a974573d1fc5487db00cff7a1bf4c39818ebf2ae4",
+  "stderrSHA256": "f230da0de4ed133b4503d6b86488a1e02347b86dabbef21e83cbb524c343e7a3",
+  "nativeCancellationVerified": false,
+  "performanceAccepted": false
+}

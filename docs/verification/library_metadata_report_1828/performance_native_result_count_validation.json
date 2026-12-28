@@ -1,0 +1,11 @@
+{
+  "status": "passed",
+  "nativeDiagnosticValue": "1 900 captures",
+  "nativeDiagnosticCount": 1900,
+  "groupedAndUngroupedCountsAccepted": true,
+  "incorrectCountsRejected": true,
+  "malformedGroupingRejected": true,
+  "incorrectPluralRejected": true,
+  "unrelatedRolesRejected": true,
+  "nativeMeasurements": false
+}

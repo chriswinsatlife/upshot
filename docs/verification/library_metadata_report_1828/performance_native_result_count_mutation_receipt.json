@@ -1,0 +1,17 @@
+{
+  "status": "passed",
+  "nativeMeasurements": false,
+  "plantedDefects": [
+    {
+      "plantedDefect": "narrow_nonbreaking_group_separator_unsupported",
+      "rejected": true,
+      "exitCode": 1
+    },
+    {
+      "plantedDefect": "incorrect_expected_count_accepted",
+      "rejected": true,
+      "exitCode": 1
+    }
+  ],
+  "restoredProgramPassed": true
+}

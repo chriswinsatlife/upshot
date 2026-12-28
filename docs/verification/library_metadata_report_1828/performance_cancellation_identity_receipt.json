@@ -1,0 +1,19 @@
+{
+  "status": "cancellation_unverified_identity_comparison_corrected",
+  "job": "ece6eec59eeed3dd079acfc2326dce22",
+  "firstNativeTypingScenarioCompleted": true,
+  "nativeCountObservationPassed": true,
+  "nativeCancellationDelivered": false,
+  "failure": "Process identity compared different path aliases as literal text before sending cancellation.",
+  "cleanup": {
+    "applicationStopped": true,
+    "configurationRestored": true,
+    "defaultsRestored": true,
+    "executionFailed": true,
+    "failurePhase": "typing"
+  },
+  "stdoutSHA256": "8c63fba4f0a34fca54c3910a43cbb725ff911eb7994f06000a6ad7ac4503f509",
+  "stderrSHA256": "ff62f19e4a5b9daa61155304c334928d1b65745d3921170c8520713e33fcad15",
+  "replacementJob": "f7ba965d13cb045bc93db5c379d12acc",
+  "performanceAccepted": false
+}

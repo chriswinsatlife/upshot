@@ -1,7 +1,7 @@
 {
-  "status": "further_measurement_revision_and_native_result_count_diagnostic_pending",
+  "status": "revised_program_review_and_canonical_identity_cancellation_pending",
   "measurementApproved": false,
-  "manifestSHA256": "823abcbd3400d587901226da80d45332b2b4e11537810524cc68434f75aceb59",
+  "manifestSHA256": "f6937e69c1f2f24ef64ab55e9532c9a9ed39d7487eaf14f09ba3e233b09d44e3",
   "baselineSource": "a2f0278",
   "candidateSource": "f61de9b09b0655189f44b21dcb235cf49037d5ea",
   "order": [
@@ -21,7 +21,7 @@
     "representativeFixture": "befe205c5a5b2b72a4b2aa2d3a798630",
     "preferenceRecovery": "8f17833c6c330a0c2a1a7bf267cce54e",
     "failedStartup": "ab6b751db942d8c1f3af5aad24115dea",
-    "handledCancellation": "0fafd076a87921462a0e5b31d57a9bb5",
+    "handledCancellation": "f7ba965d13cb045bc93db5c379d12acc",
     "restoredRuntime": "7ca34eab18c2a3505131d92873b902f7",
     "restoredVisibleSearch": "0e564c40c3c23b5764b4c04776e7675f",
     "loadingAndLogBuild": "492e7358685d8e090eda437e892b79e2",
@@ -31,5 +31,12 @@
   "productionSigningApproved": false,
   "nativeCancellationVerified": false,
   "originalPreparationPassed": true,
-  "manifestSHA256DescribesPreviousRevision": true
+  "manifestSHA256DescribesPreviousRevision": false,
+  "resultCountDiagnosticPassed": true,
+  "nativeResultCountObserved": "1 900 captures",
+  "nativeCountParserGeneratedValidation": "passed",
+  "nativeCountObservationPassedInTyping": true,
+  "runtimeIdentityGeneratedValidation": "passed",
+  "remoteProgramHashesVerified": true,
+  "nativeWorkAndDrawingEventsObservedInFirstScenario": true
 }

@@ -1,7 +1,13 @@
 {
   "status": "passed",
-  "scope": "Disposable copies of revised comparison programs; no production source changed.",
+  "scope": "Disposable copies; original programs and production source preserved.",
   "nativeMeasurements": false,
+  "targetSHA256": {
+    "compare_results.mjs": "44287455f7e64aeae6bd2491b707730e2f335094aad299443635a8d779760b2b",
+    "measurement_statistics.mjs": "7d03127f96705d59d18eba68b6ba62832d986c76dd2cb89b8b5d8898e7f4610f",
+    "native_result_count.mjs": "6807d7f133c05e7c9167c0bf39062e643964c564283f20b0e834877c6e0d3311",
+    "verify_comparison_pipeline.mjs": "b34cb2d9fbcbd4b96e8e606246cd45bcf16df89e43b19f776b0580a07c552304"
+  },
   "plantedDefects": [
     {
       "plantedDefect": "debounce_substituted_for_search_work",

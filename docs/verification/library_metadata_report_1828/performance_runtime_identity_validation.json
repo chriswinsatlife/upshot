@@ -1,0 +1,9 @@
+{
+  "status": "passed",
+  "filesystemAliasesAccepted": true,
+  "otherExecutableRejected": true,
+  "otherScriptRejected": true,
+  "prefixCollisionRejected": true,
+  "missingPathsRejected": true,
+  "nativeMeasurements": false
+}

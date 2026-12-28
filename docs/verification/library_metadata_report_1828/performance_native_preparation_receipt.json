@@ -65,6 +65,22 @@
       "stdoutSHA256": "a97e7605bbe89b6ad572b57196719d353927e111c15c99d99212c3e2360480de",
       "stderrSHA256": "7e282c046e5dcac854915d5514c4acaf05fb0bbaee7abe0bf051443bb85166c3",
       "expectedStartupFailure": true
+    },
+    {
+      "job": "492e7358685d8e090eda437e892b79e2",
+      "operation": "upshot-report-1828-loading-timing-and-bounded-log-optimized-builds",
+      "status": "completed",
+      "exitCode": 0,
+      "stdoutSHA256": "178c4a5be6f9ea7ac2fb5b33986386fe1af80c5d7abb3a660ecf405592a9f594",
+      "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "job": "ece6eec59eeed3dd079acfc2326dce22",
+      "operation": "upshot-report-1828-native-cancellation-after-loading-and-log-revision",
+      "status": "failed",
+      "exitCode": 1,
+      "stdoutSHA256": "8c63fba4f0a34fca54c3910a43cbb725ff911eb7994f06000a6ad7ac4503f509",
+      "stderrSHA256": "ff62f19e4a5b9daa61155304c334928d1b65745d3921170c8520713e33fcad15"
     }
   ],
   "completePreferenceRecovery": true,
@@ -182,5 +198,84 @@
     "defaultsRestored": true,
     "preferenceBackupRemoved": true,
     "noSuccessfulMeasurementReceipt": true
+  },
+  "latestRunnablePreparation": {
+    "applications": [
+      {
+        "variant": "baseline",
+        "sourceDirectory": "performance/revised/apps_ready/baseline",
+        "destinationDirectory": "performance/revised/runnable_apps_ready/baseline",
+        "originalCode": [
+          {
+            "segment": "__TEXT",
+            "section": "__text",
+            "length": 10644284,
+            "sha256": "ab0c75ddfbcdb7fa51ee17310791be2918e03eeaf12e851b52b2962665c5e132"
+          },
+          {
+            "segment": "__TEXT",
+            "section": "__stubs",
+            "length": 29112,
+            "sha256": "42e56631e35d252e3d032670b91f296e3b6be50d19598e02033e8d35c63ebeb8"
+          },
+          {
+            "segment": "__TEXT",
+            "section": "__objc_stubs",
+            "length": 38272,
+            "sha256": "61404b7a4d527bfa34c05e1b72fa73269088d624a88c45c61a5615e0157aaeea"
+          }
+        ],
+        "sparkleHash": "1197b09ec8464bdcad9119daf9e91cc1f7eeb5ba2de26f58d5aef083ba6c1183",
+        "originalSigningFlags": 65538,
+        "resultingSigningFlags": 2,
+        "entitlementsUnchanged": true,
+        "linkedLibrariesUnchanged": true,
+        "originalApplicationPreserved": true,
+        "releaseOptimizationUnchanged": true
+      },
+      {
+        "variant": "candidate",
+        "sourceDirectory": "performance/revised/apps_ready/candidate",
+        "destinationDirectory": "performance/revised/runnable_apps_ready/candidate",
+        "originalCode": [
+          {
+            "segment": "__TEXT",
+            "section": "__text",
+            "length": 10906408,
+            "sha256": "7f059f729d3cb94f16e4f3308d91be6c18025bcbe890377aaedab184cc71a2ef"
+          },
+          {
+            "segment": "__TEXT",
+            "section": "__stubs",
+            "length": 29280,
+            "sha256": "9c44196a66d13f4a2e879d4f2eb1ce32a2a6e60c6fec612134c873c0bde6df80"
+          },
+          {
+            "segment": "__TEXT",
+            "section": "__objc_stubs",
+            "length": 38304,
+            "sha256": "799efd4d857d3dd5cf4618a23049c2e4d2af603c458d48c41183950ef2d05695"
+          }
+        ],
+        "sparkleHash": "1197b09ec8464bdcad9119daf9e91cc1f7eeb5ba2de26f58d5aef083ba6c1183",
+        "originalSigningFlags": 65538,
+        "resultingSigningFlags": 2,
+        "entitlementsUnchanged": true,
+        "linkedLibrariesUnchanged": true,
+        "originalApplicationPreserved": true,
+        "releaseOptimizationUnchanged": true
+      }
+    ],
+    "scope": "Disposable optimized timing applications only; the production candidate remains unchanged.",
+    "reason": "The ad hoc Release application exited in dyld before startup because hardened runtime rejected Sparkle without a development Team ID.",
+    "installedBinaryUsed": false,
+    "sourceInputsChanged": false
+  },
+  "latestOptimizedBuildPassed": true,
+  "latestCancellationVerified": false,
+  "latestCancellationReceipt": "performance_cancellation_identity_receipt.json",
+  "currentProgramHashesVerifiedOnRentedMac": {
+    "sha256": "f6937e69c1f2f24ef64ab55e9532c9a9ed39d7487eaf14f09ba3e233b09d44e3",
+    "files": 31
   }
 }

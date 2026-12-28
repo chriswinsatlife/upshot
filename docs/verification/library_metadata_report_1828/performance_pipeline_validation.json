@@ -9,6 +9,8 @@
     "drawing_regression_rejected",
     "facet_regression_rejected",
     "missing_facet_click_events_rejected",
+    "incorrect_native_result_count_rejected",
+    "missing_native_result_count_rejected",
     "missing_search_events_rejected",
     "missing_drawing_events_rejected",
     "missing_scroll_events_rejected",
@@ -17,7 +19,8 @@
     "missing_query_position_rejected",
     "log_rotation_rejected",
     "dropped_events_rejected",
-    "excessive_baseline_spread_rejected",
+    "excessive_baseline_spread_undecided",
+    "excessive_baseline_spread_with_slow_candidate_undecided",
     "image_write_rejected"
   ]
 }

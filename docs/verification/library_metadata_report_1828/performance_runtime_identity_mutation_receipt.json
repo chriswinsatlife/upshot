@@ -1,0 +1,17 @@
+{
+  "status": "passed",
+  "nativeMeasurements": false,
+  "plantedDefects": [
+    {
+      "plantedDefect": "filesystem_aliases_compared_as_text",
+      "rejected": true,
+      "exitCode": 1
+    },
+    {
+      "plantedDefect": "different_root_with_shared_prefix_accepted",
+      "rejected": true,
+      "exitCode": 1
+    }
+  ],
+  "restoredProgramPassed": true
+}
