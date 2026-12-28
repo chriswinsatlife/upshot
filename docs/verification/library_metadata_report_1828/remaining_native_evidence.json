@@ -4,25 +4,25 @@
     {
       "name": "Preview",
       "status": "open",
-      "job": "63488444ea5691d20543011d13362bcc",
+      "job": "5689db0d547902ddb9977d44c3acbfbc",
       "scope": "Final-source repeat; earlier native Preview execution passed with attribute changes."
     },
     {
       "name": "Finder tags and attribute changes during search and before restart",
       "status": "open",
-      "job": "63488444ea5691d20543011d13362bcc",
+      "job": "5689db0d547902ddb9977d44c3acbfbc",
       "scope": "Final-source repeat of current, inferred and deferred records and 60 concurrent queries."
     },
     {
       "name": "Isolated bad records",
       "status": "open",
-      "job": "63488444ea5691d20543011d13362bcc",
+      "job": "5689db0d547902ddb9977d44c3acbfbc",
       "scope": "Final-source corrupt, orphan and cohort cases."
     },
     {
       "name": "Crash recovery",
       "status": "open",
-      "job": "ba13d485f33bf55717f357a31fff3fa3",
+      "job": "1609f1d34efacaaf47b0d1babd66fd6c",
       "scope": "Forced termination after a saved recognition; restart and durable search/result verification."
     },
     {
@@ -40,7 +40,7 @@
     {
       "name": "Unchanged exports",
       "status": "open",
-      "job": "ba13d485f33bf55717f357a31fff3fa3",
+      "job": "1609f1d34efacaaf47b0d1babd66fd6c",
       "scope": "Byte equality of image-return JPEG before and after migration/restart, with source image digest preservation."
     },
     {
@@ -52,14 +52,14 @@
     {
       "name": "Startup of already edited captures",
       "status": "open",
-      "job": "ba13d485f33bf55717f357a31fff3fa3",
+      "job": "1609f1d34efacaaf47b0d1babd66fd6c",
       "scope": "Alter pixels and set hasEdits while closed; stale search absent on startup, current recognition saved, no repeated recognition after crash."
     },
     {
       "name": "Quick Look and Annotate actions",
-      "status": "done",
-      "job": "e82f48e5137bb9c493dd1508ffd4c0f6",
-      "scope": "Native actions and current text, one deliberate read per action, unchanged images; earlier source. Shared-request final-source behavior additionally verified in 7ca34eab18c2a3505131d92873b902f7."
+      "status": "open",
+      "job": "e7b293987c07d6baa505e0e246c60ea7",
+      "scope": "Final-source native repeat required; earlier action evidence is retained but does not close this item."
     },
     {
       "name": "Overlapping reads and interrupted migration",
