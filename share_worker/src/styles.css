@@ -14,20 +14,26 @@
 
 .video-player {
   width: 100%;
+  height: 100%;
   border-radius: inherit;
 }
 
 .video-player video {
-  object-fit: contain;
-}
-
-.video-player--fill,
-.video-player--fill video {
   height: 100%;
+  object-fit: contain;
 }
 
 .media-default-skin {
   border-radius: 0 !important;
+}
+
+.video-player.media-default-skin .media-overlay {
+  background-image: linear-gradient(
+    to top,
+    rgb(0 0 0 / 0.6),
+    rgb(0 0 0 / 0.45) 4.5rem,
+    rgb(0 0 0 / 0) 9rem
+  );
 }
 
 /* ─── Transcript frame-preview popover ───

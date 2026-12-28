@@ -1,4 +1,5 @@
 import { Popover } from "@cloudflare/kumo";
+import { useLocation } from "@tanstack/react-router";
 import type { ReactElement, SVGProps } from "react";
 import type { AuthProvider } from "@/lib/use-auth";
 
@@ -81,6 +82,8 @@ export function SignInPopover({
   title,
   trigger,
 }: SignInPopoverProps) {
+  const pathname = useLocation({ select: (location) => location.pathname });
+
   return (
     <Popover>
       <Popover.Trigger render={trigger} />
@@ -95,9 +98,7 @@ export function SignInPopover({
             return (
               <a
                 key={provider}
-                href={`/api/auth/login?provider=${provider}&redirect=${encodeURIComponent(
-                  window.location.pathname,
-                )}`}
+                href={`/api/auth/login?provider=${provider}&redirect=${encodeURIComponent(pathname)}`}
                 className="flex items-center justify-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm font-medium text-neutral-700 transition-colors hover:bg-neutral-50"
               >
                 <Icon className="size-4" />

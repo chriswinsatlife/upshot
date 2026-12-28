@@ -54,8 +54,7 @@ export const Route = createFileRoute("/$id")({
     const duration = upload.duration
       ? ` · ${Math.round(upload.duration)}s`
       : "";
-    const description = `Shared by ${author.name} via Upshot${duration}${dimensions}`;
-    const title = `${displayTitle} — Upshot`;
+    const description = `${author ? `Shared by ${author.name} with Upshot` : "Shared with Upshot"}${duration}${dimensions}`;
     const previewImage = isVideo
       ? upload.posterKey
         ? `${origin}/api/poster/${upload.id}`
@@ -64,9 +63,10 @@ export const Route = createFileRoute("/$id")({
 
     return {
       meta: [
-        { title },
+        { title: displayTitle },
+        { property: "og:site_name", content: "Upshot" },
         { name: "description", content: description },
-        { property: "og:title", content: title },
+        { property: "og:title", content: displayTitle },
         { property: "og:description", content: description },
         { property: "og:type", content: isVideo ? "video.other" : "website" },
         ...(isVideo
@@ -94,7 +94,7 @@ export const Route = createFileRoute("/$id")({
           ? [
               { property: "og:image", content: previewImage },
               { name: "twitter:card", content: "summary_large_image" },
-              { name: "twitter:title", content: title },
+              { name: "twitter:title", content: displayTitle },
               { name: "twitter:description", content: description },
               { name: "twitter:image", content: previewImage },
             ]

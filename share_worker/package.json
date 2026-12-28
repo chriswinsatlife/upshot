@@ -1,6 +1,6 @@
 {
   "name": "upshot-share-worker",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Upshot Cloud: screenshot and recording sharing on Cloudflare Workers, R2, and D1",
   "private": true,
   "type": "module",

@@ -14,21 +14,12 @@ function HomePage() {
 
   return (
     <main className="flex h-dvh w-full flex-col items-center justify-center bg-neutral-100">
-      <div className="flex flex-col items-center gap-4">
-        <img
-          src={author.avatar}
-          className="size-14 rounded-full"
-          alt={author.name}
-        />
-        <div className="text-center">
-          <h1 className="text-xl font-semibold text-neutral-900">
-            Upshot Cloud
-          </h1>
-          <p className="mt-1 text-sm text-neutral-500">
-            Screenshot sharing by {author.name}
-          </p>
-        </div>
-      </div>
+      <h1 className="text-xl font-semibold text-neutral-900">Upshot Cloud</h1>
+      {author && (
+        <p className="mt-1 text-sm text-neutral-500">
+          Shared by {author.name}
+        </p>
+      )}
     </main>
   )
 }

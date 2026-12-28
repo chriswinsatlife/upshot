@@ -1,8 +1,7 @@
 import "@videojs/react/video/skin.css"
 import { createPlayer } from "@videojs/react"
 import { Video, VideoSkin, videoFeatures } from "@videojs/react/video"
-import { useEffect, useMemo, useRef, useState } from "react"
-import type { CSSProperties } from "react"
+import { useEffect, useRef, useState } from "react"
 
 export interface Chapter {
   title: string
@@ -26,9 +25,6 @@ export function getChapterAtTime(
 interface VideoPlayerProps {
   src: string
   poster?: string
-  className?: string
-  style?: CSSProperties
-  layout?: "responsive" | "fill"
   initialTime?: number
   subtitlesUrl?: string
   /** Storyboard WebVTT for hover-scrub thumbnail previews. */
@@ -49,9 +45,6 @@ const Player = createPlayer({ features: videoFeatures })
 export function VideoPlayer({
   src,
   poster,
-  className,
-  style,
-  layout = "responsive",
   initialTime = 0,
   subtitlesUrl,
   thumbnailsUrl,
@@ -60,30 +53,13 @@ export function VideoPlayer({
 }: VideoPlayerProps) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const [startingTime] = useState(initialTime)
-  const [aspectRatio, setAspectRatio] = useState<string>()
   const hasAppliedInitialTimeRef = useRef(false)
 
-  const mergedStyle = useMemo(() => {
-    if (layout !== "responsive" || !aspectRatio) {
-      return style
-    }
-
-    return {
-      ...style,
-      aspectRatio,
-    }
-  }, [aspectRatio, layout, style])
-
-  // The theater-mode layout swap remounts the player; picking the start
-  // time up from the previous instance keeps playback continuous.
   useEffect(() => {
     const element = videoRef.current
     if (!element) return
 
     const handleLoadedMetadata = () => {
-      if (element.videoWidth > 0 && element.videoHeight > 0) {
-        setAspectRatio(`${element.videoWidth} / ${element.videoHeight}`)
-      }
       if (!hasAppliedInitialTimeRef.current && startingTime > 0) {
         try {
           element.currentTime = startingTime
@@ -108,13 +84,7 @@ export function VideoPlayer({
 
   return (
     <Player.Provider>
-      <VideoSkin
-        poster={poster}
-        className={[`video-player video-player--${layout}`, className]
-          .filter(Boolean)
-          .join(" ")}
-        style={mergedStyle}
-      >
+      <VideoSkin poster={poster} className="video-player">
         <Video
           ref={videoRef}
           src={src}

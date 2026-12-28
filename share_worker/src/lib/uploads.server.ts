@@ -6,27 +6,18 @@ import { db } from "@/db";
 import { likes, uploads } from "@/db/schema";
 import { parseTranscript } from "@/lib/transcript";
 
-export const WORKER_VERSION = "1.0.1";
+export const WORKER_VERSION = "1.0.2";
 
 export interface Author {
   name: string;
-  avatar: string;
+  avatar: string | null;
 }
 
-export function getAuthor(): Author {
-  const configuredName = Reflect.get(env, "AUTHOR_NAME");
-  const configuredAvatar = Reflect.get(env, "AUTHOR_AVATAR");
-
-  return {
-    name:
-      typeof configuredName === "string" && configuredName
-        ? configuredName
-        : "Anonymous",
-    avatar:
-      typeof configuredAvatar === "string" && configuredAvatar
-        ? configuredAvatar
-        : "https://api.dicebear.com/10.x/glyphs/svg?seed=Upshot",
-  };
+export function getAuthor(): Author | null {
+  const name = Reflect.get(env, "AUTHOR_NAME");
+  const avatar = Reflect.get(env, "AUTHOR_AVATAR");
+  if (typeof name !== "string" || !name) return null;
+  return { name, avatar: typeof avatar === "string" && avatar ? avatar : null };
 }
 
 export async function getUploadById(id: string): Promise<Upload | null> {

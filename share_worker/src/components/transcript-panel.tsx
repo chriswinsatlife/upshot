@@ -236,8 +236,7 @@ export function TranscriptPanel({
         </div>
       )}
 
-      {/* Search, one quiet row */}
-      <div className="shrink-0 px-2 pb-2">
+      <div className="shrink-0 pb-2">
         <div className="relative">
           <MagnifyingGlassIcon
             size={14}
@@ -247,7 +246,7 @@ export function TranscriptPanel({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search transcript..."
-            className="w-full rounded-lg bg-neutral-100 py-3 pr-3 pl-8 text-xs transition-colors placeholder:text-neutral-400 focus:bg-neutral-200 focus:outline-none"
+            className="w-full rounded-lg bg-neutral-100 py-3 pr-3 pl-8 text-xs transition-colors placeholder:text-neutral-500 focus:bg-neutral-200 focus:outline-none"
           />
         </div>
       </div>
@@ -258,7 +257,7 @@ export function TranscriptPanel({
           ref={scrollContainerRef}
           onScroll={handleScroll}
           onMouseLeave={() => setPreviewOpen(false)}
-          className="h-full space-y-1 overflow-y-auto px-2 pb-2"
+          className="h-full space-y-1 overflow-y-auto pb-2"
         >
           {filteredSegments.map((segment, index) => {
             const originalIndex = searchQuery
@@ -271,20 +270,19 @@ export function TranscriptPanel({
                 key={`${segment.start}-${index}`}
                 ref={isActive ? activeSegmentRef : undefined}
                 onClick={() => onSeek(segment.start)}
-                className={`flex cursor-pointer gap-1.5 rounded-xl px-3 py-2 transition-colors ${
+                className={`flex cursor-pointer items-baseline gap-2 rounded-xl px-3 py-2 transition-colors ${
                   isActive ? "bg-neutral-200" : "hover:bg-neutral-50"
                 }`}
               >
                 <span
                   onMouseEnter={(e) => handleTimestampEnter(segment.start, e)}
-                  className="-mx-1 flex w-10 shrink-0 items-center justify-center rounded font-mono text-sm font-medium text-neutral-600 tabular-nums transition-colors hover:bg-neutral-300/50"
+                  className="min-w-10 shrink-0 text-sm leading-relaxed text-neutral-500 tabular-nums"
                 >
                   {formatDuration(segment.start)}
                 </span>
-                <span className="text-neutral-300">•</span>
                 <p
-                  className={`text-sm leading-relaxed ${
-                    isActive ? "text-neutral-800" : "text-neutral-500"
+                  className={`text-sm leading-relaxed text-pretty ${
+                    isActive ? "text-neutral-900" : "text-neutral-600"
                   }`}
                 >
                   {highlightText(segment.text, searchQuery)}

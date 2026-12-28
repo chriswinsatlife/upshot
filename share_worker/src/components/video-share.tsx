@@ -1,6 +1,6 @@
 import { Tabs, useKumoToastManager } from "@cloudflare/kumo";
 import { Button, LinkButton } from "@cloudflare/kumo/components/button";
-import { DownloadSimpleIcon, ShareNetworkIcon } from "@phosphor-icons/react";
+import { DownloadSimpleIcon, LinkIcon } from "@phosphor-icons/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Upload } from "@/db/schema";
 import type { Author } from "@/lib/uploads.server";
@@ -10,29 +10,23 @@ import type { AuthState } from "@/lib/use-auth";
 import { CommentsPanel } from "@/components/comments-panel";
 import { LikeButton } from "@/components/like-button";
 import { ShareHeader } from "@/components/share-header";
+import { SharePageLayout } from "@/components/share-page-layout";
 import { TranscriptPanel } from "@/components/transcript-panel";
 import { VideoPlayer, getChapterAtTime } from "@/components/video-player";
-import {
-  formatBytes,
-  formatDuration,
-  formatTimeAgo,
-  formatViews,
-} from "@/lib/format";
+import { formatDuration, formatTimeAgo, formatViews } from "@/lib/format";
 import { parseStoryboardMeta } from "@/lib/storyboard";
 import { useAuth } from "@/lib/use-auth";
 import { recordShareView } from "@/lib/viewer-identity";
 
 interface VideoShareProps {
   upload: Upload;
-  author: Author;
+  author: Author | null;
   origin: string;
   transcript: Transcript | null;
   likeCount: number;
   auth: AuthState;
 }
 
-/** The share page, layout ported from Bloom: sticky header, video with
- *  sidebar (transcript/comments), and an info row below. */
 export function VideoShare({
   upload,
   author,
@@ -46,6 +40,9 @@ export function VideoShare({
     transcript ? "transcript" : "comments",
   );
   const [views, setViews] = useState(upload.views);
+  const [aspectRatio, setAspectRatio] = useState(
+    upload.width && upload.height ? upload.width / upload.height : 16 / 9,
+  );
   const activeVideoRef = useRef<HTMLVideoElement | null>(null);
   const toastManager = useKumoToastManager();
   const { auth, signOut } = useAuth(initialAuth);
@@ -64,7 +61,6 @@ export function VideoShare({
   // Comments/likes need both the upload's own switch and a deployment
   // that actually has sign-in configured.
   const showComments = upload.socialEnabled && auth.authEnabled;
-  const hasSidebar = hasTranscript || showComments;
 
   // Sprite sheet + grid for the transcript's hover frame previews.
   const storyboard = useMemo(() => {
@@ -106,6 +102,9 @@ export function VideoShare({
 
   const handlePlayerActivate = useCallback((element: HTMLVideoElement) => {
     activeVideoRef.current = element;
+    if (element.videoWidth > 0 && element.videoHeight > 0) {
+      setAspectRatio(element.videoWidth / element.videoHeight);
+    }
   }, []);
 
   const handlePlayerTimeUpdate = useCallback(
@@ -137,7 +136,7 @@ export function VideoShare({
   // Tabs only make sense once there's something to switch between.
   const showSidebarTabs = hasTranscript && showComments;
   const sidebarTabs = (
-    <div className="shrink-0 px-2 pb-2">
+    <div className="shrink-0 pb-2">
       <Tabs
         tabs={[
           { value: "transcript", label: "Transcript" },
@@ -169,181 +168,80 @@ export function VideoShare({
       />
     ) : null;
 
-  const videoInfo = (
-    <VideoInfo
-      upload={upload}
-      author={author}
-      views={views}
-      likeCount={likeCount}
-      auth={auth}
-      showLike={showComments}
-      mediaSource={mediaSource}
-      onNotify={(message, variant) =>
-        toastManager.add({ title: message, variant })
-      }
-    />
-  );
-
-  return (
-    <div className="flex min-h-screen flex-col bg-neutral-50">
-      <ShareHeader user={auth.user} onSignOut={() => void signOut()} />
-
-      {/* Content: YouTube-like layout. Without a sidebar, cap the width
-          instead of letting the video stretch edge-to-edge. */}
-      <div className="flex-1 overflow-auto px-0 py-0 lg:px-6 lg:py-6">
-        <div
-          className={`flex flex-col ${hasSidebar ? "" : "mx-auto w-full max-w-5xl"}`}
-        >
-          {/* Row 1: Video + Sidebar */}
-          <div className="flex flex-col lg:flex-row lg:gap-6">
-            {/* Video */}
-            <div
-              className="w-full overflow-hidden rounded-none bg-neutral-100 ring-1 ring-neutral-200 lg:flex-1 lg:rounded-2xl"
-              style={{ maxHeight: "calc(100vh - 56px - 240px)" }}
-            >
-              <VideoPlayer
-                src={mediaSource}
-                poster={posterSource}
-                initialTime={currentTime}
-                subtitlesUrl={subtitlesUrl}
-                thumbnailsUrl={thumbnailsUrl}
-                onActivate={handlePlayerActivate}
-                onTimeUpdate={handlePlayerTimeUpdate}
-                className="block h-full w-full"
-              />
-            </div>
-
-            {/* Sidebar */}
-            {hasSidebar && (
-              <div
-                className="hidden shrink-0 flex-col lg:flex"
-                style={{
-                  width: "400px",
-                  maxHeight: "calc(100vh - 56px - 240px)",
-                }}
-              >
-                {showSidebarTabs && sidebarTabs}
-                <div className="min-h-0 flex-1">{sidebarContent}</div>
-              </div>
-            )}
-          </div>
-
-          {/* Row 2: Video Info + Chapters (constrained to video width) */}
-          <div
-            className={`mt-3 w-full px-4 lg:px-0 ${hasSidebar ? "lg:max-w-[calc(100%-400px-1.5rem)]" : ""}`}
-          >
-            {videoInfo}
-
-            {currentChapter && (
-              <CurrentChapterIndicator chapter={currentChapter} />
-            )}
-          </div>
-
-          {/* Mobile-only: Sidebar below content */}
-          {hasSidebar && (
-            <div className="mt-4 px-4 lg:hidden">
-              {showSidebarTabs && sidebarTabs}
-              <div className="flex flex-col" style={{ maxHeight: "400px" }}>
-                {sidebarContent}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function VideoInfo({
-  upload,
-  author,
-  views,
-  likeCount,
-  auth,
-  showLike,
-  mediaSource,
-  onNotify,
-}: {
-  upload: Upload;
-  author: Author;
-  views: number;
-  likeCount: number;
-  auth: AuthState;
-  showLike: boolean;
-  mediaSource: string;
-  onNotify: (message: string, variant?: "error") => void;
-}) {
-  const title = upload.title?.trim() || upload.filename;
-  // One quiet metadata line under the author instead of a separate bar.
-  const metadata = [
-    formatTimeAgo(upload.createdAt),
-    formatBytes(upload.size),
-    upload.duration ? formatDuration(upload.duration) : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-
-  const handleShare = async () => {
+  const handleCopyLink = async () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
-      onNotify("Link copied");
+      toastManager.add({ title: "Link copied" });
     } catch {
-      onNotify("Failed to copy link", "error");
+      toastManager.add({ title: "Failed to copy link", variant: "error" });
     }
   };
 
   return (
-    <div className="flex flex-col">
-      {/* Title */}
-      <h1 className="text-lg font-semibold text-neutral-900 lg:text-xl">
-        {title}
-      </h1>
-
-      {/* Author + Actions row */}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-        {/* Author */}
-        <div className="flex min-w-0 items-center gap-3">
-          <img
-            src={author.avatar}
-            alt={author.name}
-            className="size-10 shrink-0 rounded-full"
-          />
-          <div className="min-w-0">
-            <p className="font-medium text-neutral-900">{author.name}</p>
-            <p className="text-xs text-neutral-500">{metadata}</p>
+    <SharePageLayout
+      header={
+        <ShareHeader
+          title={upload.title?.trim() || upload.filename}
+          author={author}
+          details={[formatTimeAgo(upload.createdAt), formatViews(views)]}
+          actions={
+            <>
+              {showComments && (
+                <LikeButton
+                  uploadId={upload.id}
+                  auth={auth}
+                  initialCount={likeCount}
+                />
+              )}
+              <Button
+                variant="secondary"
+                icon={<LinkIcon weight="bold" />}
+                onClick={() => void handleCopyLink()}
+              >
+                Copy Link
+              </Button>
+              <LinkButton
+                href={mediaSource}
+                download={upload.filename}
+                variant="secondary"
+                icon={<DownloadSimpleIcon weight="bold" />}
+              >
+                Download
+              </LinkButton>
+            </>
+          }
+          user={auth.user}
+          onSignOut={() => void signOut()}
+        />
+      }
+      mediaAspectRatio={aspectRatio}
+      media={
+        <VideoPlayer
+          src={mediaSource}
+          poster={posterSource}
+          initialTime={currentTime}
+          subtitlesUrl={subtitlesUrl}
+          thumbnailsUrl={thumbnailsUrl}
+          onActivate={handlePlayerActivate}
+          onTimeUpdate={handlePlayerTimeUpdate}
+        />
+      }
+      belowMedia={
+        currentChapter && (
+          <div className="px-4 lg:px-0">
+            <CurrentChapterIndicator chapter={currentChapter} />
           </div>
-        </div>
-
-        {/* Actions */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 flex items-center gap-1.5 text-sm font-medium text-neutral-500">
-            {formatViews(views)}
-          </span>
-          {showLike && (
-            <LikeButton
-              uploadId={upload.id}
-              auth={auth}
-              initialCount={likeCount}
-            />
-          )}
-          <Button
-            variant="secondary"
-            icon={<ShareNetworkIcon weight="bold" />}
-            onClick={() => void handleShare()}
-          >
-            Share
-          </Button>
-          <LinkButton
-            href={mediaSource}
-            download={upload.filename}
-            variant="secondary"
-            icon={<DownloadSimpleIcon weight="bold" />}
-          >
-            Download
-          </LinkButton>
-        </div>
-      </div>
-    </div>
+        )
+      }
+      sidebar={
+        sidebarContent && (
+          <>
+            {showSidebarTabs && sidebarTabs}
+            <div className="min-h-0 flex-1">{sidebarContent}</div>
+          </>
+        )
+      }
+    />
   );
 }
 
