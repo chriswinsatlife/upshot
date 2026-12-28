@@ -1,5 +1,5 @@
 {
-  "accepted": true,
+  "accepted": false,
   "decisionSource": "Operations Lead",
   "decisionThread": "t3-thread://v2/21136ffd-1b2f-4b99-9327-f381817bf10d/mcp:launch:4bfac4c6a567cdec03a86c4425b84cea971ec42249885fbac952075cc6a19a57",
   "decisionMessageItem": "turn-item:provider:claudeAgent:native-item:msg_011CiTXbAiy7xteHA3ET7Ztz%3Atext%3A0",
@@ -9,17 +9,23 @@
   "productionCandidateUnchanged": true,
   "typingLimitMilliseconds": 5,
   "productionSigningNotApproved": true,
+  "previousApprovalRejected": true,
+  "rejectionReason": "Important decision completed below the human-required ten-minute minimum",
+  "decisionDurationSeconds": 16.476,
+  "reviewRequested": true,
   "execution": {
     "recovery": "9267988cb18d6a7e64b2a6d7b9e0edea",
     "failedStartupCleanup": "909b7ccfbd1b33139b8bbb9405f3f318",
     "applicationPreparation": "b34358ac2977887fdcedffb1d5eabbe7",
     "comparison": "06ee479239ae6a616335187fe45cb595",
     "unsignedCandidate": "c5c6acfc4b5226ee0f66de908a11a535",
-    "methodAccepted": true,
-    "results": "pending_automatic_delivery",
+    "methodAccepted": false,
+    "results": "awaiting_substantive_method_review_and_native_recovery",
     "signingAndInstallation": "paused",
     "supersededComparison": "de8999eb7497769775f1acd8c93ed235",
     "supersededUnsignedCandidate": "012581bac08bb003b979a8d6e0d7c9c7",
-    "logParserValidated": true
+    "logParserValidated": true,
+    "comparisonStatus": "cancelled",
+    "unsignedCandidateStatus": "cancelled"
   }
 }
