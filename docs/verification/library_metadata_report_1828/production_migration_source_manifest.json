@@ -1,0 +1,16 @@
+{
+  "revision": "f61de9b09b0655189f44b21dcb235cf49037d5ea",
+  "indexSourceSHA256": "b1c2145bc1fe3c699c9d974292e1d36ab65621fdb96f6b8603f4f506d5d3d998",
+  "storeExtractSHA256": "9a984542086cb5ca95cab2f1609b7e935316fc119920bfd8645a0d9c7631fd67",
+  "files": {
+    "AgentJSON.swift": "1113fe5b40219832b42403e347ac9d79d1df36f9f4ad679fef09a665c8e80a43",
+    "CaptureAnalysisRepair.swift": "77f84d63025caa8d33a997a144215de86021d47d8346ea285cafb45cf15932fd",
+    "CaptureHistoricalSearchMigration.swift": "437e93be0be7443ca4bcb1c5f9604adf138d9fe98523a94ba66b34ba26e1500a",
+    "CaptureImageFingerprint.swift": "8875fd1b074e6e0676a5207e8e5e4cf9b761c61b5f60c43b89fe7709e919640f",
+    "CaptureLibraryAnalysis.swift": "536cad2e8213665399102ab04ea2516183edda360baf89ca9e0bf0fe8b2a7ebe",
+    "CaptureVisualTraits.swift": "3e0471bb7ea928b4dd7c07fe209a8c8fb2794fbfe64bf733c7398c2d634b0e45",
+    "ScreenshotEditFileTransaction.swift": "990ad1ba037e6fb8d8878fb6d44b1479e04cc8f8830222bcdb588d1d9b2a70c2",
+    "ScreenshotFileIdentity.swift": "d71f8c8895a262708ac30ba77198a9a43466406e61f2a2600af7e96b7c441a96",
+    "ScreenshotMetadataWriter.swift": "a3780a3ef2968e114291f8096ffb18f2a7c81c76fe8cacb0864ed89c109e1ce6"
+  }
+}

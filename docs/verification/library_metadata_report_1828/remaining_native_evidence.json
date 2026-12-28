@@ -90,10 +90,21 @@
       "status": "open",
       "job": null,
       "scope": "Prepare after remaining native evidence. Requires Operations Lead approval of package before signing or installation."
+    },
+    {
+      "name": "Production migration list and actual-data copied-index rehearsal",
+      "status": "pending",
+      "scope": "Required before signing; preserve all real images, dates, history and live index."
+    },
+    {
+      "name": "Generated application sequence through installation migration creation",
+      "status": "pending",
+      "scope": "Start with no prepared migration list; use 1817 inferred, 3 historical deferred and 38 targeted captures."
     }
   ],
   "applicationSourceChanged": false,
   "packageApproved": false,
   "prePackageNativeEvidenceComplete": true,
-  "firstLaunchReviewPending": true
+  "firstLaunchReviewPending": true,
+  "prePackageComplete": false
 }
