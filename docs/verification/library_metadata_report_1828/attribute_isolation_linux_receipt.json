@@ -1,0 +1,13 @@
+{
+  "scope": "Attribute changes, individual unreadable records, and Library source validation repairs",
+  "sourceRevision": "6666cfa",
+  "exitCode": 0,
+  "completedOutput": [
+    "Screenshot save checks passed: commit, rollback, new-file cleanup, staging failure, and annotation removal.",
+    "Editor camera checks passed (361 assertions): gesture start/end, cumulative input, repeat pinch, fit limits, stable anchor, reversal, scroll arbitration, resize, crop.",
+    "Updated render-state source locations for 56 source files.",
+    "ALL_LINUX_VERIFICATION_PASSED"
+  ],
+  "nativeBehaviorVerified": false,
+  "performanceVerified": false
+}
