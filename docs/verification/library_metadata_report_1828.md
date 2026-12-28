@@ -23,6 +23,8 @@ The per-capture reading implementation passed compilation and native capture of 
 
 Inspection at native image size confirmed that the selected pending capture shows “Reading text…”, while the selected failed capture has no reading pane even when another capture is actively reading. Completed OCR shows current text and no reading pane. The internal Text Provenance row is absent. The unavailable-search alert displays the retry instruction in both appearances. These observations verify functional content and state; presentation approval is separate. Live Quick Look and Annotate interactions, installation, installed classification events, and permission verification remain pending.
 
+The first live Quick Look action passed recognition, current-text lookup, historical-text removal, and passive-refresh assertions. The following capture selection timed out because its cell extended below the visible collection area. The selection harness now filters through the existing Library search field before clicking the single matching capture, and image integrity assertions cover every generated PNG. The repeat is queued. Inspection also found that the retained Quick Look screenshot preceded image-preview layout completion; subsequent visual evidence must wait for the preview content and stable window bounds. The dependent release build did not start after the failed interaction run.
+
 ## Preserved Data
 
 Backup at `~/Library/Application Support/Upshot/Library Index Backups/report_1828_20261227_1528/Library Index` contains 3,740 files and 1,868 valid analysis records; migration evidence uses original live analysis-file dates rather than backup-copy dates.
