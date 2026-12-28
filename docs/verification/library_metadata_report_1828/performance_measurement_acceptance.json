@@ -1,24 +1,16 @@
 {
-  "accepted": false,
+  "accepted": true,
   "candidateSource": "f61de9b09b0655189f44b21dcb235cf49037d5ea",
-  "programManifestSHA256": null,
+  "programManifestSHA256": "fd2edd095486963af12defe571e51d3ccc6a569b0bde103c7ada4a660648accc",
   "authorizationSource": {
     "threadId": "mcp:launch:4bfac4c6a567cdec03a86c4425b84cea971ec42249885fbac952075cc6a19a57",
-    "itemId": "turn-item:provider:claudeAgent:native-item:toolu_012WVgUksAN54huFHdZLUXHB",
-    "messageId": "message:mcp:5b4a1d85-5534-40e7-9f68-85b1acf54d79:thread-send:991579ee-322a-413b-98ac-3eaa58eda02d"
+    "messageId": "message:mcp:02505151-196e-45e1-a1aa-3d9447c8360f:thread-send:4f4e24ed-dbab-438a-891a-f9948f1d5374"
   },
-  "previousReviewedManifestSHA256": "f6937e69c1f2f24ef64ab55e9532c9a9ed39d7487eaf14f09ba3e233b09d44e3",
-  "scope": "Measurement only; signing and installation remain paused.",
-  "requiredCorrection": "Native drawing events are required across each scrolling run, with zero duration on steps having zero events. Typing and category-click event requirements remain unchanged.",
-  "onlyAuthorizedProgramChanges": [
-    "compare_results.mjs",
-    "runtime_performance.mjs",
-    "verify_comparison_pipeline.mjs"
-  ],
-  "generatedPipelinePassed": true,
-  "plantedDefectsRejected": 7,
-  "nativeCancellationPassed": true,
+  "scope": "One full performance comparison only.",
+  "nativeTrialPassed": true,
+  "rule": "Six cycles; first excluded; exact-binomial sign-test median bounds per position and scenario, five-millisecond budget and per-scenario p95 condition.",
+  "allOutcomesRequireOperationsLeadReview": true,
+  "automaticRepeatAllowed": false,
   "productionSigningApproved": false,
-  "reason": "Only the native trial is authorized. The revised full comparison requires Operations Lead review after the trial.",
-  "lastConditionallyAcceptedManifestSHA256": "f906bcbebcf71cda52153e64c955cc817c1cf79fd3a7e789339464e53287c9f9"
+  "productionInstallationApproved": false
 }
