@@ -58,13 +58,12 @@
   "originalEncodedSizeMatch": false,
   "originalMeasurementAcceptance": "Supplementary evidence only because compressed-file sizes exceed the reference distribution",
   "matchedFixtureRevision": {
-    "status": "generation_and_measurement_queued",
+    "status": "native_copy_preparation_and_measurement_queued",
     "buildJob": "102df9d0ec39a17443796fae3b9964da",
-    "measurementJob": "a01e86e7ec5eb4770ad2e519209ff60e",
+    "measurementJob": "e90f0fe154ee18d8e32bf1d5d6cfe26f",
     "applicationSourceChanged": false,
     "releaseApplicationReused": true,
     "encodedSizeToleranceFraction": 0.03,
-    "copyOnWriteImageIsolation": true,
     "programs": [
       {
         "file": "generate_images.swift",
@@ -73,8 +72,8 @@
       },
       {
         "file": "prepare_records.mjs",
-        "sha256": "54f086c83b9c09a88cfb8df17f9a2f461e8a6ad129dea313f22d64a26410b6c1",
-        "source": "import {readFileSync,writeFileSync,mkdirSync,copyFileSync,statSync,utimesSync,realpathSync,constants} from 'node:fs';\nimport {join} from 'node:path';\nimport {createHash,randomUUID} from 'node:crypto';\nimport assert from 'node:assert/strict';\nconst root=realpathSync(process.argv[2]);\nconst images=JSON.parse(readFileSync(join(root,'images/images.json')));\nassert.equal(images.length,1860);\nconst quantile=(values,p)=>values.toSorted((a,b)=>a-b)[Math.ceil(values.length*p)-1];\nconst areas=images.map(image=>image.width*image.height/1e6),sizes=images.map(image=>image.size);\nconst shape={count:images.length,megapixels:areas.reduce((a,b)=>a+b,0),encodedMB:sizes.reduce((a,b)=>a+b,0)/1e6,pixelArea:{p10:quantile(areas,.1),median:quantile(areas,.5),p90:quantile(areas,.9),maximum:Math.max(...areas)},encodedSize:{p10:quantile(sizes,.1),median:quantile(sizes,.5),p90:quantile(sizes,.9),maximum:Math.max(...sizes)}};\nassert(Math.abs(shape.megapixels-4633)<5);assert.equal(shape.pixelArea.p10,.08);assert.equal(shape.pixelArea.median,.95);assert(Math.abs(shape.pixelArea.p90-7.72)<.01);\nassert(Math.abs(shape.encodedMB/749-1)<.03);assert(Math.abs(shape.encodedSize.median/142000-1)<.03);assert(Math.abs(shape.encodedSize.p90/1000000-1)<.03);assert(Math.abs(shape.encodedSize.maximum/8400000-1)<.03);\nwriteFileSync(join(root,'fixture_shape.json'),JSON.stringify(shape,null,2));\nfor(const variant of ['full','interrupted']){\n const support=join(root,variant,'data');mkdirSync(join(support,'History'),{recursive:true});mkdirSync(join(support,'Library Index'),{recursive:true});\n const rows=[],entries=[];let seconds=Math.floor(Date.now()/1000)-8000;\n for(const [index,image] of images.entries()){\n  const id=randomUUID().toUpperCase(),path=join(support,'History',image.fileName),time=seconds+index;\n  copyFileSync(join(root,'images/History',image.fileName),path,constants.COPYFILE_FICLONE_FORCE);utimesSync(path,time,time);\n  const analysis={id,version:3,fingerprint:path+':'+time+'.0',lines:[{text:'migrationtext '+index}],title:'Migration capture '+String(index).padStart(4,'0'),keywords:['migration'],classifier:'model',modelDeclined:false,textRecognitionNeedsRetry:false,hasFeaturePrint:false,category:'document'};\n  const analysisFile=join(support,'Library Index',createHash('sha256').update(id).digest('hex').slice(0,32)+'.json');\n  writeFileSync(analysisFile,JSON.stringify(analysis));assert.equal(analysis.pixelFingerprint,undefined);\n  rows.push({id,fileName:image.fileName,pixelWidth:image.width,pixelHeight:image.height,hasEdits:false,displayName:analysis.title,createdAt:time-978307200,updatedAt:time-978307200,source:{appName:'Migration Measurement'}});\n  entries.push({id,fileName:image.fileName,analysisFile,sha256:createHash('sha256').update(readFileSync(path)).digest('hex'),modified:statSync(path).mtimeMs});\n }\n writeFileSync(join(support,'history.json'),JSON.stringify(rows));writeFileSync(join(root,variant,'entries.json'),JSON.stringify(entries));\n console.log('DEVICE_QUEUE_PROGRESS: first_launch_records_prepared='+variant);\n}\nconsole.log(JSON.stringify(shape));\n"
+        "sha256": "0acd5162462e69681f0dad16611f927f840660fc0f37b8d09f5f628382c632e0",
+        "source": "import {readFileSync,writeFileSync,mkdirSync,statSync,utimesSync,realpathSync} from 'node:fs';\nimport {execFileSync} from 'node:child_process';\nimport {join} from 'node:path';\nimport {createHash,randomUUID} from 'node:crypto';\nimport assert from 'node:assert/strict';\nconst root=realpathSync(process.argv[2]);\nconst images=JSON.parse(readFileSync(join(root,'images/images.json')));\nassert.equal(images.length,1860);\nconst quantile=(values,p)=>values.toSorted((a,b)=>a-b)[Math.ceil(values.length*p)-1];\nconst areas=images.map(image=>image.width*image.height/1e6),sizes=images.map(image=>image.size);\nconst shape={count:images.length,megapixels:areas.reduce((a,b)=>a+b,0),encodedMB:sizes.reduce((a,b)=>a+b,0)/1e6,pixelArea:{p10:quantile(areas,.1),median:quantile(areas,.5),p90:quantile(areas,.9),maximum:Math.max(...areas)},encodedSize:{p10:quantile(sizes,.1),median:quantile(sizes,.5),p90:quantile(sizes,.9),maximum:Math.max(...sizes)}};\nassert(Math.abs(shape.megapixels-4633)<5);assert.equal(shape.pixelArea.p10,.08);assert.equal(shape.pixelArea.median,.95);assert(Math.abs(shape.pixelArea.p90-7.72)<.01);\nassert(Math.abs(shape.encodedMB/749-1)<.03);assert(Math.abs(shape.encodedSize.median/142000-1)<.03);assert(Math.abs(shape.encodedSize.p90/1000000-1)<.03);assert(Math.abs(shape.encodedSize.maximum/8400000-1)<.03);\nwriteFileSync(join(root,'fixture_shape.json'),JSON.stringify(shape,null,2));\nfor(const variant of ['full','interrupted']){\n const support=join(root,variant,'data');mkdirSync(join(support,'History'),{recursive:true});mkdirSync(join(support,'Library Index'),{recursive:true});\n const rows=[],entries=[];let seconds=Math.floor(Date.now()/1000)-8000;\n for(const [index,image] of images.entries()){\n  const id=randomUUID().toUpperCase(),path=join(support,'History',image.fileName),time=seconds+index;\n  const source=join(root,'images/History',image.fileName);\n  execFileSync('/bin/cp',['-c',source,path],{timeout:30000});\n  assert.notEqual(statSync(source).ino,statSync(path).ino,'Fixture copies must have independent file identities');utimesSync(path,time,time);\n  const analysis={id,version:3,fingerprint:path+':'+time+'.0',lines:[{text:'migrationtext '+index}],title:'Migration capture '+String(index).padStart(4,'0'),keywords:['migration'],classifier:'model',modelDeclined:false,textRecognitionNeedsRetry:false,hasFeaturePrint:false,category:'document'};\n  const analysisFile=join(support,'Library Index',createHash('sha256').update(id).digest('hex').slice(0,32)+'.json');\n  writeFileSync(analysisFile,JSON.stringify(analysis));assert.equal(analysis.pixelFingerprint,undefined);\n  rows.push({id,fileName:image.fileName,pixelWidth:image.width,pixelHeight:image.height,hasEdits:false,displayName:analysis.title,createdAt:time-978307200,updatedAt:time-978307200,source:{appName:'Migration Measurement'}});\n  entries.push({id,fileName:image.fileName,analysisFile,sha256:createHash('sha256').update(readFileSync(path)).digest('hex'),modified:statSync(path).mtimeMs});\n }\n writeFileSync(join(support,'history.json'),JSON.stringify(rows));writeFileSync(join(root,variant,'entries.json'),JSON.stringify(entries));\n console.log('DEVICE_QUEUE_PROGRESS: first_launch_records_prepared='+variant);\n}\nconsole.log(JSON.stringify(shape));\n"
       },
       {
         "file": "runtime.mjs",
@@ -135,7 +134,41 @@
       "Native text-search state during loading",
       "Native positive text-search results after loading",
       "Physical footprint sample gaps must remain at or below 100 milliseconds"
-    ]
+    ],
+    "nativeCloneRequested": true,
+    "copyCommand": "cp -c",
+    "independentFileCopiesRequired": true,
+    "preparationJob": "a71f0a780d54e3db8802a4e8594e0e38",
+    "generationReceipt": "first_launch_matched_generation_receipt.json",
+    "supersededMeasurementJob": "a01e86e7ec5eb4770ad2e519209ff60e",
+    "nativeCopyPreparationOperation": {
+      "id": "upshot-report-1828-size-matched-native-copy-preparation",
+      "owner": "upshot-report-1828",
+      "application": "upshot-report-1828",
+      "profile": "remote-build",
+      "priority": 10,
+      "cwd": "/tmp/agent_temporary/upshot_report_1828",
+      "argv": [
+        "/bin/sh",
+        "-c",
+        "set -eu\nexport DEVELOPER_DIR=/Applications/Xcode_27.3.app/Contents/Developer\nroot=/tmp/agent_temporary/upshot_report_1828\nstage=\"$root/first_launch_matched\"\n\"$HOME/.local/bin/node\" --input-type=module - \"$stage\" <<'PREPARE'\nimport {readFileSync,writeFileSync,existsSync,rmSync,statSync,appendFileSync,unlinkSync} from 'node:fs';\nimport {execFileSync} from 'node:child_process';\nimport {createHash} from 'node:crypto';\nimport assert from 'node:assert/strict';\nconst root=process.argv[2],sha=path=>createHash('sha256').update(readFileSync(path)).digest('hex');assert.equal(sha(root+'/prepare_records.mjs'),'0acd5162462e69681f0dad16611f927f840660fc0f37b8d09f5f628382c632e0');\nfor(const variant of ['full','interrupted']){assert(!existsSync(root+'/'+variant+'/entries.json'),'Preserve completed fixture records');if(existsSync(root+'/'+variant))rmSync(root+'/'+variant,{recursive:true});}\nconst source=root+'/images/History/Migration capture 0000.png',probe=root+'/clone_independence_probe.png',before=sha(source);\ntry{execFileSync('/bin/cp',['-c',source,probe]);assert.notEqual(statSync(source).ino,statSync(probe).ino);assert.equal(sha(probe),before);appendFileSync(probe,'independent-copy-probe');assert.equal(sha(source),before);assert.notEqual(sha(probe),before);writeFileSync(root+'/native_copy_receipt.json',JSON.stringify({copyCommand:'cp -c',independentFileIdentity:true,initialContentsEqual:true,sourcePreservedAfterCopyMutation:true}));}finally{if(existsSync(probe))unlinkSync(probe);}\nconsole.log('DEVICE_QUEUE_PROGRESS: native_copy_independence_verified');\nPREPARE\n\"$HOME/.local/bin/node\" \"$stage/prepare_records.mjs\" \"$stage\"\nditto \"$root/first_launch/application\" \"$stage/application\"\nxcrun clang -O2 -Wall -Werror \"$stage/sample_footprint.c\" -o \"$stage/sample_footprint\"\necho DEVICE_QUEUE_PROGRESS: matched_fixture_records_and_native_sampler_prepared\n"
+      ],
+      "environment": {},
+      "timeout_seconds": 1800,
+      "max_queue_seconds": 28800,
+      "result_directory": "/tmp/agent_temporary/upshot_report_1828/first_launch_matched/preparation_results",
+      "parameters": {},
+      "required_files": [],
+      "after": [
+        "8dfcfc341cb02b5f88b66a11de00155e"
+      ],
+      "restart_safe": false,
+      "resumable": false,
+      "force_heavy": false,
+      "queue_reason": "native-build",
+      "include_files": []
+    },
+    "filesystemReport": 1997
   },
   "supplementaryMeasurementReceipt": "first_launch_supplementary_receipt.json"
 }

@@ -1,0 +1,29 @@
+{
+  "job": "102df9d0ec39a17443796fae3b9964da",
+  "exitCode": 1,
+  "status": "generation_completed_copy_preparation_failed",
+  "shape": {
+    "count": 1860,
+    "megapixels": 4631.147567999959,
+    "encodedMB": 751.922424,
+    "pixelArea": {
+      "p10": 0.08,
+      "median": 0.95,
+      "p90": 7.720704,
+      "maximum": 7.720704
+    },
+    "encodedSize": {
+      "p10": 20131,
+      "median": 143418,
+      "p90": 1003688,
+      "maximum": 8422599
+    }
+  },
+  "shapeAssertionsPassed": true,
+  "failure": "Node COPYFILE_FICLONE_FORCE returned ENOSYS at the first fixture image copy.",
+  "applicationSourceChanged": false,
+  "nativeMeasurementStarted": false,
+  "correction": "Native cp -c with independent file identities and a mutation of a disposable copy to verify source preservation; complete generated images are reused.",
+  "preparationJob": "a71f0a780d54e3db8802a4e8594e0e38",
+  "oversizedInputStillRejected": true
+}
