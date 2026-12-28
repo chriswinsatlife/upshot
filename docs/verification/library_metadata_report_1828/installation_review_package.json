@@ -125,7 +125,10 @@
     "originalMeasurementAcceptance": "Supplementary evidence only",
     "matchedMeasurementJob": "e90f0fe154ee18d8e32bf1d5d6cfe26f",
     "nativeCopyPreparationJob": "a71f0a780d54e3db8802a4e8594e0e38",
-    "matchedGenerationReceipt": "first_launch_matched_generation_receipt.json"
+    "matchedGenerationReceipt": "first_launch_matched_generation_receipt.json",
+    "matchedPreparationReceipt": "first_launch_matched_preparation_receipt.json",
+    "fixtureReady": true,
+    "matchedEncodedSizeAssertionsPassed": true
   },
   "firstLaunchSupplementaryReceipt": "first_launch_supplementary_receipt.json"
 }

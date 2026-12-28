@@ -1,0 +1,40 @@
+{
+  "job": "a71f0a780d54e3db8802a4e8594e0e38",
+  "status": "matched_fixture_preparation_passed",
+  "exitCode": 0,
+  "shape": {
+    "count": 1860,
+    "megapixels": 4631.147567999959,
+    "encodedMB": 751.922424,
+    "pixelArea": {
+      "p10": 0.08,
+      "median": 0.95,
+      "p90": 7.720704,
+      "maximum": 7.720704
+    },
+    "encodedSize": {
+      "p10": 20131,
+      "median": 143418,
+      "p90": 1003688,
+      "maximum": 8422599
+    }
+  },
+  "nativeCopy": {
+    "copyCommand": "cp -c",
+    "independentFileIdentity": true,
+    "initialContentsEqual": true,
+    "sourcePreservedAfterCopyMutation": true
+  },
+  "variants": [
+    "full",
+    "interrupted"
+  ],
+  "recordsInitiallyLackPixelFingerprint": true,
+  "releaseApplicationSource": "f61de9b09b0655189f44b21dcb235cf49037d5ea",
+  "applicationSourceChanged": false,
+  "measurementJob": "e90f0fe154ee18d8e32bf1d5d6cfe26f",
+  "measurementPending": true,
+  "installationApproved": false,
+  "stdoutSHA256": "5e3e0b1b8e62615a70bac44e97ce3acebe71540a65e7842accc08f25e195e485",
+  "stderrEmpty": true
+}
