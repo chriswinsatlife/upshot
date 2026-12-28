@@ -71,6 +71,15 @@ diff --git a/install_or_return_candidate.mjs b/install_or_return_candidate.mjs
  const sha=path=>createHash('sha256').update(readFileSync(path)).digest('hex');
  const execute=(command,args,input)=>{
   const result=spawnSync(command,args,{encoding:'utf8',input,timeout:120000,maxBuffer:8*1024*1024});
+@@ -70,7 +80,7 @@ function requireIdleInstallation(){
+  assert.equal(status.bundleIdentifier,domain);
+  assert.equal(status.recording.isActive,false,'Defer installation during recording');
+  assert.equal(status.recording.state,'idle','Defer installation until recording is idle');
+- const visible=JSON.parse(jxa(`ObjC.import('CoreGraphics');const windows=ObjC.deepUnwrap($.CGWindowListCopyWindowInfo(1,0));const applications=$.NSRunningApplication.runningApplicationsWithBundleIdentifier('${domain}');const pids=[];for(let i=0;i<Number(applications.count);i++)pids.push(Number(applications.objectAtIndex(i).processIdentifier));JSON.stringify(windows.filter(window=>pids.includes(Number(window.kCGWindowOwnerPID))&&Number(window.kCGWindowLayer)===0&&Number(window.kCGWindowAlpha)>0).length)`));
++ const visible=JSON.parse(jxa(`ObjC.import('CoreGraphics');const windows=ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(1,0)));const applications=$.NSRunningApplication.runningApplicationsWithBundleIdentifier('${domain}');const pids=[];for(let i=0;i<Number(applications.count);i++)pids.push(Number(applications.objectAtIndex(i).processIdentifier));JSON.stringify(windows.filter(window=>pids.includes(Number(window.kCGWindowOwnerPID))&&Number(window.kCGWindowLayer)===0&&Number(window.kCGWindowAlpha)>0).length)`));
+  assert.equal(visible,0,'Defer installation while a regular Upshot window is visible');
+  return status;
+ }
 @@ -85,23 +95,9 @@ function setAnalysis(enabled){
   assert.equal(execute('/usr/bin/defaults',['read',domain,'libraryAnalyzeCaptures']),enabled?'1':'0');
   assert.equal(readFileSync(config,'utf8'),value);
