@@ -40,5 +40,7 @@
     "additionsAcceptedAndCounted": true,
     "changesToEarlierFilesAndRowsRefused": true,
     "removalOfEarlierFilesAndRowsRefused": true
-  }
+  },
+  "cleanupCompleted": true,
+  "cleanupReceipt": "failed_attempt_cleanup_receipt.json"
 }
