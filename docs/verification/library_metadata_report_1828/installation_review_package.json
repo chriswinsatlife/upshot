@@ -1,5 +1,5 @@
 {
-  "status": "draft_waiting_for_pristine_archive_and_first_launch_measurement",
+  "status": "draft_waiting_for_first_launch_measurement",
   "approval": {
     "signingAllowed": false,
     "installationAllowed": false
@@ -54,8 +54,8 @@
     }
   ],
   "installation": {
-    "freshApplicationBackup": "~/Library/Application Support/Upshot/Application Backups/build_1798383853_before_<candidate>_report_1828/Upshot.app",
-    "freshIndexBackup": "~/Library/Application Support/Upshot/Library Index Backups/report_1828_before_build_<candidate>/Library Index",
+    "freshApplicationBackup": "~/Library/Application Support/Upshot/Application Backups/build_1798383853_before_1798446855_report_1828/Upshot.app",
+    "freshIndexBackup": "~/Library/Application Support/Upshot/Library Index Backups/report_1828_before_build_1798446855/Library Index",
     "preferencesBackup": "preferences_before_install.plist inside the fresh application backup",
     "configurationBackup": "config_before_install.yaml inside the fresh application backup",
     "sourceImagesReplaced": false,
@@ -103,5 +103,17 @@
   "followup1984": {
     "allowedAfter": "1828 installed and observed",
     "scope": "Measure only: loading attribution first, then changed-capture processing; send results to Astra before repair."
-  }
+  },
+  "productionArchive": {
+    "build": "1798446855",
+    "identifier": "co.chrisyork.upshot",
+    "archiveSHA256": "aba3cd7c0b9cd724924b21b9df6f19ccc5512cc77116ea449929d6dad05fb5d8",
+    "sourceRevision": "f61de9b09b0655189f44b21dcb235cf49037d5ea",
+    "sourceArchiveSHA256": "2262b2b2fd475dc79ba5c207b3597e1d779c8309db64be66f7a73d94dd536a73",
+    "verificationPassed": false,
+    "receipt": "pristine_production_archive_receipt.json",
+    "verifiedLocally": true,
+    "executed": false
+  },
+  "candidateBuild": "1798446855"
 }
