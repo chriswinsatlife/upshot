@@ -1,0 +1,70 @@
+{
+  "status": "passed_runtime_and_full_preference_restoration",
+  "sourceRevision": "f61de9b09b0655189f44b21dcb235cf49037d5ea",
+  "job": "7ca34eab18c2a3505131d92873b902f7",
+  "repetitions": [
+    {
+      "analysisOffRecognitions": 1,
+      "automatic": {
+        "ocr": 3,
+        "writes": 0
+      },
+      "afterInvalidation": {
+        "ocr": 0,
+        "writes": 0
+      },
+      "finalStart": {
+        "ocr": 0,
+        "writes": 0
+      },
+      "sharedOverlappingRequests": 2,
+      "searchDuringRequest": true,
+      "recoverableAppRefreshFailure": true,
+      "cliFiltersAndHistoricalProvenance": true,
+      "explicitFailedAttempts": 2,
+      "historicalSearchPreserved": true,
+      "metadataUnchangedDuringMigration": true,
+      "generatedImagesAccountedFor": 10,
+      "deliberateImageReplacement": 1,
+      "deliberateImageRemoval": 1,
+      "deliberateOwnershipReplacement": 1
+    },
+    {
+      "analysisOffRecognitions": 1,
+      "automatic": {
+        "ocr": 3,
+        "writes": 0
+      },
+      "afterInvalidation": {
+        "ocr": 0,
+        "writes": 0
+      },
+      "finalStart": {
+        "ocr": 0,
+        "writes": 0
+      },
+      "sharedOverlappingRequests": 2,
+      "searchDuringRequest": true,
+      "recoverableAppRefreshFailure": true,
+      "cliFiltersAndHistoricalProvenance": true,
+      "explicitFailedAttempts": 2,
+      "historicalSearchPreserved": true,
+      "metadataUnchangedDuringMigration": true,
+      "generatedImagesAccountedFor": 10,
+      "deliberateImageReplacement": 1,
+      "deliberateImageRemoval": 1,
+      "deliberateOwnershipReplacement": 1
+    }
+  ],
+  "strictRestorationAssertionsExecutedAfterEachRepetition": true,
+  "finalCleanupReceipt": {
+    "applicationStopped": true,
+    "configurationRestored": true,
+    "defaultsRestored": true
+  },
+  "overlappingRequestsPerformedOneRecognition": true,
+  "stdoutSHA256": "844a46ef05549387c4c976eb31fb40c5b272dbac1e0a8da0eccf4fc468560da1",
+  "stderrEmpty": true,
+  "productionInstalledRuntimeVerified": false,
+  "performanceAccepted": false
+}

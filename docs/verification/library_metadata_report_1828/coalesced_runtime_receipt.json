@@ -1,5 +1,5 @@
 {
-  "status": "behavior_passed_cleanup_repeat_pending",
+  "status": "behavior_passed_followup_restoration_verified",
   "sourceRevision": "f61de9b",
   "job": "8da1c4f753de6351343b18deb177e2d5",
   "repetitions": [
@@ -58,7 +58,7 @@
   ],
   "stderrEmpty": true,
   "overlappingRequestsPerformedOneRecognition": true,
-  "cleanupLimitation": "The original run merged added preference keys. Independent recovery and failed-startup restoration have passed; the complete runtime sequence with strict restoration still awaits its result.",
+  "cleanupLimitation": "The original run merged added preference keys. A follow-up repeated the complete runtime sequence twice with domain replacement and full preference equality assertions; both repetitions passed.",
   "completeRestorationJobs": {
     "recovery": "8f17833c6c330a0c2a1a7bf267cce54e",
     "failedStartupCleanup": "ab6b751db942d8c1f3af5aad24115dea",
@@ -68,5 +68,6 @@
   "signingAndInstallation": "paused",
   "stdoutSHA256": "fb6f2a72cb705da1ead0195d068e8b24e4d14c350b3f585b78a89d4075a93d5c",
   "independentRecoveryAndFailedStartupRestorationVerified": true,
-  "independentRestorationReceipt": "performance_native_preparation_receipt.json"
+  "independentRestorationReceipt": "performance_native_preparation_receipt.json",
+  "strictRestorationReceipt": "coalesced_runtime_restoration_receipt.json"
 }
