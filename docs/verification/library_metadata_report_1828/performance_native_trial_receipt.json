@@ -1,0 +1,411 @@
+{
+  "job": "673d4d4c7ffcd6a973677261098e966e",
+  "status": "completed",
+  "exitCode": 0,
+  "trial": true,
+  "acceptedMeasurement": false,
+  "trialManifestSHA256": "663cf78362e531091e73ff2815d7e97db4592868b32c6b8d505d8f105f456cfd",
+  "rawArchiveSHA256": "9d0f72d454b4556c5dc81e3f397980998260487fce888559242a44831189ede9",
+  "stdoutSHA256": "486453a60f8a12b9e192b88e8f7d71056bb81ef2fa492641c00257e257db76c0",
+  "stderrSHA256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "completed": [
+    {
+      "name": "A",
+      "variant": "baseline",
+      "trial": true,
+      "acceptedMeasurement": false,
+      "phasesCompleted": [
+        "loading",
+        "typing",
+        "facets",
+        "scrolling",
+        "integrity",
+        "restoration"
+      ],
+      "typingObservations": 27,
+      "eventCounts": {
+        "visible_main": 47,
+        "facets_main": 2,
+        "apply_main": 47,
+        "cell_configure": 694,
+        "highlight_analysis": 296,
+        "scroll_main": 360,
+        "index_did_change": 1
+      },
+      "scrollSteps": 30,
+      "scrollStepsWithoutDrawing": 20,
+      "finalLogSizeBytes": 389723,
+      "changedCaptures": 0,
+      "currentWithHistory": 0,
+      "baselineTypingWorkSpread": {
+        "minimum": 8.257500361651182,
+        "maximum": 99.90354161709547,
+        "standardDeviation": 40.5962461916016,
+        "scope": "Across different query positions in one trial cycle; this does not estimate repeated per-position variance."
+      },
+      "applicationStopped": true,
+      "configurationRestored": true,
+      "defaultsRestored": true,
+      "generatedImagesUnchanged": true,
+      "recognitions": 0,
+      "imageWrites": 0,
+      "logRotated": false,
+      "droppedEvents": 0,
+      "eventCountsByPhase": {
+        "loading": {
+          "facetRebuild": 2,
+          "indexChange": 1
+        },
+        "typing": {
+          "queries": 27,
+          "work": 27,
+          "drawing": 464
+        },
+        "categoryClicks": {
+          "actions": 12,
+          "work": 12,
+          "drawing": 240
+        },
+        "scrolling": {
+          "steps": 30,
+          "work": 360,
+          "drawing": 144
+        },
+        "changedCaptures": {
+          "captures": 0,
+          "indexChange": 0,
+          "facetRebuild": 0
+        }
+      }
+    },
+    {
+      "name": "B",
+      "variant": "candidate",
+      "trial": true,
+      "acceptedMeasurement": false,
+      "phasesCompleted": [
+        "loading",
+        "typing",
+        "facets",
+        "scrolling",
+        "integrity",
+        "restoration"
+      ],
+      "typingObservations": 27,
+      "eventCounts": {
+        "visible_main": 47,
+        "facets_main": 2,
+        "apply_main": 47,
+        "cell_configure": 694,
+        "highlight_analysis": 296,
+        "scroll_main": 360,
+        "index_did_change": 1
+      },
+      "scrollSteps": 30,
+      "scrollStepsWithoutDrawing": 20,
+      "finalLogSizeBytes": 388445,
+      "changedCaptures": 0,
+      "currentWithHistory": 0,
+      "applicationStopped": true,
+      "configurationRestored": true,
+      "defaultsRestored": true,
+      "generatedImagesUnchanged": true,
+      "recognitions": 0,
+      "imageWrites": 0,
+      "logRotated": false,
+      "droppedEvents": 0,
+      "eventCountsByPhase": {
+        "loading": {
+          "facetRebuild": 2,
+          "indexChange": 1
+        },
+        "typing": {
+          "queries": 27,
+          "work": 27,
+          "drawing": 464
+        },
+        "categoryClicks": {
+          "actions": 12,
+          "work": 12,
+          "drawing": 240
+        },
+        "scrolling": {
+          "steps": 30,
+          "work": 360,
+          "drawing": 144
+        },
+        "changedCaptures": {
+          "captures": 0,
+          "indexChange": 0,
+          "facetRebuild": 0
+        }
+      }
+    },
+    {
+      "name": "A_history",
+      "variant": "baseline",
+      "trial": true,
+      "acceptedMeasurement": false,
+      "phasesCompleted": [
+        "loading",
+        "typing",
+        "facets",
+        "scrolling",
+        "integrity",
+        "restoration"
+      ],
+      "typingObservations": 27,
+      "eventCounts": {
+        "visible_main": 47,
+        "facets_main": 2,
+        "apply_main": 47,
+        "cell_configure": 694,
+        "highlight_analysis": 296,
+        "scroll_main": 360,
+        "index_did_change": 1
+      },
+      "scrollSteps": 30,
+      "scrollStepsWithoutDrawing": 20,
+      "finalLogSizeBytes": 389734,
+      "changedCaptures": 0,
+      "currentWithHistory": 41,
+      "baselineTypingWorkSpread": {
+        "minimum": 9.655749890953302,
+        "maximum": 98.17599970847368,
+        "standardDeviation": 41.41398029388222,
+        "scope": "Across different query positions in one trial cycle; this does not estimate repeated per-position variance."
+      },
+      "applicationStopped": true,
+      "configurationRestored": true,
+      "defaultsRestored": true,
+      "generatedImagesUnchanged": true,
+      "recognitions": 0,
+      "imageWrites": 0,
+      "logRotated": false,
+      "droppedEvents": 0,
+      "eventCountsByPhase": {
+        "loading": {
+          "facetRebuild": 2,
+          "indexChange": 1
+        },
+        "typing": {
+          "queries": 27,
+          "work": 27,
+          "drawing": 464
+        },
+        "categoryClicks": {
+          "actions": 12,
+          "work": 12,
+          "drawing": 240
+        },
+        "scrolling": {
+          "steps": 30,
+          "work": 360,
+          "drawing": 144
+        },
+        "changedCaptures": {
+          "captures": 0,
+          "indexChange": 0,
+          "facetRebuild": 0
+        }
+      }
+    },
+    {
+      "name": "B_history",
+      "variant": "candidate",
+      "trial": true,
+      "acceptedMeasurement": false,
+      "phasesCompleted": [
+        "loading",
+        "typing",
+        "facets",
+        "scrolling",
+        "integrity",
+        "restoration"
+      ],
+      "typingObservations": 27,
+      "eventCounts": {
+        "visible_main": 47,
+        "facets_main": 2,
+        "apply_main": 47,
+        "cell_configure": 694,
+        "highlight_analysis": 296,
+        "scroll_main": 360,
+        "index_did_change": 1
+      },
+      "scrollSteps": 30,
+      "scrollStepsWithoutDrawing": 20,
+      "finalLogSizeBytes": 390062,
+      "changedCaptures": 0,
+      "currentWithHistory": 41,
+      "applicationStopped": true,
+      "configurationRestored": true,
+      "defaultsRestored": true,
+      "generatedImagesUnchanged": true,
+      "recognitions": 0,
+      "imageWrites": 0,
+      "logRotated": false,
+      "droppedEvents": 0,
+      "eventCountsByPhase": {
+        "loading": {
+          "facetRebuild": 2,
+          "indexChange": 1
+        },
+        "typing": {
+          "queries": 27,
+          "work": 27,
+          "drawing": 464
+        },
+        "categoryClicks": {
+          "actions": 12,
+          "work": 12,
+          "drawing": 240
+        },
+        "scrolling": {
+          "steps": 30,
+          "work": 360,
+          "drawing": 144
+        },
+        "changedCaptures": {
+          "captures": 0,
+          "indexChange": 0,
+          "facetRebuild": 0
+        }
+      }
+    },
+    {
+      "name": "A_changed",
+      "variant": "baseline",
+      "trial": true,
+      "acceptedMeasurement": false,
+      "phasesCompleted": [
+        "loading",
+        "typing",
+        "facets",
+        "scrolling",
+        "integrity",
+        "restoration"
+      ],
+      "typingObservations": 11,
+      "eventCounts": {
+        "visible_main": 38,
+        "facets_main": 12,
+        "apply_main": 38,
+        "cell_configure": 616,
+        "highlight_analysis": 378,
+        "scroll_main": 360,
+        "index_did_change": 11
+      },
+      "scrollSteps": 30,
+      "scrollStepsWithoutDrawing": 20,
+      "finalLogSizeBytes": 389144,
+      "changedCaptures": 10,
+      "currentWithHistory": 0,
+      "baselineTypingWorkSpread": {
+        "minimum": 4.016333259642124,
+        "maximum": 5.113458260893822,
+        "standardDeviation": 0.3794077243557564,
+        "scope": "Across different query positions in one trial cycle; this does not estimate repeated per-position variance."
+      },
+      "applicationStopped": true,
+      "configurationRestored": true,
+      "defaultsRestored": true,
+      "generatedImagesUnchanged": true,
+      "recognitions": 0,
+      "imageWrites": 0,
+      "logRotated": false,
+      "droppedEvents": 0,
+      "eventCountsByPhase": {
+        "loading": {
+          "facetRebuild": 2,
+          "indexChange": 1
+        },
+        "typing": {
+          "queries": 11,
+          "work": 11,
+          "drawing": 530
+        },
+        "categoryClicks": {
+          "actions": 12,
+          "work": 12,
+          "drawing": 240
+        },
+        "scrolling": {
+          "steps": 30,
+          "work": 360,
+          "drawing": 144
+        },
+        "changedCaptures": {
+          "captures": 10,
+          "indexChange": 10,
+          "facetRebuild": 10
+        }
+      }
+    },
+    {
+      "name": "B_changed",
+      "variant": "candidate",
+      "trial": true,
+      "acceptedMeasurement": false,
+      "phasesCompleted": [
+        "loading",
+        "typing",
+        "facets",
+        "scrolling",
+        "integrity",
+        "restoration"
+      ],
+      "typingObservations": 11,
+      "eventCounts": {
+        "visible_main": 38,
+        "facets_main": 12,
+        "apply_main": 38,
+        "cell_configure": 616,
+        "highlight_analysis": 378,
+        "scroll_main": 360,
+        "index_did_change": 11
+      },
+      "scrollSteps": 30,
+      "scrollStepsWithoutDrawing": 20,
+      "finalLogSizeBytes": 389383,
+      "changedCaptures": 10,
+      "currentWithHistory": 0,
+      "applicationStopped": true,
+      "configurationRestored": true,
+      "defaultsRestored": true,
+      "generatedImagesUnchanged": true,
+      "recognitions": 0,
+      "imageWrites": 0,
+      "logRotated": false,
+      "droppedEvents": 0,
+      "eventCountsByPhase": {
+        "loading": {
+          "facetRebuild": 2,
+          "indexChange": 1
+        },
+        "typing": {
+          "queries": 11,
+          "work": 11,
+          "drawing": 530
+        },
+        "categoryClicks": {
+          "actions": 12,
+          "work": 12,
+          "drawing": 240
+        },
+        "scrolling": {
+          "steps": 30,
+          "work": 360,
+          "drawing": 144
+        },
+        "changedCaptures": {
+          "captures": 10,
+          "indexChange": 10,
+          "facetRebuild": 10
+        }
+      }
+    }
+  ],
+  "candidateTimesUsedForRule": false,
+  "productionSigningApproved": false
+}

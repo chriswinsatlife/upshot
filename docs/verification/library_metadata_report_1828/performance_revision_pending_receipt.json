@@ -1,5 +1,5 @@
 {
-  "status": "native_trial_pending_revised_statistical_rule_prepared",
+  "status": "native_trial_passed_final_method_review_pending",
   "measurementApproved": false,
   "manifestSHA256": "fd2edd095486963af12defe571e51d3ccc6a569b0bde103c7ada4a660648accc",
   "baselineSource": "a2f0278",
@@ -37,12 +37,17 @@
   "nativeCountParserGeneratedValidation": "passed",
   "nativeCountObservationPassedInTyping": true,
   "runtimeIdentityGeneratedValidation": "passed",
-  "remoteProgramHashesVerified": false,
+  "remoteProgramHashesVerified": true,
   "nativeWorkAndDrawingEventsObservedInFirstScenario": true,
   "submissionFailure": "unsupported queue_reason timing-benchmark; declared values include benchmark",
   "submissionFailureResolved": true,
   "nativeComparisonFailed": true,
   "nativeTrialJob": "673d4d4c7ffcd6a973677261098e966e",
   "trialManifestSHA256": "663cf78362e531091e73ff2815d7e97db4592868b32c6b8d505d8f105f456cfd",
-  "candidateTrialTimesUsedForRule": false
+  "candidateTrialTimesUsedForRule": false,
+  "nativeTrialPassed": true,
+  "finalProgramHashProof": {
+    "sha256": "fd2edd095486963af12defe571e51d3ccc6a569b0bde103c7ada4a660648accc",
+    "files": 35
+  }
 }
