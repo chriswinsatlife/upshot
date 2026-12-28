@@ -56,6 +56,15 @@
       "exitCode": 1,
       "stdoutSHA256": "2f9abf11c5b6181dcc782a73b9aa4c02f56e92e1f3c5a717b04c4b75b02dda82",
       "stderrSHA256": "22d7127b02a8f224a636b7b1614d57cee4856139a2b0a0b22b2e42f556bd2319"
+    },
+    {
+      "job": "bcf229ab8eef4ed7434696270e03b3af",
+      "operation": "upshot-report-1828-verify-startup-failure-preference-restoration-complete-preference-restoration-absent-directory-safe",
+      "status": "completed",
+      "exitCode": 0,
+      "stdoutSHA256": "a97e7605bbe89b6ad572b57196719d353927e111c15c99d99212c3e2360480de",
+      "stderrSHA256": "7e282c046e5dcac854915d5514c4acaf05fb0bbaee7abe0bf051443bb85166c3",
+      "expectedStartupFailure": true
     }
   ],
   "completePreferenceRecovery": true,
@@ -165,5 +174,13 @@
     }
   },
   "nativeTimingResults": false,
-  "productionSigningApproved": false
+  "productionSigningApproved": false,
+  "previousMeasurementProgramFailedStartupRestoration": {
+    "verified": true,
+    "applicationStopped": true,
+    "configurationRestored": true,
+    "defaultsRestored": true,
+    "preferenceBackupRemoved": true,
+    "noSuccessfulMeasurementReceipt": true
+  }
 }
