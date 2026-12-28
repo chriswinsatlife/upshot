@@ -17,6 +17,12 @@ Astra’s subsequent information-contract decision accepts removal of the intern
 
 The per-capture reading build passed. First analysis-enabled startup with generated captures completed recognition at 6.701, 7.463, and 7.655 seconds after process start. Validated saved results were observed at 7.342, 7.748, and 7.951 seconds after the launch request. These metrics use different origins. At the 17.989-second observation, an earlier description still matched through automated search; title, keywords, platform, interface kind, and visual description remained outstanding, while OCR was retired. Model sorting was excluded by the controlled settings. This observation provides no finite bound for all historical fields or for an actual Library result. No image writes occurred. The receipt was sent directly to Astra and used in the final mark decision.
 
+## Revised Native State Verification
+
+The per-capture reading implementation passed compilation and native capture of four affected states in both appearances. All eight unchanged PNGs are retained in [the evidence directory](library_metadata_report_1828/), with dimensions, source locations, and SHA-256 values in [the manifest](library_metadata_report_1828/manifest.json). Each image is 3,456 by 2,234 pixels at scale two, captured through ScreenCaptureKit with verified fixture isolation. The original display configuration was restored.
+
+Inspection at native image size confirmed that the selected pending capture shows “Reading text…”, while the selected failed capture has no reading pane even when another capture is actively reading. Completed OCR shows current text and no reading pane. The internal Text Provenance row is absent. The unavailable-search alert displays the retry instruction in both appearances. These observations verify functional content and state; presentation approval is separate. Live Quick Look and Annotate interactions, installation, installed classification events, and permission verification remain pending.
+
 ## Preserved Data
 
 Backup at `~/Library/Application Support/Upshot/Library Index Backups/report_1828_20261227_1528/Library Index` contains 3,740 files and 1,868 valid analysis records; migration evidence uses original live analysis-file dates rather than backup-copy dates.
