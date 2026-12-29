@@ -6,9 +6,10 @@ import {
   TrashIcon,
   XIcon,
 } from "@phosphor-icons/react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { Comment } from "@/db/schema";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { Comment, Reaction } from "@/db/schema";
 import type { AuthState } from "@/lib/use-auth";
+import type { ShareActivity } from "@/lib/use-share-activity";
 import { SignInPopover } from "@/components/sign-in-popover";
 import { formatDuration, formatTimeAgo } from "@/lib/format";
 
@@ -35,62 +36,71 @@ function Avatar({
 }
 
 interface CommentsPanelProps {
-  uploadId: string;
+  /** Comments and reactions, shared with the player timeline. */
+  activity: ShareActivity;
   /** Omit for media with no timeline (screenshots) — hides timestamp UI. */
   currentTime?: number;
   onSeek?: (time: number) => void;
   /** Shared auth state, resolved server-side. */
   auth: AuthState;
+  /** Raised each time the viewer asks to write a comment. */
+  focusRequest?: number;
   className?: string;
   style?: React.CSSProperties;
 }
 
+type ActivityItem =
+  | { kind: "comment"; time: number | null; entry: Comment }
+  | { kind: "reaction"; time: number; entry: Reaction };
+
+const ROW_ACTION =
+  "cursor-pointer p-1 text-neutral-500 transition-colors hover:text-neutral-900";
+
+function SeekButton({
+  time,
+  onSeek,
+}: {
+  time: number;
+  onSeek: (time: number) => void;
+}) {
+  return (
+    <button
+      onClick={() => onSeek(time)}
+      className="shrink-0 cursor-pointer rounded bg-neutral-100 px-1.5 py-0.5 text-xs leading-4 text-neutral-700 tabular-nums transition-colors hover:bg-neutral-200"
+    >
+      {formatDuration(time)}
+    </button>
+  );
+}
+
 /**
  * The comments panel, ported from Bloom: timestamped comments that seek
- * the player and inline edit/delete for the viewer's own comments.
+ * the player, inline edit/delete for the viewer's own comments, and the
+ * recording's emoji reactions in the same list, ordered by video time.
  * Identity is always the OAuth session — the parent only renders this
  * panel once auth is confirmed enabled, so posting always has a signed-in
  * user behind it; a signed-out viewer instead sees a sign-in prompt.
  */
 export function CommentsPanel({
-  uploadId,
+  activity,
   currentTime,
   onSeek,
   auth,
+  focusRequest = 0,
   className,
   style,
 }: CommentsPanelProps) {
-  const [comments, setComments] = useState<Array<Comment>>([]);
-  const [loading, setLoading] = useState(true);
+  const { user } = auth;
+  const hasTimeline = currentTime !== undefined;
+  const { comments, reactions, loading } = activity;
   const [text, setText] = useState("");
-  const [attachTimestamp, setAttachTimestamp] = useState(false);
+  const [attachTimestamp, setAttachTimestamp] = useState(hasTimeline);
   const [submitting, setSubmitting] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const editInputRef = useRef<HTMLInputElement>(null);
-
-  const user = auth.user;
-  const hasTimeline = typeof onSeek === "function";
-
-  // Fetch comments
-  const fetchComments = useCallback(async () => {
-    try {
-      const res = await fetch(`/api/comments/${uploadId}`);
-      if (res.ok) {
-        const data: { comments: Array<Comment> } = JSON.parse(await res.text());
-        setComments(data.comments);
-      }
-    } catch {
-      // silently fail
-    } finally {
-      setLoading(false);
-    }
-  }, [uploadId]);
-
-  useEffect(() => {
-    void fetchComments();
-  }, [fetchComments]);
 
   // Focus edit input when editing starts
   useEffect(() => {
@@ -99,77 +109,51 @@ export function CommentsPanel({
     }
   }, [editingId]);
 
-  // Submit a new comment
+  useEffect(() => {
+    if (focusRequest > 0) inputRef.current?.focus();
+  }, [focusRequest]);
+
+  const items = useMemo<Array<ActivityItem>>(() => {
+    const list: Array<ActivityItem> = [
+      ...comments.map((entry) => ({
+        kind: "comment" as const,
+        time: entry.timestamp,
+        entry,
+      })),
+      ...reactions.map((entry) => ({
+        kind: "reaction" as const,
+        time: entry.timestamp,
+        entry,
+      })),
+    ];
+    // Comments about the whole recording follow those pinned to a moment.
+    return list.sort((a, b) =>
+      a.time === b.time
+        ? a.entry.createdAt.localeCompare(b.entry.createdAt)
+        : (a.time ?? Infinity) - (b.time ?? Infinity),
+    );
+  }, [comments, reactions]);
+
   const handleSubmit = async () => {
     const trimmed = text.trim();
     if (!trimmed || submitting) return;
 
     setSubmitting(true);
-    try {
-      const res = await fetch(`/api/comments/${uploadId}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          text: trimmed,
-          timestamp: attachTimestamp ? (currentTime ?? null) : null,
-        }),
-      });
-
-      if (res.ok) {
-        const data: { comment: Comment } = JSON.parse(await res.text());
-        setComments((prev) => [...prev, data.comment]);
-        setText("");
-        setAttachTimestamp(false);
-      }
-    } catch {
-      // silently fail
-    } finally {
-      setSubmitting(false);
-    }
+    const saved = await activity.addComment(
+      trimmed,
+      attachTimestamp ? (currentTime ?? null) : null,
+    );
+    setFailed(!saved);
+    if (saved) setText("");
+    setSubmitting(false);
   };
 
-  // Edit a comment
   const handleEdit = async (commentId: string) => {
     const trimmed = editText.trim();
     if (!trimmed) return;
-
-    try {
-      const res = await fetch(`/api/comments/${uploadId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          commentId,
-          text: trimmed,
-        }),
-      });
-
-      if (res.ok) {
-        const data: { comment: Comment } = JSON.parse(await res.text());
-        setComments((prev) =>
-          prev.map((c) => (c.id === commentId ? data.comment : c)),
-        );
-        setEditingId(null);
-        setEditText("");
-      }
-    } catch {
-      // silently fail
-    }
-  };
-
-  // Delete a comment
-  const handleDelete = async (commentId: string) => {
-    try {
-      const res = await fetch(`/api/comments/${uploadId}`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ commentId }),
-      });
-
-      if (res.ok) {
-        setComments((prev) => prev.filter((c) => c.id !== commentId));
-      }
-    } catch {
-      // silently fail
+    if (await activity.editComment(commentId, trimmed)) {
+      setEditingId(null);
+      setEditText("");
     }
   };
 
@@ -179,20 +163,51 @@ export function CommentsPanel({
       style={style}
     >
       {/* Comments list */}
-      <div className="flex-1 space-y-4 overflow-y-auto p-4">
+      <div className="min-h-0 flex-1 space-y-5 overflow-y-auto pb-4">
         {loading ? (
           <div className="flex items-center justify-center py-8">
             <div className="size-5 animate-spin rounded-full border-2 border-neutral-900 border-t-transparent" />
           </div>
-        ) : comments.length === 0 ? (
+        ) : items.length === 0 ? (
           <div className="py-8 text-center">
-            <p className="text-sm text-neutral-400">
+            <p className="text-sm text-neutral-500">
               No comments yet. Be the first!
             </p>
           </div>
         ) : (
-          comments.map((item) => {
+          items.map(({ kind, entry: item }) => {
             const isOwn = user !== null && item.viewerId === user.id;
+
+            if (kind === "reaction") {
+              return (
+                <div key={item.id} className="group flex items-center gap-3">
+                  <Avatar
+                    name={item.authorName}
+                    src={item.authorAvatar}
+                    size={32}
+                  />
+                  <span className="min-w-0 truncate text-sm font-medium text-neutral-900">
+                    {item.authorName}
+                  </span>
+                  <span className="text-base leading-none">{item.emoji}</span>
+                  <div className="ml-auto flex items-center gap-1">
+                    {isOwn && (
+                      <button
+                        onClick={() => void activity.deleteReaction(item.id)}
+                        className={`${ROW_ACTION} opacity-0 group-hover:opacity-100 focus-visible:opacity-100`}
+                        title="Delete"
+                      >
+                        <TrashIcon size={12} />
+                      </button>
+                    )}
+                    {onSeek && (
+                      <SeekButton time={item.timestamp} onSeek={onSeek} />
+                    )}
+                  </div>
+                </div>
+              );
+            }
+
             const isEditing = editingId === item.id;
 
             return (
@@ -204,43 +219,39 @@ export function CommentsPanel({
                 />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium text-neutral-900">
+                    <span className="min-w-0 truncate text-sm font-medium text-neutral-900">
                       {item.authorName}
                     </span>
-                    <span className="text-xs text-neutral-400">
-                      &middot; {formatTimeAgo(item.createdAt)}
+                    <span className="shrink-0 text-xs text-neutral-500">
+                      {formatTimeAgo(item.createdAt)}
                     </span>
-                    {item.timestamp !== null && onSeek && (
-                      <button
-                        onClick={() => onSeek(item.timestamp!)}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded bg-neutral-100 px-1.5 py-0.5 font-mono text-xs text-neutral-700 transition-colors hover:bg-neutral-200"
-                      >
-                        <ClockIcon size={10} weight="bold"/>
-                        {formatDuration(item.timestamp)}
-                      </button>
-                    )}
-                    {/* Edit / Delete actions (own comments only) */}
-                    {isOwn && !isEditing && (
-                      <div className="ml-auto flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-                        <button
-                          onClick={() => {
-                            setEditingId(item.id);
-                            setEditText(item.text);
-                          }}
-                          className="cursor-pointer p-1 text-neutral-400 transition-colors hover:text-neutral-600"
-                          title="Edit"
-                        >
-                          <PencilSimpleIcon size={12} />
-                        </button>
-                        <button
-                          onClick={() => void handleDelete(item.id)}
-                          className="cursor-pointer p-1 text-neutral-400 transition-colors hover:text-red-500"
-                          title="Delete"
-                        >
-                          <TrashIcon size={12} />
-                        </button>
-                      </div>
-                    )}
+                    <div className="ml-auto flex items-center gap-1">
+                      {/* Edit / Delete actions (own comments only) */}
+                      {isOwn && !isEditing && (
+                        <div className="flex items-center opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                          <button
+                            onClick={() => {
+                              setEditingId(item.id);
+                              setEditText(item.text);
+                            }}
+                            className={ROW_ACTION}
+                            title="Edit"
+                          >
+                            <PencilSimpleIcon size={12} />
+                          </button>
+                          <button
+                            onClick={() => void activity.deleteComment(item.id)}
+                            className={ROW_ACTION}
+                            title="Delete"
+                          >
+                            <TrashIcon size={12} />
+                          </button>
+                        </div>
+                      )}
+                      {item.timestamp !== null && onSeek && (
+                        <SeekButton time={item.timestamp} onSeek={onSeek} />
+                      )}
+                    </div>
                   </div>
 
                   {isEditing ? (
@@ -260,7 +271,7 @@ export function CommentsPanel({
                       />
                       <button
                         onClick={() => void handleEdit(item.id)}
-                        className="cursor-pointer p-1 text-green-600 transition-colors hover:text-green-700"
+                        className={ROW_ACTION}
                         title="Save"
                       >
                         <CheckIcon size={14} />
@@ -277,7 +288,7 @@ export function CommentsPanel({
                       </button>
                     </div>
                   ) : (
-                    <p className="mt-0.5 text-sm text-neutral-600">
+                    <p className="mt-0.5 text-sm leading-relaxed text-pretty break-words text-neutral-700">
                       {item.text}
                     </p>
                   )}
@@ -292,7 +303,7 @@ export function CommentsPanel({
       {!user ? (
         /* Signed out: the input row keeps its shape, and interacting
            with it opens the sign-in popover right where they typed. */
-        <div className="shrink-0 border-t border-neutral-100 px-4 py-3">
+        <div className="shrink-0 pt-3 pb-1">
           <div className="flex items-center gap-3">
             <Avatar name="Guest" size={32} />
             <div className="min-w-0 flex-1">
@@ -302,7 +313,7 @@ export function CommentsPanel({
                 trigger={
                   // A real input's `readonly` placeholder doesn't render in
                   // WebKit, so this is a div styled to match instead.
-                  <div className="w-full cursor-pointer rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm text-neutral-400 transition-colors hover:border-neutral-300">
+                  <div className="w-full cursor-pointer rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-500 transition-colors hover:border-neutral-300">
                     Add a comment...
                   </div>
                 }
@@ -311,7 +322,7 @@ export function CommentsPanel({
           </div>
         </div>
       ) : (
-        <div className="shrink-0 border-t border-neutral-100 px-4 py-3">
+        <div className="shrink-0 pt-3 pb-1">
           <div className="flex items-center gap-3">
             <Avatar name={user.name} src={user.avatar} size={32} />
             <div className="flex flex-1 items-center gap-2">
@@ -325,7 +336,7 @@ export function CommentsPanel({
                   }
                   placeholder="Add a comment..."
                   disabled={submitting}
-                  className={`w-full rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-sm transition-colors placeholder:text-neutral-400 focus:border-neutral-400 focus:ring-2 focus:ring-neutral-900/10 focus:outline-none disabled:opacity-50 ${hasTimeline ? "pr-10" : ""}`}
+                  className={`w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm transition-colors placeholder:text-neutral-500 focus:border-neutral-400 focus:ring-2 focus:ring-neutral-900/10 focus:outline-none disabled:opacity-50 ${hasTimeline ? "pr-10" : ""}`}
                 />
                 {/* Timestamp toggle inside input */}
                 {hasTimeline && (
@@ -333,7 +344,7 @@ export function CommentsPanel({
                     onClick={() => setAttachTimestamp((v) => !v)}
                     title={
                       attachTimestamp
-                        ? `Timestamp at ${formatDuration(currentTime ?? 0)} (click to remove)`
+                        ? `Timestamp at ${formatDuration(currentTime)} (click to remove)`
                         : "Attach current timestamp"
                     }
                     className={`absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer rounded p-1 transition-colors ${
@@ -342,13 +353,13 @@ export function CommentsPanel({
                         : "text-neutral-400 hover:text-neutral-600"
                     }`}
                   >
-                    <ClockIcon size={14} weight="bold"/>
+                    <ClockIcon size={14} weight="bold" />
                   </button>
                 )}
               </div>
               {hasTimeline && attachTimestamp && (
                 <span className="font-mono text-xs whitespace-nowrap text-neutral-700">
-                  @{formatDuration(currentTime ?? 0)}
+                  @{formatDuration(currentTime)}
                 </span>
               )}
               <button
@@ -361,6 +372,11 @@ export function CommentsPanel({
               </button>
             </div>
           </div>
+          {failed && (
+            <p role="alert" className="mt-2 pl-11 text-xs text-neutral-700">
+              The comment was not saved. Send it again.
+            </p>
+          )}
         </div>
       )}
     </div>

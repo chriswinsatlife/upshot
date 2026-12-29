@@ -2,14 +2,14 @@ import { createFileRoute } from "@tanstack/react-router"
 import { env } from "cloudflare:workers"
 import { eq } from "drizzle-orm"
 import { db } from "@/db"
-import { comments, likes, uploads, viewEvents } from "@/db/schema"
+import { comments, likes, reactions, uploads, viewEvents } from "@/db/schema"
 import { json, optionsResponse, protectedApi } from "@/lib/api.server"
 import { ensureSchema, getUploadById } from "@/lib/uploads.server"
 
 /**
  * Deletes an upload entirely: the main file and any sidecars (poster,
  * transcript, storyboard) from R2, plus the upload's own row and its
- * comments/likes/view-event rows from D1. Irreversible — the share link
+ * comments/likes/reactions/view-event rows from D1. Irreversible — the share link
  * 404s immediately after.
  */
 export const Route = createFileRoute("/api/upload/$id")({
@@ -36,6 +36,7 @@ export const Route = createFileRoute("/api/upload/$id")({
 
           await db.delete(comments).where(eq(comments.uploadId, upload.id))
           await db.delete(likes).where(eq(likes.uploadId, upload.id))
+          await db.delete(reactions).where(eq(reactions.uploadId, upload.id))
           await db
             .delete(viewEvents)
             .where(eq(viewEvents.uploadId, upload.id))

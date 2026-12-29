@@ -330,12 +330,13 @@ Shared recordings get a Loom-style page:
 
 - A video player with captions, playback speed, a floating player window, and thumbnail previews while scrubbing.
 - A synced, searchable transcript that follows playback and seeks when clicked.
-- Comments that can be attached to moments in the video.
+- Comments and emoji reactions pinned to moments in the video, with markers on the player timeline.
+- A summary and clickable chapters, when the upload includes them. Upshot does not create either one yet.
 - View counts, a poster image, and rich previews when the link is pasted into chat.
 
 Shared screenshots use a clean viewer with copy and download actions.
 
-Comments and likes appear only after GitHub or Google sign-in is configured on the Worker, because each comment and like belongs to a signed-in viewer. [Comment sign-in](share_worker/README.md#comment-sign-in-required-oauth) describes the setup.
+Comments, reactions, and likes appear only after GitHub or Google sign-in is configured on the Worker, because each one belongs to a signed-in viewer. [Comment sign-in](share_worker/README.md#comment-sign-in-required-oauth) describes the setup.
 
 The Worker's code is in [share_worker](share_worker).
 

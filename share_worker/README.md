@@ -70,10 +70,12 @@ Anyone with a recording link sees a share page with:
 
 - A video player with hover scrub previews, captions, playback speed, and a floating player window
 - A live transcript panel — the active line follows playback, clicking a line seeks, search filters with highlighting
-- Comments, optionally pinned to a timestamp, and likes — both require signing in with GitHub or Google (see [Comment sign-in](#comment-sign-in-required-oauth) below); an upload can also turn both off entirely
+- A Summary tab with the recording's summary and chapters, when the upload has them. Clicking a chapter seeks the video
+- Comments and emoji reactions pinned to a moment in the video. Both require signing in with GitHub or Google (see [Comment sign-in](#comment-sign-in-required-oauth) below); an upload can also turn both off entirely
+- Markers on the player timeline for chapters, comments, and reactions
 - View counts, and OG tags so links unfurl with a poster image in chat apps
 
-Screenshots keep a lightweight viewer page with download, copy link, and copy image actions, plus the same comments and likes as recordings. The transcript is rendered server-side, so share pages arrive readable and indexable.
+Screenshots keep a lightweight viewer page with download, copy link, and copy image actions, plus comments and likes. The transcript is rendered server-side, so share pages arrive readable and indexable.
 
 Each upload picks its own title and whether comments/likes are enabled at upload time (the Upshot app prompts for this before sharing); both default to on if the client doesn't specify.
 
@@ -93,8 +95,8 @@ All API routes are CORS-enabled. Routes marked with a lock require a Bearer toke
 | `POST`   | `/api/upload/multipart/:id` | Bearer | Complete with JSON `{ key, uploadId, parts: [{ partNumber, etag }] }` |
 | `DELETE` | `/api/upload/multipart/:id` | Bearer | Abort unfinished parts; query: `key`, `uploadId`                  |
 | `POST`   | `/api/register`           | Bearer | Register metadata for a file already uploaded to R2                |
-| `POST`   | `/api/assets/:id`         | Bearer | Attach sidecars to an upload: poster, transcript, storyboard, title |
-| `DELETE` | `/api/upload/:id`         | Bearer | Delete an upload permanently: R2 files, comments, likes, view events |
+| `POST`   | `/api/assets/:id`         | Bearer | Attach sidecars to an upload: poster, transcript, storyboard, title, summary, chapters |
+| `DELETE` | `/api/upload/:id`         | Bearer | Delete an upload permanently: R2 files, comments, likes, reactions, view events |
 | `GET`    | `/api/media/:id`          | Public | Serve raw file from R2 (Range requests supported)                  |
 | `GET`    | `/api/image/:id`          | Public | Serve a screenshot from R2                                         |
 | `GET`    | `/api/poster/:id`         | Public | Poster frame for a recording                                       |
@@ -108,6 +110,9 @@ All API routes are CORS-enabled. Routes marked with a lock require a Bearer toke
 | `GET`    | `/api/likes/:id`          | Public | Like count, and whether the signed-in viewer already liked          |
 | `POST`   | `/api/likes/:id`          | Public | Like an upload — requires a signed-in session (401 otherwise)      |
 | `DELETE` | `/api/likes/:id`          | Public | Unlike an upload (signed in)                                       |
+| `GET`    | `/api/reactions/:id`      | Public | List emoji reactions for a recording (403 if the upload has comments off) |
+| `POST`   | `/api/reactions/:id`      | Public | Add a reaction with JSON `{ emoji, timestamp }` — requires a signed-in session |
+| `DELETE` | `/api/reactions/:id`      | Public | Delete a reaction with JSON `{ reactionId }` (author only, signed in) |
 | `GET`    | `/api/auth/me`            | Public | Session probe: configured providers + signed-in user               |
 | `GET`    | `/api/auth/login`         | Public | Start OAuth sign-in (`?provider=github\|google&redirect=/:id`)     |
 | `GET`    | `/api/auth/callback/:provider` | Public | OAuth callback (register this URL on your OAuth app)          |
@@ -127,7 +132,7 @@ curl -X POST https://your-worker.workers.dev/api/upload \
   -F "social_enabled=false"
 ```
 
-`title` and `social_enabled` are both optional. `social_enabled` defaults to `true`; pass `false` (or `0`) to turn off comments and likes for this upload.
+`title` and `social_enabled` are both optional. `social_enabled` defaults to `true`; pass `false` (or `0`) to turn off comments, likes, and reactions for this upload.
 
 ### Upload (streaming)
 
@@ -169,12 +174,15 @@ curl -X POST https://your-worker.workers.dev/api/assets/a1b2c3d4 \
   -H "Authorization: Bearer YOUR_TOKEN" \
   -F "poster=@poster.jpg;type=image/jpeg" \
   -F "title=Onboarding walkthrough" \
+  -F "summary=Installs the app and records one window." \
+  -F 'chapters=[{"title":"Installing","start":0},{"title":"Recording a window","start":140}]' \
   -F "transcript=@transcript.json" \
   -F "storyboard=@storyboard.jpg;type=image/jpeg" \
   -F 'storyboard_meta={"tileWidth":160,"tileHeight":104,"columns":6,"interval":2,"count":37}'
 ```
 
 - `transcript` is JSON: `{ "cues": [{ "start", "end", "text" }], "words": [{ "text", "start", "end" }] }`. Cues drive the captions and transcript panel; word timings are optional.
+- `summary` is plain text, stored up to 2,000 characters. `chapters` is a JSON array of `{ title, start }`, with `start` in seconds. The Upshot app does not send either one yet.
 - `storyboard` is a sprite-sheet JPEG; `storyboard_meta` describes its grid. The worker generates the thumbnails WebVTT from it at request time.
 
 ## Configuration
@@ -194,7 +202,7 @@ curl -X POST https://your-worker.workers.dev/api/assets/a1b2c3d4 \
 
 ### Comment sign-in (required OAuth)
 
-Comments and likes always require a signed-in viewer — there is no anonymous/guest path. Configure GitHub and/or Google OAuth to turn the features on; without at least one provider configured, the comment box and like button simply don't appear on share pages, since there'd be no way to sign in. Comments carry the signed-in account's name and avatar.
+Comments, likes, and reactions always require a signed-in viewer — there is no anonymous/guest path. Configure GitHub and/or Google OAuth to turn the features on; without at least one provider configured, the comment box and like button simply don't appear on share pages, since there'd be no way to sign in. Comments carry the signed-in account's name and avatar.
 
 There is no central auth service: you register your own OAuth app, and viewers sign in against your deployment only. Sessions are stateless HMAC-signed cookies — no extra tables, nothing to manage.
 

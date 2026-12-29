@@ -6,7 +6,7 @@ import { db } from "@/db";
 import { likes, uploads } from "@/db/schema";
 import { parseTranscript } from "@/lib/transcript";
 
-export const WORKER_VERSION = "1.0.2";
+export const WORKER_VERSION = "1.1.0";
 
 export interface Author {
   name: string;
@@ -21,8 +21,12 @@ export function getAuthor(): Author | null {
 }
 
 export async function getUploadById(id: string): Promise<Upload | null> {
-  const row = await db.query.uploads.findFirst({
-    where: eq(uploads.id, id),
+  const find = () => db.query.uploads.findFirst({ where: eq(uploads.id, id) });
+  // A share page can be the first request after an update, before any API
+  // call has added the new columns.
+  const row = await find().catch(async () => {
+    await ensureSchema();
+    return find();
   });
 
   if (!row) return null;
@@ -83,6 +87,7 @@ export async function ensureSchema(): Promise<Array<string>> {
     ["storyboard_key", "TEXT"],
     ["storyboard_meta", "TEXT"],
     ["chapters", "TEXT"],
+    ["summary", "TEXT"],
     ["views", "INTEGER NOT NULL DEFAULT 0"],
     ["social_enabled", "INTEGER NOT NULL DEFAULT 1"],
   ];
@@ -110,6 +115,13 @@ export async function ensureSchema(): Promise<Array<string>> {
 
   await env.DB.exec(
     "CREATE TABLE IF NOT EXISTS likes (upload_id TEXT NOT NULL, viewer_id TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (upload_id, viewer_id))",
+  );
+
+  await env.DB.exec(
+    "CREATE TABLE IF NOT EXISTS reactions (id TEXT PRIMARY KEY, upload_id TEXT NOT NULL, viewer_id TEXT NOT NULL, author_name TEXT NOT NULL, author_avatar TEXT, emoji TEXT NOT NULL, timestamp REAL NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')))",
+  );
+  await env.DB.exec(
+    "CREATE INDEX IF NOT EXISTS idx_reactions_upload_id ON reactions(upload_id)",
   );
 
   await env.DB.exec(

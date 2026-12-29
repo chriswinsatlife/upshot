@@ -34,6 +34,8 @@ export const uploads = sqliteTable(
     storyboardMeta: text("storyboard_meta"),
     // Optional JSON array of { title, start } chapter markers.
     chapters: text("chapters"),
+    // Short description of the recording, shown beside the player.
+    summary: text("summary"),
     views: integer("views").notNull().default(0),
     // Off switch for comments + likes on this upload, chosen at upload
     // time. When false, both features are hidden on the share page and
@@ -83,6 +85,24 @@ export const likes = sqliteTable(
   (table) => [primaryKey({ columns: [table.uploadId, table.viewerId] })],
 );
 
+export const reactions = sqliteTable(
+  "reactions",
+  {
+    id: text("id").primaryKey(),
+    uploadId: text("upload_id").notNull(),
+    viewerId: text("viewer_id").notNull(),
+    authorName: text("author_name").notNull(),
+    authorAvatar: text("author_avatar"),
+    emoji: text("emoji").notNull(),
+    // Video time the reaction is pinned to, in seconds.
+    timestamp: real("timestamp").notNull(),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`(datetime('now'))`),
+  },
+  (table) => [index("idx_reactions_upload_id").on(table.uploadId)],
+);
+
 export const viewEvents = sqliteTable(
   "view_events",
   {
@@ -107,4 +127,5 @@ export type NewUpload = typeof uploads.$inferInsert;
 export type Comment = typeof comments.$inferSelect;
 export type NewComment = typeof comments.$inferInsert;
 export type Like = typeof likes.$inferSelect;
+export type Reaction = typeof reactions.$inferSelect;
 export type ViewEvent = typeof viewEvents.$inferSelect;

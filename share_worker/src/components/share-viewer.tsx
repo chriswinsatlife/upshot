@@ -11,6 +11,7 @@ import { ShareHeader } from "@/components/share-header";
 import { SharePageLayout } from "@/components/share-page-layout";
 import { formatTimeAgo, formatViews } from "@/lib/format";
 import { useAuth } from "@/lib/use-auth";
+import { useShareActivity } from "@/lib/use-share-activity";
 import { recordShareView } from "@/lib/viewer-identity";
 
 interface ShareViewerProps {
@@ -43,6 +44,11 @@ export function ShareViewer({
   // Comments/likes need both the upload's own switch and a deployment
   // that actually has sign-in configured.
   const showComments = upload.socialEnabled && auth.authEnabled;
+
+  const activity = useShareActivity(upload.id, {
+    enabled: showComments,
+    withReactions: false,
+  });
 
   // Count each viewer once, client-guarded — good enough without auth.
   useEffect(() => {
@@ -141,7 +147,7 @@ export function ShareViewer({
       }
       sidebar={
         showComments && (
-          <CommentsPanel uploadId={upload.id} auth={auth} className="h-full" />
+          <CommentsPanel activity={activity} auth={auth} className="h-full" />
         )
       }
     />

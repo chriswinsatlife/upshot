@@ -21,6 +21,7 @@ import { Route as ApiUploadMultipartRouteImport } from './routes/api/upload.mult
 import { Route as ApiUploadIdRouteImport } from './routes/api/upload.$id'
 import { Route as ApiStoryboardIdRouteImport } from './routes/api/storyboard.$id'
 import { Route as ApiStoryboardVttIdRouteImport } from './routes/api/storyboard-vtt.$id'
+import { Route as ApiReactionsIdRouteImport } from './routes/api/reactions.$id'
 import { Route as ApiPosterIdRouteImport } from './routes/api/poster.$id'
 import { Route as ApiMediaIdRouteImport } from './routes/api/media.$id'
 import { Route as ApiLikesIdRouteImport } from './routes/api/likes.$id'
@@ -92,6 +93,11 @@ const ApiStoryboardIdRoute = ApiStoryboardIdRouteImport.update({
 const ApiStoryboardVttIdRoute = ApiStoryboardVttIdRouteImport.update({
   id: '/api/storyboard-vtt/$id',
   path: '/api/storyboard-vtt/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiReactionsIdRoute = ApiReactionsIdRouteImport.update({
+  id: '/api/reactions/$id',
+  path: '/api/reactions/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPosterIdRoute = ApiPosterIdRouteImport.update({
@@ -173,6 +179,7 @@ export interface FileRoutesByFullPath {
   '/api/likes/$id': typeof ApiLikesIdRoute
   '/api/media/$id': typeof ApiMediaIdRoute
   '/api/poster/$id': typeof ApiPosterIdRoute
+  '/api/reactions/$id': typeof ApiReactionsIdRoute
   '/api/storyboard-vtt/$id': typeof ApiStoryboardVttIdRoute
   '/api/storyboard/$id': typeof ApiStoryboardIdRoute
   '/api/upload/$id': typeof ApiUploadIdRoute
@@ -199,6 +206,7 @@ export interface FileRoutesByTo {
   '/api/likes/$id': typeof ApiLikesIdRoute
   '/api/media/$id': typeof ApiMediaIdRoute
   '/api/poster/$id': typeof ApiPosterIdRoute
+  '/api/reactions/$id': typeof ApiReactionsIdRoute
   '/api/storyboard-vtt/$id': typeof ApiStoryboardVttIdRoute
   '/api/storyboard/$id': typeof ApiStoryboardIdRoute
   '/api/upload/$id': typeof ApiUploadIdRoute
@@ -226,6 +234,7 @@ export interface FileRoutesById {
   '/api/likes/$id': typeof ApiLikesIdRoute
   '/api/media/$id': typeof ApiMediaIdRoute
   '/api/poster/$id': typeof ApiPosterIdRoute
+  '/api/reactions/$id': typeof ApiReactionsIdRoute
   '/api/storyboard-vtt/$id': typeof ApiStoryboardVttIdRoute
   '/api/storyboard/$id': typeof ApiStoryboardIdRoute
   '/api/upload/$id': typeof ApiUploadIdRoute
@@ -254,6 +263,7 @@ export interface FileRouteTypes {
     | '/api/likes/$id'
     | '/api/media/$id'
     | '/api/poster/$id'
+    | '/api/reactions/$id'
     | '/api/storyboard-vtt/$id'
     | '/api/storyboard/$id'
     | '/api/upload/$id'
@@ -280,6 +290,7 @@ export interface FileRouteTypes {
     | '/api/likes/$id'
     | '/api/media/$id'
     | '/api/poster/$id'
+    | '/api/reactions/$id'
     | '/api/storyboard-vtt/$id'
     | '/api/storyboard/$id'
     | '/api/upload/$id'
@@ -306,6 +317,7 @@ export interface FileRouteTypes {
     | '/api/likes/$id'
     | '/api/media/$id'
     | '/api/poster/$id'
+    | '/api/reactions/$id'
     | '/api/storyboard-vtt/$id'
     | '/api/storyboard/$id'
     | '/api/upload/$id'
@@ -333,6 +345,7 @@ export interface RootRouteChildren {
   ApiLikesIdRoute: typeof ApiLikesIdRoute
   ApiMediaIdRoute: typeof ApiMediaIdRoute
   ApiPosterIdRoute: typeof ApiPosterIdRoute
+  ApiReactionsIdRoute: typeof ApiReactionsIdRoute
   ApiStoryboardVttIdRoute: typeof ApiStoryboardVttIdRoute
   ApiStoryboardIdRoute: typeof ApiStoryboardIdRoute
   ApiViewIdRoute: typeof ApiViewIdRoute
@@ -423,6 +436,13 @@ declare module '@tanstack/react-router' {
       path: '/api/storyboard-vtt/$id'
       fullPath: '/api/storyboard-vtt/$id'
       preLoaderRoute: typeof ApiStoryboardVttIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/reactions/$id': {
+      id: '/api/reactions/$id'
+      path: '/api/reactions/$id'
+      fullPath: '/api/reactions/$id'
+      preLoaderRoute: typeof ApiReactionsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/poster/$id': {
@@ -555,6 +575,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiLikesIdRoute: ApiLikesIdRoute,
   ApiMediaIdRoute: ApiMediaIdRoute,
   ApiPosterIdRoute: ApiPosterIdRoute,
+  ApiReactionsIdRoute: ApiReactionsIdRoute,
   ApiStoryboardVttIdRoute: ApiStoryboardVttIdRoute,
   ApiStoryboardIdRoute: ApiStoryboardIdRoute,
   ApiViewIdRoute: ApiViewIdRoute,

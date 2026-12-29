@@ -12,11 +12,12 @@ const MAX_POSTER_BYTES = 5 * 1024 * 1024
 const MAX_TRANSCRIPT_BYTES = 2 * 1024 * 1024
 const MAX_STORYBOARD_BYTES = 12 * 1024 * 1024
 const MAX_TITLE_LENGTH = 200
+const MAX_SUMMARY_LENGTH = 2000
 
 /**
  * Sidecar assets for an existing upload, sent by the Upshot app after
  * the media itself: a poster frame, the transcript JSON, an optional
- * title, and optional chapters. Multipart so the poster streams as a
+ * title, an optional summary, and optional chapters. Multipart so the poster streams as a
  * file part.
  */
 export const Route = createFileRoute("/api/assets/$id")({
@@ -109,6 +110,12 @@ export const Route = createFileRoute("/api/assets/$id")({
           if (typeof title === "string" && title.trim().length > 0) {
             updates.title = title.trim().slice(0, MAX_TITLE_LENGTH)
             stored.push("title")
+          }
+
+          const summary = formData.get("summary")
+          if (typeof summary === "string" && summary.trim().length > 0) {
+            updates.summary = summary.trim().slice(0, MAX_SUMMARY_LENGTH)
+            stored.push("summary")
           }
 
           const chapters = formData.get("chapters")
