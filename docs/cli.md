@@ -109,7 +109,7 @@ Capture Previous Area uses the coordinator's saved screenshot rectangle and norm
 
 When Upshot imports a screenshot into History, it records the app name, bundle ID, and window title of the captured window. A window capture uses the selected window, an area capture uses the window under the selection, and a fullscreen capture uses the frontmost app's window on that display. It reads the browser URL and domain from the window when the app exposes them. It also reads the document path from the window's Accessibility `AXDocument` attribute. When that document is inside a git repository, Upshot records the repository name, repository root, and current branch. `library metadata` and the MCP tool `get_capture` with `include_metadata` read these values back from the file.
 
-Upshot writes the values into the image file as XMP:
+Upshot writes the values into image formats that support lossless ImageIO XMP modification:
 
 - `xmp:CreatorTool`: `Upshot`.
 - `dc:title`: the Library Index AI title, or the window title when no AI title exists.
@@ -117,7 +117,9 @@ Upshot writes the values into the image file as XMP:
 - `dc:subject`: the category, app name, domain, repository name, and Library Index keywords.
 - `upshot:` fields in the namespace `https://upshot.chrisyork.co/ns/1.0/`: `captureId`, `appName`, `bundleIdentifier`, `windowTitle`, `url`, `domain`, `documentPath`, `repoName`, `repoRoot`, `gitBranch`, and `category`.
 
-Upshot also sets the Spotlight extended attributes `kMDItemWhereFroms` (URL and app name) and `kMDItemKeywords` (the `dc:subject` values). PNG files are re-encoded losslessly to add the XMP, so pixels, color profile, and resolution stay unchanged. Each write is logged as `screenshot_file_metadata_written` with the method used and whether the capture ID read back correctly.
+Upshot also sets the Spotlight extended attributes `kMDItemWhereFroms` (URL and app name) and `kMDItemKeywords` (the `dc:subject` values). Single-frame PNG files are re-encoded losslessly to add the XMP, so pixels, color profile, and resolution stay unchanged. Successful XMP writes are logged as `screenshot_file_metadata_written` with the method used and whether the capture ID read back correctly.
+
+Formats without lossless ImageIO XMP support, including GIF and animated PNG, retain their image contents and animation frames. Upshot skips XMP embedding, writes the Spotlight extended attributes, and logs `screenshot_xmp_write_skipped` with the image type, reason, capture ID, and whether any Spotlight attribute was written. `library metadata` returns those attributes under `spotlight`; no Upshot XMP fields are added. Genuine image write failures remain logged as `screenshot_xmp_write_failed`.
 
 The History file, the `--output` copy, the MCP `capture_screen` `output_path` copy, and saved exports all carry the same metadata. The Library Index rewrites it after analysis adds the AI title and keywords.
 

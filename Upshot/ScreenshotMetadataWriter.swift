@@ -20,6 +20,12 @@ nonisolated enum ScreenshotMetadataWriter {
     static let whereFromsAttr = "com.apple.metadata:kMDItemWhereFroms"
     static let keywordsAttr = "com.apple.metadata:kMDItemKeywords"
 
+    private enum XMPWriteResult {
+        case written(method: String)
+        case unsupported(type: String, reason: String)
+        case failed
+    }
+
     @discardableResult
     static func write(_ payload: CaptureFileMetadataPayload, to url: URL) -> ScreenshotFileIdentity? {
         ScreenshotEditFileTransaction.withImageAccess {
@@ -31,8 +37,24 @@ nonisolated enum ScreenshotMetadataWriter {
                 ])
                 return nil
             }
-            guard let method = writeXMP(payload, to: url) else { return nil }
-            writeSpotlightAttributes(payload, to: url)
+            let method: String
+            switch writeXMP(payload, to: url) {
+            case .written(let writtenMethod):
+                method = writtenMethod
+                _ = writeSpotlightAttributes(payload, to: url)
+            case .unsupported(let type, let reason):
+                let wroteSpotlight = writeSpotlightAttributes(payload, to: url)
+                AppLog.event("library", "screenshot_xmp_write_skipped", fields: [
+                    "file": url.lastPathComponent,
+                    "type": type,
+                    "reason": reason,
+                    "capture_id": payload.captureID ?? "",
+                    "spotlight_written": String(wroteSpotlight),
+                ])
+                return ScreenshotFileIdentity.read(url)
+            case .failed:
+                return nil
+            }
             let readBack = readCaptureIdentifier(at: url)
             AppLog.event("library", "screenshot_file_metadata_written", fields: [
                 "file": url.lastPathComponent,
@@ -220,12 +242,25 @@ nonisolated enum ScreenshotMetadataWriter {
         return Set(tags) == Set(combinedTags(for: payload))
     }
 
-    private static func writeXMP(_ payload: CaptureFileMetadataPayload, to url: URL) -> String? {
+    private static func writeXMP(_ payload: CaptureFileMetadataPayload, to url: URL) -> XMPWriteResult {
         guard let originalIdentity = ScreenshotFileIdentity.read(url),
-              let originalDate = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate else { return nil }
+              let originalDate = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate else { return .failed }
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               let type = CGImageSourceGetType(source) else {
-            return nil
+            return .failed
+        }
+        let frameCount = CGImageSourceGetCount(source)
+        let contentType = UTType(type as String)
+        let isPNG = contentType?.conforms(to: .png) == true
+        if isPNG && frameCount > 1 {
+            return .unsupported(type: type as String, reason: "animated_png_unsupported")
+        }
+        if contentType?.conforms(to: .gif) == true {
+            return .unsupported(type: type as String, reason: "unsupported_format")
+        }
+        let destinationTypes = CGImageDestinationCopyTypeIdentifiers() as NSArray
+        guard destinationTypes.contains(type as String) else {
+            return .unsupported(type: type as String, reason: "unsupported_format")
         }
         let metadata: CGMutableImageMetadata
         if let existing = CGImageSourceCopyMetadataAtIndex(source, 0, nil),
@@ -288,19 +323,23 @@ nonisolated enum ScreenshotMetadataWriter {
         let stagingURL = directory.appendingPathComponent(".Upshot-meta-\(UUID().uuidString)-\(url.lastPathComponent)")
         defer { try? FileManager.default.removeItem(at: stagingURL) }
 
-        guard let destination = CGImageDestinationCreateWithURL(stagingURL as CFURL, type, 1, nil) else {
-            return nil
+        let method = isPNG ? "png_lossless_reencode" : "lossless_copy"
+        guard let destination = CGImageDestinationCreateWithURL(stagingURL as CFURL, type, max(frameCount, 1), nil) else {
+            AppLog.event("library", "screenshot_xmp_write_failed", fields: [
+                "file": url.lastPathComponent,
+                "method": method,
+                "error": "destination_unavailable",
+            ])
+            return .failed
         }
-        let method: String
-        if UTType(type as String)?.conforms(to: .png) == true {
-            method = "png_lossless_reencode"
+        if isPNG {
             guard let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
                 AppLog.event("library", "screenshot_xmp_write_failed", fields: [
                     "file": url.lastPathComponent,
                     "method": method,
                     "error": "image_decode_failed",
                 ])
-                return nil
+                return .failed
             }
             var properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any] ?? [:]
             properties.removeValue(forKey: kCGImagePropertyExifDictionary)
@@ -312,10 +351,9 @@ nonisolated enum ScreenshotMetadataWriter {
                     "method": method,
                     "error": "finalize_failed",
                 ])
-                return nil
+                return .failed
             }
         } else {
-            method = "lossless_copy"
             let options: [CFString: Any] = [
                 kCGImageDestinationMetadata: metadata,
                 kCGImageDestinationMergeMetadata: true,
@@ -323,12 +361,17 @@ nonisolated enum ScreenshotMetadataWriter {
             var copyError: Unmanaged<CFError>?
             guard CGImageDestinationCopyImageSource(destination, source, options as CFDictionary, &copyError) else {
                 let err = copyError?.takeRetainedValue()
+                if let err,
+                   CFErrorGetDomain(err) as String == NSOSStatusErrorDomain,
+                   CFErrorGetCode(err) == 2 {
+                    return .unsupported(type: type as String, reason: "unsupported_format")
+                }
                 AppLog.event("library", "screenshot_xmp_write_failed", fields: [
                     "file": url.lastPathComponent,
                     "method": method,
                     "error": err.map { String(describing: $0) } ?? "unknown",
                 ])
-                return nil
+                return .failed
             }
         }
 
@@ -356,10 +399,11 @@ nonisolated enum ScreenshotMetadataWriter {
                 "file": url.lastPathComponent, "error": AppLog.error(coordinationError)
             ])
         }
-        return replacementSucceeded ? method : nil
+        return replacementSucceeded ? .written(method: method) : .failed
     }
 
-    private static func writeSpotlightAttributes(_ payload: CaptureFileMetadataPayload, to url: URL) {
+    private static func writeSpotlightAttributes(_ payload: CaptureFileMetadataPayload, to url: URL) -> Bool {
+        var wroteAttribute = false
         var whereFroms: [String] = []
         if let pageURL = trimmedNonEmpty(payload.source?.url) {
             whereFroms.append(pageURL)
@@ -368,13 +412,15 @@ nonisolated enum ScreenshotMetadataWriter {
             whereFroms.append(app)
         }
         if !whereFroms.isEmpty {
-            writeStringArrayXattr(whereFroms, name: whereFromsAttr, at: url)
+            wroteAttribute = writeStringArrayXattr(whereFroms, name: whereFromsAttr, at: url)
         }
 
         let tags = combinedTags(for: payload)
         if !tags.isEmpty {
-            writeStringArrayXattr(tags, name: keywordsAttr, at: url)
+            let wroteKeywords = writeStringArrayXattr(tags, name: keywordsAttr, at: url)
+            wroteAttribute = wroteKeywords || wroteAttribute
         }
+        return wroteAttribute
     }
 
     private static func combinedTags(for payload: CaptureFileMetadataPayload) -> [String] {
@@ -403,13 +449,13 @@ nonisolated enum ScreenshotMetadataWriter {
         CGImageMetadataSetTagWithPath(metadata, nil, path as CFString, tag)
     }
 
-    private static func writeStringArrayXattr(_ values: [String], name: String, at url: URL) {
+    private static func writeStringArrayXattr(_ values: [String], name: String, at url: URL) -> Bool {
         guard let data = try? PropertyListSerialization.data(fromPropertyList: values, format: .binary, options: 0) else {
-            return
+            return false
         }
-        data.withUnsafeBytes { buffer in
-            guard let base = buffer.baseAddress else { return }
-            _ = setxattr(url.path, name, base, buffer.count, 0, 0)
+        return data.withUnsafeBytes { buffer in
+            guard let base = buffer.baseAddress else { return false }
+            return setxattr(url.path, name, base, buffer.count, 0, 0) == 0
         }
     }
 
