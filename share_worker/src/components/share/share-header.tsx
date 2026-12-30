@@ -16,7 +16,7 @@ export function ShareHeader({
   const views = formatViews(item.views);
 
   return (
-    <header className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 ps-5 pe-4 pt-4 pb-1">
+    <header className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 ps-5 pe-4 pt-4 pb-3">
       <EditableTitle />
       <div className="row-span-2 flex items-center gap-2">
         <MoreMenu onManage={onManage} />
