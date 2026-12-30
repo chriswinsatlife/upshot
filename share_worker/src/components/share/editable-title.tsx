@@ -37,13 +37,13 @@ export function EditableTitle() {
 
   if (!isOwner) {
     return (
-      <h1 className="truncate text-[0.9375rem] leading-5 font-bold">
+      <h1 className="text-xl leading-7 max-sm:line-clamp-2 max-sm:text-lg max-sm:leading-6 sm:truncate">
         {item.title}
       </h1>
     );
   }
   return (
-    <h1 className="flex text-[0.9375rem] leading-5 font-bold">
+    <h1 className="flex min-w-0 text-xl leading-7 max-sm:text-lg">
       <button
         type="button"
         title="Rename"

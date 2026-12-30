@@ -1,137 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { PersonAvatar } from "./person-avatar";
+import { useCallback, useState } from "react";
 import { StoryboardFrame } from "./storyboard-frame";
+import { TimelineMarkers, useHasMarkers, useWidth } from "./timeline-markers";
 import type { KeyboardEvent, PointerEvent } from "react";
-import type { Comment, Reaction } from "@/db/schema";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/kobra/ui/tooltip";
 import { formatDuration } from "@/lib/format";
 import { usePlayer, usePlayerValue, useWholeSecond } from "@/lib/player";
 import { useShare } from "@/lib/use-share";
-import { cn } from "@/lib/utils";
 
 const FRAME_HEIGHT = 52;
-const MARKER_GAP = 30;
 const STEP_SECONDS = 5;
-
-type Marker =
-  | { kind: "comment"; time: number; comment: Comment }
-  | { kind: "reaction"; time: number; reaction: Reaction };
-
-interface Cluster {
-  left: number;
-  markers: Array<Marker>;
-}
-
-function useWidth() {
-  const [width, setWidth] = useState(0);
-  const observer = useRef<ResizeObserver | null>(null);
-  const measure = useCallback((element: HTMLElement | null) => {
-    observer.current?.disconnect();
-    if (!element) return;
-    observer.current = new ResizeObserver(([entry]) =>
-      setWidth(entry.contentRect.width),
-    );
-    observer.current.observe(element);
-  }, []);
-  useEffect(() => () => observer.current?.disconnect(), []);
-  return { width, measure };
-}
-
-function clusterMarkers(
-  markers: Array<Marker>,
-  duration: number,
-  width: number,
-): Array<Cluster> {
-  const clusters: Array<Cluster> = [];
-  for (const marker of markers) {
-    const left = Math.min(
-      width - MARKER_GAP / 2,
-      Math.max(MARKER_GAP / 2, (marker.time / duration) * width),
-    );
-    const previous = clusters.at(-1);
-    if (previous && left - previous.left < MARKER_GAP) {
-      previous.markers.push(marker);
-    } else {
-      clusters.push({ left, markers: [marker] });
-    }
-  }
-  return clusters;
-}
-
-function MarkerFace({ marker }: { marker: Marker }) {
-  if (marker.kind === "reaction") {
-    return (
-      <span className="grid size-6 place-items-center rounded-full bg-background text-sm leading-none ring-1 ring-border">
-        {marker.reaction.emoji}
-      </span>
-    );
-  }
-  const { authorName, authorAvatar } = marker.comment;
-  return (
-    <PersonAvatar
-      size="sm"
-      person={{ name: authorName, avatar: authorAvatar }}
-    />
-  );
-}
-
-function describe(marker: Marker): string {
-  if (marker.kind === "reaction") {
-    return `${marker.reaction.authorName} ${marker.reaction.emoji}`;
-  }
-  const { authorName, text, mediaType } = marker.comment;
-  const media = mediaType === "audio" ? "Voice comment" : "Video comment";
-  return `${authorName}: ${text || media}`;
-}
-
-function MarkerCluster({
-  cluster,
-  onOpen,
-}: {
-  cluster: Cluster;
-  onOpen: (marker: Marker) => void;
-}) {
-  const first =
-    cluster.markers.find((marker) => marker.kind === "comment") ??
-    cluster.markers[0];
-  const extra = cluster.markers.length - 1;
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        className="absolute top-0 flex -translate-x-1/2 flex-col items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-        style={{ left: cluster.left }}
-        aria-label={`${describe(first)}, ${formatDuration(first.time)}`}
-        onClick={() => onOpen(first)}
-      >
-        <span aria-hidden className="h-2 w-px bg-border" />
-        <span className="relative transition-transform duration-150 ease-out hover:scale-110 motion-reduce:transition-none">
-          <MarkerFace marker={first} />
-          {extra > 0 ? (
-            <span className="absolute -end-1.5 -top-1 rounded-full bg-foreground px-1 text-[0.625rem] leading-4 font-bold text-background tabular-nums ring-2 ring-background">
-              +{extra}
-            </span>
-          ) : null}
-        </span>
-      </TooltipTrigger>
-      <TooltipContent>
-        <span className="grid max-w-60 gap-1">
-          {cluster.markers.slice(0, 4).map((marker) => (
-            <span
-              key={
-                marker.kind === "comment"
-                  ? marker.comment.id
-                  : marker.reaction.id
-              }
-              className="line-clamp-2"
-            >
-              {describe(marker)}
-            </span>
-          ))}
-        </span>
-      </TooltipContent>
-    </Tooltip>
-  );
-}
 
 function Playhead({ duration }: { duration: number }) {
   const percent = usePlayerValue(
@@ -155,7 +31,8 @@ export function TimelineStrip({
 }: {
   onOpenComment: (commentId: string) => void;
 }) {
-  const { item, comments, reactions, canComment, canReact } = useShare();
+  const { item } = useShare();
+  const hasMarkers = useHasMarkers();
   const player = usePlayer();
   const second = useWholeSecond();
   const { width, measure } = useWidth();
@@ -164,31 +41,10 @@ export function TimelineStrip({
   const { storyboard, chapters } = item;
   const duration = item.duration ?? 0;
 
-  const markers = useMemo(() => {
-    const list: Array<Marker> = [
-      ...comments.flatMap((comment) =>
-        comment.timestamp === null
-          ? []
-          : [{ kind: "comment" as const, time: comment.timestamp, comment }],
-      ),
-      ...reactions.map((reaction) => ({
-        kind: "reaction" as const,
-        time: reaction.timestamp,
-        reaction,
-      })),
-    ];
-    return list.sort((a, b) => a.time - b.time);
-  }, [comments, reactions]);
-  const clusters = useMemo(
-    () => clusterMarkers(markers, duration, width),
-    [markers, duration, width],
-  );
+  if (duration <= 0 || !storyboard) return null;
 
-  if (duration <= 0 || (!storyboard && markers.length === 0)) return null;
-
-  const frameWidth = storyboard
-    ? (FRAME_HEIGHT * storyboard.tileWidth) / storyboard.tileHeight
-    : 0;
+  const frameWidth =
+    (FRAME_HEIGHT * storyboard.tileWidth) / storyboard.tileHeight;
   const frameCount =
     frameWidth > 0 && width > 0 ? Math.ceil(width / frameWidth) : 0;
 
@@ -216,10 +72,7 @@ export function TimelineStrip({
         aria-valuemax={Math.round(duration)}
         aria-valuenow={second}
         aria-valuetext={formatDuration(second)}
-        className={cn(
-          "relative touch-none rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-          storyboard ? "h-13" : "h-2",
-        )}
+        className="relative h-13 touch-none rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         onKeyDown={onKeyDown}
         onPointerDown={(event) => {
           event.currentTarget.setPointerCapture(event.pointerId);
@@ -236,17 +89,15 @@ export function TimelineStrip({
         onPointerLeave={() => setHover(null)}
       >
         <div className="flex size-full overflow-hidden rounded-lg bg-muted ring-1 ring-foreground/10">
-          {storyboard
-            ? Array.from({ length: frameCount }, (_, index) => (
-                <StoryboardFrame
-                  key={index}
-                  shareId={item.id}
-                  meta={storyboard}
-                  time={((index + 0.5) / frameCount) * duration}
-                  width={frameWidth}
-                />
-              ))
-            : null}
+          {Array.from({ length: frameCount }, (_, index) => (
+            <StoryboardFrame
+              key={index}
+              shareId={item.id}
+              meta={storyboard}
+              time={((index + 0.5) / frameCount) * duration}
+              width={frameWidth}
+            />
+          ))}
         </div>
         {chapters.slice(1).map((chapter) => (
           <span
@@ -269,23 +120,11 @@ export function TimelineStrip({
           </span>
         )}
       </div>
-      <div
-        className={cn(
-          "relative transition-[height] duration-200 ease-out motion-reduce:transition-none",
-          (canComment || canReact) && clusters.length > 0 ? "h-9" : "h-0",
-        )}
-      >
-        {clusters.map((cluster) => (
-          <MarkerCluster
-            key={cluster.left}
-            cluster={cluster}
-            onOpen={(marker) => {
-              player.seek(marker.time);
-              if (marker.kind === "comment") onOpenComment(marker.comment.id);
-            }}
-          />
-        ))}
-      </div>
+      {hasMarkers ? (
+        <div className="pt-2">
+          <TimelineMarkers onOpenComment={onOpenComment} />
+        </div>
+      ) : null}
     </section>
   );
 }

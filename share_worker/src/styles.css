@@ -116,6 +116,10 @@
   }
 }
 
+.theme-switching :is(*, ::before, ::after) {
+  transition: none !important;
+}
+
 .reaction-burst {
   animation: reaction-burst 900ms var(--ease-out) forwards;
 }

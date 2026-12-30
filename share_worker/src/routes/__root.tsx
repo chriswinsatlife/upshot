@@ -1,12 +1,6 @@
 import { HeadContent, Scripts, createRootRoute } from "@tanstack/react-router";
 import appCss from "../styles.css?url";
-
-const FOLLOW_SYSTEM_THEME = `(() => {
-  const dark = matchMedia("(prefers-color-scheme: dark)");
-  const apply = () => document.documentElement.classList.toggle("dark", dark.matches);
-  dark.addEventListener("change", apply);
-  apply();
-})()`;
+import { THEME_SCRIPT } from "@/lib/theme";
 
 export const Route = createRootRoute({
   head: () => ({
@@ -29,7 +23,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
     <html lang="en" suppressHydrationWarning>
       <head>
         <HeadContent />
-        <script dangerouslySetInnerHTML={{ __html: FOLLOW_SYSTEM_THEME }} />
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
       <body>
         {children}

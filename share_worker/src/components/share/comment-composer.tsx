@@ -23,6 +23,7 @@ import { formatDuration } from "@/lib/format";
 import { usePlayer, useWholeSecond } from "@/lib/player";
 import { useRecorder } from "@/lib/use-recorder";
 import { useShare } from "@/lib/use-share";
+import { cn } from "@/lib/utils";
 
 const SOURCES: Array<{
   source: RecordingSource;
@@ -63,7 +64,7 @@ export function CommentComposer({
   onDone?: () => void;
   onSent?: (comment: Comment) => void;
 }) {
-  const { item, participant, needsSignIn, addComment } = useShare();
+  const { item, author, participant, needsSignIn, addComment } = useShare();
   const player = usePlayer();
   const second = useWholeSecond();
   const { state, start, stop, reset } = useRecorder();
@@ -72,6 +73,18 @@ export function CommentComposer({
   const [pinned, setPinned] = useState(true);
   const [moment, setMoment] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
+  const [focused, setFocused] = useState(autoFocus);
+
+  const form = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    if (!focused) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!form.current?.contains(event.target as Node)) setFocused(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [focused]);
 
   if (needsSignIn) {
     return (
@@ -82,6 +95,12 @@ export function CommentComposer({
   }
 
   const isReply = parentId !== null;
+  const open = focused || text !== "" || state.status !== "idle";
+  const prompt = isReply
+    ? "Write a reply"
+    : author && participant?.sub !== "owner"
+      ? `Respond to ${author.name.split(" ")[0]}`
+      : "Add a comment";
   const canPin = item.kind === "video" && !isReply;
   const time = moment ?? second;
   const recording = state.status === "finished" ? state.recording : null;
@@ -116,12 +135,19 @@ export function CommentComposer({
   return (
     <form
       className="grid gap-2"
+      onFocus={() => setFocused(true)}
+      ref={form}
+      onBlur={({ currentTarget, relatedTarget }) => {
+        if (relatedTarget && !currentTarget.contains(relatedTarget)) {
+          setFocused(false);
+        }
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
       }}
     >
-      {participant ? null : (
+      {participant || !open ? null : (
         <Input
           aria-label="Name"
           placeholder="Name"
@@ -183,10 +209,13 @@ export function CommentComposer({
             ref={inputRef}
             autoFocus={autoFocus}
             aria-label={isReply ? "Reply" : "Comment"}
-            placeholder={isReply ? "Write a reply" : "Write a comment"}
+            placeholder={prompt}
             maxLength={2000}
-            rows={2}
-            className="field-sizing-content max-h-40 min-h-14"
+            rows={1}
+            className={cn(
+              "field-sizing-content max-h-40",
+              open ? "min-h-14" : "min-h-9",
+            )}
             value={text}
             onFocus={() => setMoment((current) => current ?? player.time())}
             onBlur={() => {
@@ -201,45 +230,47 @@ export function CommentComposer({
               if (event.key === "Escape") onDone?.();
             }}
           />
-          <InputGroupAddon align="block-end">
-            {canPin ? (
-              <InputGroupButton
-                size="xs"
-                variant={pinned ? "secondary" : "ghost"}
-                aria-pressed={pinned}
-                aria-label="Pin to the current time"
-                onClick={() => setPinned(!pinned)}
+          {open ? (
+            <InputGroupAddon align="block-end">
+              {canPin ? (
+                <InputGroupButton
+                  size="xs"
+                  variant={pinned ? "secondary" : "ghost"}
+                  aria-pressed={pinned}
+                  aria-label="Pin to the current time"
+                  onClick={() => setPinned(!pinned)}
+                >
+                  <ClockIcon />
+                  <span className="font-mono tabular-nums">
+                    {formatDuration(time)}
+                  </span>
+                </InputGroupButton>
+              ) : null}
+              {SOURCES.map(({ source, label, Icon }) => (
+                <InputGroupButton
+                  key={source}
+                  size="icon-xs"
+                  aria-label={label}
+                  title={label}
+                  disabled={state.status === "starting" || recording !== null}
+                  onClick={() => record(source)}
+                >
+                  <Icon />
+                </InputGroupButton>
+              ))}
+              <Button
+                type="submit"
+                size="icon-sm"
+                rounded
+                className="ms-auto"
+                aria-label="Send"
+                disabled={!ready}
+                loading={sending}
               >
-                <ClockIcon />
-                <span className="font-mono tabular-nums">
-                  {formatDuration(time)}
-                </span>
-              </InputGroupButton>
-            ) : null}
-            {SOURCES.map(({ source, label, Icon }) => (
-              <InputGroupButton
-                key={source}
-                size="icon-xs"
-                aria-label={label}
-                title={label}
-                disabled={state.status === "starting" || recording !== null}
-                onClick={() => record(source)}
-              >
-                <Icon />
-              </InputGroupButton>
-            ))}
-            <Button
-              type="submit"
-              size="icon-sm"
-              rounded
-              className="ms-auto"
-              aria-label="Send"
-              disabled={!ready}
-              loading={sending}
-            >
-              <ArrowUpIcon />
-            </Button>
-          </InputGroupAddon>
+                <ArrowUpIcon />
+              </Button>
+            </InputGroupAddon>
+          ) : null}
         </InputGroup>
       )}
       {state.status === "failed" ? (

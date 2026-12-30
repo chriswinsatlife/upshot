@@ -6,7 +6,13 @@ import { cn } from "@/lib/utils";
 
 const FALLBACK_RATIO = 16 / 9;
 
-export function StageColumn({ children }: { children: ReactNode }) {
+export function StageColumn({
+  showsTimeline,
+  children,
+}: {
+  showsTimeline: boolean;
+  children: ReactNode;
+}) {
   const { item } = useShare();
   const ratio =
     item.width && item.height ? item.width / item.height : FALLBACK_RATIO;
@@ -16,7 +22,7 @@ export function StageColumn({ children }: { children: ReactNode }) {
       style={
         {
           "--media-ratio": ratio,
-          "--media-width": `calc((100cqh - 11.5rem) * ${ratio})`,
+          "--media-width": `calc((100cqh - ${showsTimeline ? "12rem" : "5.75rem"}) * ${ratio})`,
           "--stage-width": "max(var(--media-width), 36rem)",
         } as CSSProperties
       }
@@ -26,7 +32,13 @@ export function StageColumn({ children }: { children: ReactNode }) {
   );
 }
 
-export function VideoStage({ fill = false }: { fill?: boolean }) {
+export function VideoStage({
+  fill = false,
+  markers,
+}: {
+  fill?: boolean;
+  markers?: ReactNode;
+}) {
   const { item, settings, measure } = useShare();
   const player = usePlayer();
   return (
@@ -37,6 +49,7 @@ export function VideoStage({ fill = false }: { fill?: boolean }) {
           : "mx-auto aspect-(--media-ratio) w-full max-w-(--media-width)",
       )}
       title={fill ? item.title : undefined}
+      markers={markers}
       src={`/api/media/${item.id}`}
       poster={item.hasPoster ? `/api/poster/${item.id}` : undefined}
       defaultSpeed={settings.speed}

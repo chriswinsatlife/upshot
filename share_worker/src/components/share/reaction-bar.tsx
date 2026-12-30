@@ -1,9 +1,9 @@
-import { MessageSquareIcon } from "lucide-react";
+import { MessageSquareIcon, SmileIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/kobra/ui/button";
-import { formatDuration } from "@/lib/format";
-import { usePlayer, useWholeSecond } from "@/lib/player";
-import { REACTION_EMOJI } from "@/lib/reactions";
+import { Separator } from "@/kobra/ui/separator";
+import { usePlayer } from "@/lib/player";
+import { MORE_REACTION_EMOJI, REACTION_EMOJI } from "@/lib/reactions";
 import { useShare } from "@/lib/use-share";
 
 interface Burst {
@@ -11,83 +11,98 @@ interface Burst {
   emoji: string;
 }
 
-function CommentButton({ onComment }: { onComment: () => void }) {
-  const second = useWholeSecond();
+function EmojiButton({
+  emoji,
+  bursts,
+  onReact,
+  onBurstEnd,
+}: {
+  emoji: string;
+  bursts: Array<Burst>;
+  onReact: () => void;
+  onBurstEnd: (id: number) => void;
+}) {
+  const { needsSignIn } = useShare();
   return (
-    <Button variant="outline" rounded onClick={onComment}>
-      <MessageSquareIcon data-icon="inline-start" />
-      Comment at
-      <span className="font-mono tabular-nums">{formatDuration(second)}</span>
-    </Button>
+    <button
+      type="button"
+      aria-label={`React with ${emoji}`}
+      disabled={needsSignIn}
+      className="relative grid h-10 place-items-center rounded-full text-2xl leading-none transition-[background-color,scale] duration-150 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-90 disabled:opacity-50 max-sm:flex-1 sm:w-10"
+      onClick={onReact}
+    >
+      {emoji}
+      {bursts
+        .filter((burst) => burst.emoji === emoji)
+        .map((burst) => (
+          <span
+            key={burst.id}
+            aria-hidden
+            className="reaction-burst pointer-events-none absolute inset-0 grid place-items-center"
+            onAnimationEnd={() => onBurstEnd(burst.id)}
+          >
+            {emoji}
+          </span>
+        ))}
+    </button>
   );
 }
 
 export function ReactionBar({ onComment }: { onComment: () => void }) {
-  const { reactions, canReact, canComment, needsSignIn, addReaction } =
-    useShare();
+  const { canReact, canComment, addReaction } = useShare();
   const player = usePlayer();
   const [bursts, setBursts] = useState<Array<Burst>>([]);
-
-  const react = (emoji: string) => {
-    const id = performance.now();
-    setBursts((list) => [...list, { id, emoji }]);
-    void addReaction(emoji, player.time());
-  };
-  const countOf = (emoji: string) =>
-    reactions.filter((reaction) => reaction.emoji === emoji).length;
-  const more = [
-    ...new Set(
-      reactions
-        .map((reaction) => reaction.emoji)
-        .filter((emoji) => !REACTION_EMOJI.some((known) => known === emoji)),
-    ),
-  ].slice(0, 4);
+  const [expanded, setExpanded] = useState(false);
+  const shown = expanded
+    ? [...REACTION_EMOJI, ...MORE_REACTION_EMOJI]
+    : REACTION_EMOJI;
 
   if (!canReact && !canComment) return null;
   return (
-    <div className="flex flex-wrap items-center justify-center gap-2">
+    <div className="flex items-center rounded-2xl border bg-background p-1.5 max-sm:w-full max-sm:flex-col max-sm:items-stretch max-sm:gap-1.5 sm:gap-1 sm:rounded-full">
       {canReact ? (
-        <div className="flex items-center gap-0.5 rounded-full bg-background p-1 shadow-sm ring-1 ring-foreground/10">
-          {[...REACTION_EMOJI, ...more].map((emoji) => {
-            const total = countOf(emoji);
-            return (
-              <Button
-                key={emoji}
-                variant="ghost"
-                rounded
-                aria-label={`React with ${emoji}`}
-                disabled={needsSignIn}
-                className="relative gap-1 px-2 text-lg"
-                onClick={() => react(emoji)}
-              >
-                {emoji}
-                {total > 0 ? (
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    {total}
-                  </span>
-                ) : null}
-                {bursts
-                  .filter((burst) => burst.emoji === emoji)
-                  .map((burst) => (
-                    <span
-                      key={burst.id}
-                      aria-hidden
-                      className="reaction-burst pointer-events-none absolute start-2 top-0 text-2xl"
-                      onAnimationEnd={() =>
-                        setBursts((list) =>
-                          list.filter((entry) => entry.id !== burst.id),
-                        )
-                      }
-                    >
-                      {emoji}
-                    </span>
-                  ))}
-              </Button>
-            );
-          })}
+        <div className="flex items-center max-sm:flex-wrap sm:gap-1 sm:ps-1">
+          {shown.map((emoji) => (
+            <EmojiButton
+              key={emoji}
+              emoji={emoji}
+              bursts={bursts}
+              onReact={() => {
+                setBursts((list) => [
+                  ...list,
+                  { id: performance.now(), emoji },
+                ]);
+                void addReaction(emoji, player.time());
+              }}
+              onBurstEnd={(id) =>
+                setBursts((list) => list.filter((burst) => burst.id !== id))
+              }
+            />
+          ))}
+          <Button
+            variant="ghost"
+            size="icon-lg"
+            rounded
+            aria-label={expanded ? "Fewer emoji" : "More emoji"}
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            <SmileIcon />
+          </Button>
         </div>
       ) : null}
-      {canComment ? <CommentButton onComment={onComment} /> : null}
+      {canReact && canComment ? (
+        <Separator
+          orientation="vertical"
+          className="mx-1.5 h-5 data-[orientation=vertical]:self-center max-sm:hidden"
+        />
+      ) : null}
+      {canComment ? (
+        <Button size="lg" rounded onClick={onComment}>
+          <MessageSquareIcon data-icon="inline-start" />
+          Comment
+        </Button>
+      ) : null}
     </div>
   );
 }

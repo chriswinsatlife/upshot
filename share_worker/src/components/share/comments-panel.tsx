@@ -237,7 +237,7 @@ export function CommentsPanel({
   highlightedId: string | null;
   composerRef: React.Ref<HTMLTextAreaElement>;
 }) {
-  const { item, comments, loading, canParticipate } = useShare();
+  const { comments, loading, canParticipate } = useShare();
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [sentId, setSentId] = useState<string | null>(null);
 
@@ -280,12 +280,16 @@ export function CommentsPanel({
               <EmptyMedia variant="icon">
                 <MessageSquareIcon />
               </EmptyMedia>
-              <EmptyTitle>No comments yet</EmptyTitle>
-              {item.kind === "video" ? (
-                <EmptyDescription>
-                  Each one stays pinned to a moment in the recording.
-                </EmptyDescription>
-              ) : null}
+              <EmptyTitle>Be the first to comment</EmptyTitle>
+              <EmptyDescription>
+                <span className="max-lg:hidden">
+                  Press{" "}
+                  <kbd className="rounded-md border bg-muted px-1.5 py-0.5 font-sans text-xs">
+                    C
+                  </kbd>{" "}
+                  or use the box below.
+                </span>
+              </EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : null}
@@ -321,7 +325,7 @@ export function CommentsPanel({
         ))}
       </div>
       {canParticipate ? (
-        <div className="border-t p-4">
+        <div className="border-t p-3">
           <CommentComposer
             inputRef={composerRef}
             onSent={(comment) => setSentId(comment.id)}

@@ -1,9 +1,4 @@
-import {
-  CircleUserRoundIcon,
-  KeyRoundIcon,
-  LogInIcon,
-  LogOutIcon,
-} from "lucide-react";
+import { LogOutIcon } from "lucide-react";
 import { PersonAvatar } from "./person-avatar";
 import { Button } from "@/kobra/ui/button";
 import {
@@ -19,33 +14,25 @@ import { useShare } from "@/lib/use-share";
 
 const PROVIDER_NAMES = { github: "GitHub", google: "Google" };
 
-function useSignInAddresses() {
-  const { item, providers } = useShare();
-  return providers.map((provider) => ({
-    provider,
-    label: `Continue with ${PROVIDER_NAMES[provider]}`,
-    address: `/api/auth/login?provider=${provider}&redirect=/${item.id}`,
-  }));
-}
-
 export function SignInButtons() {
-  return useSignInAddresses().map(({ provider, label, address }) => (
+  const { item, providers } = useShare();
+  return providers.map((provider) => (
     <Button
       key={provider}
       variant="outline"
       nativeButton={false}
-      render={<a href={address} />}
+      render={
+        <a href={`/api/auth/login?provider=${provider}&redirect=/${item.id}`} />
+      }
     >
-      {label}
+      Continue with {PROVIDER_NAMES[provider]}
     </Button>
   ));
 }
 
-export function AccountMenu({ onOwnerSignIn }: { onOwnerSignIn: () => void }) {
+export function AccountMenu() {
   const { participant, isOwner } = useShare();
-  const signInAddresses = useSignInAddresses();
-  const account =
-    participant && !participant.sub.startsWith("guest:") ? participant : null;
+  if (!participant || participant.sub.startsWith("guest:")) return null;
 
   const signOut = async () => {
     await Promise.all([
@@ -63,43 +50,22 @@ export function AccountMenu({ onOwnerSignIn }: { onOwnerSignIn: () => void }) {
             variant="ghost"
             size="icon"
             rounded
-            aria-label={account?.name ?? "Account"}
+            aria-label={participant.name}
           />
         }
       >
-        {account ? (
-          <PersonAvatar person={account} size="sm" />
-        ) : (
-          <CircleUserRoundIcon />
-        )}
+        <PersonAvatar person={participant} size="sm" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
-        {account ? (
-          <DropdownMenuGroup>
-            <DropdownMenuLabel>
-              <span className="block truncate">{account.name}</span>
-            </DropdownMenuLabel>
-          </DropdownMenuGroup>
-        ) : (
-          signInAddresses.map(({ provider, label, address }) => (
-            <DropdownMenuItem key={provider} render={<a href={address} />}>
-              <LogInIcon />
-              {label}
-            </DropdownMenuItem>
-          ))
-        )}
-        {isOwner ? null : (
-          <DropdownMenuItem onClick={onOwnerSignIn}>
-            <KeyRoundIcon />
-            Manage as the owner
-          </DropdownMenuItem>
-        )}
-        {account || isOwner ? (
-          <DropdownMenuItem onClick={() => void signOut()}>
-            <LogOutIcon />
-            Sign out
-          </DropdownMenuItem>
-        ) : null}
+      <DropdownMenuContent align="end" className="w-48">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>
+            <span className="block truncate">{participant.name}</span>
+          </DropdownMenuLabel>
+        </DropdownMenuGroup>
+        <DropdownMenuItem onClick={() => void signOut()}>
+          <LogOutIcon />
+          Sign out
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

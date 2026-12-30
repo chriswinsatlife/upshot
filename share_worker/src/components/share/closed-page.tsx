@@ -1,6 +1,7 @@
 import { KeyRoundIcon, LockIcon, SearchXIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { OwnerSignIn } from "./owner-sign-in";
+import { ThemeButton } from "./theme-button";
 import type { ReactNode } from "react";
 import { Button } from "@/kobra/ui/button";
 import {
@@ -26,7 +27,10 @@ function ClosedPage({
   children?: ReactNode;
 }) {
   return (
-    <main className="flex min-h-svh items-center justify-center bg-(--shell-canvas) p-4">
+    <main className="relative flex min-h-svh items-center justify-center bg-(--shell-canvas) p-4">
+      <div className="absolute end-4 top-4">
+        <ThemeButton />
+      </div>
       <div className="w-full max-w-sm rounded-xl border bg-background py-6 shadow-lg">
         <Empty>
           <EmptyHeader>

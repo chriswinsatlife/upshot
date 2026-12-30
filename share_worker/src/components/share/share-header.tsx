@@ -1,25 +1,23 @@
-import { PanelRightOpenIcon, SlidersHorizontalIcon } from "lucide-react";
+import { SlidersHorizontalIcon } from "lucide-react";
 import { ACCESS_DETAILS } from "./access-label";
 import { AccountMenu } from "./account-menu";
 import { DownloadMenu } from "./download-menu";
 import { EditableTitle } from "./editable-title";
-import { PersonAvatar } from "./person-avatar";
 import { ShareMenu } from "./share-menu";
+import { ThemeButton } from "./theme-button";
 import type { ManageTab, RailMode } from "./rail";
-import { useShare } from "@/lib/use-share";
-import { formatTimeAgo, formatViews } from "@/lib/format";
 import { Button } from "@/kobra/ui/button";
+import { formatTimeAgo, formatViews } from "@/lib/format";
+import { useShare } from "@/lib/use-share";
 
 export function ShareHeader({
   mode,
   onManage,
   onLeaveManage,
-  onShowSidebar,
 }: {
   mode: RailMode;
   onManage: (tab: ManageTab) => void;
   onLeaveManage: () => void;
-  onShowSidebar: (() => void) | null;
 }) {
   const { item, author, isOwner } = useShare();
   const { label, Icon } = ACCESS_DETAILS[item.access];
@@ -27,29 +25,9 @@ export function ShareHeader({
   const views = formatViews(item.views);
 
   return (
-    <header className="flex shrink-0 items-center gap-3 border-b bg-background px-4 max-sm:flex-wrap max-sm:py-3 sm:h-16 lg:px-5">
-      {author ? <PersonAvatar person={author} size="lg" /> : null}
-      <div className="grid min-w-0 flex-1 gap-0.5 max-sm:order-last max-sm:basis-full">
-        <EditableTitle />
-        <p
-          suppressHydrationWarning
-          className="truncate text-[0.8125rem] leading-4 text-muted-foreground tabular-nums"
-        >
-          {details.join(" · ")} ·{" "}
-          {isOwner ? (
-            <button
-              type="button"
-              className="rounded-sm underline-offset-4 transition-colors duration-150 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-              onClick={() => onManage("insights")}
-            >
-              {views}
-            </button>
-          ) : (
-            views
-          )}
-        </p>
-      </div>
-      <div className="ms-auto flex shrink-0 items-center gap-2">
+    <header className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b bg-background px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:gap-y-0.5">
+      <EditableTitle />
+      <div className="flex items-center gap-2 max-sm:col-start-2 max-sm:row-start-2 sm:row-span-2">
         {isOwner ? (
           <Button
             variant="ghost"
@@ -66,19 +44,28 @@ export function ShareHeader({
         ) : null}
         <DownloadMenu />
         <ShareMenu onManageAccess={() => onManage("access")} />
-        <AccountMenu onOwnerSignIn={() => onManage("access")} />
-        {onShowSidebar ? (
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Show sidebar"
-            className="max-lg:hidden"
-            onClick={onShowSidebar}
-          >
-            <PanelRightOpenIcon />
-          </Button>
-        ) : null}
       </div>
+      <div className="flex items-center gap-1 max-sm:col-start-2 max-sm:row-start-1 max-sm:justify-self-end sm:row-span-2">
+        <ThemeButton />
+        <AccountMenu />
+      </div>
+      <p
+        suppressHydrationWarning
+        className="truncate text-[0.8125rem] leading-4 text-muted-foreground tabular-nums max-sm:col-start-1 max-sm:row-start-2"
+      >
+        {details.join(" · ")} ·{" "}
+        {isOwner ? (
+          <button
+            type="button"
+            className="rounded-sm underline-offset-4 transition-colors duration-150 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+            onClick={() => onManage("insights")}
+          >
+            {views}
+          </button>
+        ) : (
+          views
+        )}
+      </p>
     </header>
   );
 }

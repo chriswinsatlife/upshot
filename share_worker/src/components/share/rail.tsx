@@ -1,4 +1,4 @@
-import { PanelRightCloseIcon, XIcon } from "lucide-react";
+import { ChevronRightIcon, XIcon } from "lucide-react";
 import { AccessPanel } from "./access-panel";
 import { CommentsPanel } from "./comments-panel";
 import { InsightsPanel } from "./insights-panel";
@@ -38,10 +38,17 @@ function RailTabs({
       onValueChange={(next) => onValueChange(String(next))}
       className="flex h-full min-h-0 flex-col gap-0"
     >
-      <div className="flex h-14 shrink-0 items-center gap-2 border-b px-3">
-        <TabsList>
+      <div className="flex shrink-0 items-center border-b pe-2">
+        <TabsList
+          indicator="underline"
+          className="flex h-12 w-full flex-1 after:hidden"
+        >
           {tabs.map(({ value: name, label, count }) => (
-            <TabsTrigger key={name} value={name} className="gap-1.5 px-3">
+            <TabsTrigger
+              key={name}
+              value={name}
+              className="h-full flex-1 gap-1.5 py-0"
+            >
               {label}
               {count ? (
                 <span className="text-xs text-muted-foreground tabular-nums">
@@ -51,7 +58,7 @@ function RailTabs({
             </TabsTrigger>
           ))}
         </TabsList>
-        <span className="ms-auto">{action}</span>
+        {action}
       </div>
       {tabs.map(({ value: name, panel }) => (
         <TabsContent
@@ -174,7 +181,7 @@ export function Rail({
           className="max-lg:hidden"
           onClick={onHide}
         >
-          <PanelRightCloseIcon />
+          <ChevronRightIcon />
         </Button>
       }
     />
