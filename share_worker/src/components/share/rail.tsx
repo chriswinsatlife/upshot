@@ -38,7 +38,7 @@ function RailTabs({
       onValueChange={(next) => onValueChange(String(next))}
       className="flex h-full min-h-0 flex-col gap-0"
     >
-      <div className="flex shrink-0 items-center justify-between ps-1 pe-3">
+      <div className="flex shrink-0 items-center justify-between ps-1 pe-2">
         <TabsList indicator="underline" className="after:hidden">
           {tabs.map(({ value: name, label, count }) => (
             <TabsTrigger key={name} value={name} className="gap-1.5">

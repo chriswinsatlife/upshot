@@ -46,7 +46,7 @@ export function VideoStage({
       className={cn(
         fill
           ? "size-full rounded-none"
-          : "mx-auto aspect-(--media-ratio) w-full max-w-(--media-width) shadow-[0_12px_40px_-12px_rgb(0_0_0/0.25)]",
+          : "mx-auto aspect-(--media-ratio) w-full max-w-(--media-width) shadow-[0_12px_40px_-12px_rgb(0_0_0/0.25)] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.1)]",
       )}
       title={fill ? item.title : undefined}
       markers={markers}

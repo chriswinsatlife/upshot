@@ -196,6 +196,7 @@ function CommentEntry({
               <Button
                 variant="ghost"
                 size="xs"
+                className="-me-2"
                 aria-label={`Play from ${formatDuration(timestamp)}`}
                 onClick={() => seek(timestamp)}
               >
