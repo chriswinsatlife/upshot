@@ -49,15 +49,17 @@ function cf(args, { json = true, env = {}, allowFailure = false, inherit = false
     encoding: "utf8",
     env: { ...process.env, ...env },
     // No stdin: cf then answers its own prompts the non-interactive way, instead of waiting.
-    stdio: inherit ? ["ignore", "pipe", "inherit"] : ["ignore", "pipe", "pipe"],
+    stdio: ["ignore", "pipe", "pipe"],
     maxBuffer: 64 * 1024 * 1024,
   })
-  if (inherit && result.stdout) process.stdout.write(result.stdout)
+  // cf writes its progress, including the deployed address, to stderr.
+  const output = inherit ? `${result.stdout}${result.stderr}` : result.stdout
+  if (inherit) process.stdout.write(output)
   if (result.status !== 0) {
     if (allowFailure) return null
     fail(`\`cf ${args.join(" ")}\` failed.`, (result.stderr || result.stdout || "").trim())
   }
-  if (!json) return result.stdout
+  if (!json) return output
   try {
     return JSON.parse(result.stdout)
   } catch {
