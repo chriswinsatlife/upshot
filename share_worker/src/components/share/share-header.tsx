@@ -1,4 +1,4 @@
-import { SlidersHorizontalIcon } from "lucide-react";
+import { PanelRightOpenIcon, SlidersHorizontalIcon } from "lucide-react";
 import { ACCESS_DETAILS } from "./access-label";
 import { AccountMenu } from "./account-menu";
 import { DownloadMenu } from "./download-menu";
@@ -14,10 +14,12 @@ export function ShareHeader({
   mode,
   onManage,
   onLeaveManage,
+  onShowSidebar,
 }: {
   mode: RailMode;
   onManage: (tab: ManageTab) => void;
   onLeaveManage: () => void;
+  onShowSidebar: (() => void) | null;
 }) {
   const { item, author, isOwner } = useShare();
   const { label, Icon } = ACCESS_DETAILS[item.access];
@@ -65,6 +67,17 @@ export function ShareHeader({
         <DownloadMenu />
         <ShareMenu onManageAccess={() => onManage("access")} />
         <AccountMenu onOwnerSignIn={() => onManage("access")} />
+        {onShowSidebar ? (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Show sidebar"
+            className="max-lg:hidden"
+            onClick={onShowSidebar}
+          >
+            <PanelRightOpenIcon />
+          </Button>
+        ) : null}
       </div>
     </header>
   );

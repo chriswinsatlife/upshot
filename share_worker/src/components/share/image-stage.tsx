@@ -20,7 +20,7 @@ export function ImageStage() {
         alt={item.title}
         width={item.width ?? undefined}
         height={item.height ?? undefined}
-        className="h-auto max-h-[calc(100svh-13rem)] w-auto max-w-full rounded-xl bg-background shadow-lg ring-1 ring-foreground/10"
+        className="h-auto max-h-[calc(100cqh-4.25rem)] w-auto max-w-full rounded-xl bg-background shadow-lg ring-1 ring-foreground/10"
       />
     </div>
   );

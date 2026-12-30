@@ -12,11 +12,11 @@ export function StageColumn({ children }: { children: ReactNode }) {
     item.width && item.height ? item.width / item.height : FALLBACK_RATIO;
   return (
     <div
-      className="mx-auto grid w-full max-w-(--stage-width) gap-4"
+      className="mx-auto grid w-full max-w-(--stage-width) gap-3"
       style={
         {
           "--media-ratio": ratio,
-          "--media-width": `calc((100svh - 17rem) * ${ratio})`,
+          "--media-width": `calc((100cqh - 11.5rem) * ${ratio})`,
           "--stage-width": "max(var(--media-width), 36rem)",
         } as CSSProperties
       }

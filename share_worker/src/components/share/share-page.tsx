@@ -1,4 +1,3 @@
-import { PanelRightOpenIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { ImageActions, ImageStage } from "./image-stage";
 import { Rail, useViewerTabs } from "./rail";
@@ -8,7 +7,6 @@ import { TimelineStrip } from "./timeline-strip";
 import { StageColumn, VideoStage } from "./video-stage";
 import type { RailMode } from "./rail";
 import type { OpenShare } from "@/lib/share-types";
-import { Button } from "@/kobra/ui/button";
 import { Toasts } from "@/kobra/ui/toast";
 import { PlayerProvider } from "@/lib/player";
 import { ShareProvider, useShare } from "@/lib/use-share";
@@ -53,10 +51,11 @@ function SharePageContent() {
           setHidden(false);
         }}
         onLeaveManage={() => setMode("viewer")}
+        onShowSidebar={hasRail && hidden ? () => setHidden(false) : null}
       />
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <main className="relative flex min-w-0 flex-1 flex-col bg-(--shell-canvas) lg:overflow-y-auto">
-          <div className="mx-auto my-auto flex w-full max-w-6xl flex-col gap-4 p-4 lg:px-8 lg:py-6">
+        <main className="flex min-w-0 flex-1 flex-col bg-(--shell-canvas) lg:[container-type:size] lg:overflow-y-auto">
+          <div className="my-auto grid gap-3 p-3">
             {isVideo ? (
               <StageColumn>
                 <VideoStage />
@@ -75,17 +74,6 @@ function SharePageContent() {
               </>
             )}
           </div>
-          {hasRail && hidden ? (
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Show sidebar"
-              className="absolute end-4 top-4 max-lg:hidden"
-              onClick={() => setHidden(false)}
-            >
-              <PanelRightOpenIcon />
-            </Button>
-          ) : null}
         </main>
         {hasRail ? (
           <aside
