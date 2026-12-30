@@ -10,15 +10,12 @@ import { StageColumn, VideoStage } from "./video-stage";
 import type { RailMode } from "./rail";
 import type { OpenShare } from "@/lib/share-types";
 import { Button } from "@/kobra/ui/button";
-import { Tabs, TabsList, TabsTrigger } from "@/kobra/ui/tabs";
 import { Toasts } from "@/kobra/ui/toast";
 import { PlayerProvider } from "@/lib/player";
 import { ShareProvider, useShare } from "@/lib/use-share";
 import { useStartingTime } from "@/lib/use-starting-time";
 import { useViewTracking } from "@/lib/use-view-tracking";
 import { cn } from "@/lib/utils";
-
-type StageView = "player" | "timeline";
 
 const TYPING = "input, textarea, select, [contenteditable]";
 
@@ -46,36 +43,20 @@ function RecordingStage({
 }) {
   const { item } = useShare();
   const hasMarkers = useHasMarkers();
-  const [view, setView] = useState<StageView>("player");
   const hasTimeline = item.storyboard !== null;
 
   return (
-    <StageColumn showsTimeline={view === "timeline"}>
+    <StageColumn hasTimeline={hasTimeline}>
       <VideoStage
         markers={
-          view === "player" && hasMarkers ? (
+          !hasTimeline && hasMarkers ? (
             <TimelineMarkers onOpenComment={onOpenComment} />
           ) : undefined
         }
       />
-      {view === "timeline" ? (
-        <TimelineStrip onOpenComment={onOpenComment} />
-      ) : null}
-      <div className="grid items-center gap-3 sm:grid-cols-[1fr_auto_1fr]">
-        {hasTimeline ? (
-          <Tabs
-            value={view}
-            onValueChange={(next) => setView(next as StageView)}
-          >
-            <TabsList>
-              <TabsTrigger value="player">Player</TabsTrigger>
-              <TabsTrigger value="timeline">Timeline</TabsTrigger>
-            </TabsList>
-          </Tabs>
-        ) : null}
-        <div className="flex justify-center sm:col-start-2">
-          <ReactionBar onComment={onStartComment} />
-        </div>
+      <TimelineStrip onOpenComment={onOpenComment} />
+      <div className="flex justify-center">
+        <ReactionBar onComment={onStartComment} />
       </div>
     </StageColumn>
   );

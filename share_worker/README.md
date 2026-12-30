@@ -71,8 +71,8 @@ The token stays the same.
 
 A recording's page has:
 
-- A video player with chapters, frame previews while seeking, captions, playback speed, and a miniplayer. Comments and reactions appear as markers above the progress bar; clicking a marker seeks the video
-- A Timeline view that adds a strip of frames under the player
+- A video player with chapters, frame previews while seeking, captions, playback speed, and a miniplayer
+- A timeline under the player: a strip of frames with markers for comments and reactions. Clicking a frame or a marker seeks the video. A recording without frame previews shows the markers above the progress bar instead
 - A sidebar with Comments, Summary, and Transcript. The sidebar can be hidden
 - Emoji reactions, and comments pinned to a moment, with replies. C starts a comment. A comment can also be a voice, camera, or screen recording made on the page
 - A transcript that follows playback, seeks when a line is clicked, and can be searched and copied
@@ -161,7 +161,7 @@ All API routes are CORS-enabled. Routes marked with a lock require a Bearer toke
 
 Viewer means anybody the upload's access setting lets in. Owner means the Bearer token or an owner sign-in on the page.
 
-### Upload (multipart)
+### Multipart Upload
 
 ```bash
 curl -X POST https://your-worker.workers.dev/api/upload \
@@ -175,7 +175,7 @@ curl -X POST https://your-worker.workers.dev/api/upload \
 
 `title` and `social_enabled` are both optional. `social_enabled` defaults to `true`; pass `false` (or `0`) to turn off comments, likes, and reactions for this upload.
 
-### Upload (streaming)
+### Streaming Upload
 
 For large files. The request body is the raw file — no buffering in Worker memory.
 

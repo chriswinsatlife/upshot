@@ -7,10 +7,10 @@ import { cn } from "@/lib/utils";
 const FALLBACK_RATIO = 16 / 9;
 
 export function StageColumn({
-  showsTimeline,
+  hasTimeline,
   children,
 }: {
-  showsTimeline: boolean;
+  hasTimeline: boolean;
   children: ReactNode;
 }) {
   const { item } = useShare();
@@ -22,7 +22,7 @@ export function StageColumn({
       style={
         {
           "--media-ratio": ratio,
-          "--media-width": `calc((100cqh - ${showsTimeline ? "12rem" : "5.75rem"}) * ${ratio})`,
+          "--media-width": `calc((100cqh - ${hasTimeline ? "12rem" : "5.75rem"}) * ${ratio})`,
           "--stage-width": "max(var(--media-width), 36rem)",
         } as CSSProperties
       }
