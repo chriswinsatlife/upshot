@@ -107,7 +107,7 @@ final class RecordingOutputModeCoordinator {
                 .appendingPathExtension("gif")
             try FileManager.default.createDirectory(at: namedURL.deletingLastPathComponent(), withIntermediateDirectories: true)
             try FileManager.default.moveItem(at: exportedURL, to: namedURL)
-            var historyURL = ScreenshotHistoryStore.shared.importScreenshot(from: namedURL)
+            var historyURL = ScreenshotHistoryStore.shared.importScreenshot(from: namedURL, source: session.loadCaptureManifest()?.source)
             if historyURL.standardizedFileURL == namedURL.standardizedFileURL {
                 historyURL = try ScreenshotFileActions.saveToDefaultLocation(from: namedURL)
                 AppLog.event("recording", "recording_gif_history_import_failed", fields: ["outcome": "saved_to_export_folder", "file": historyURL.lastPathComponent])
