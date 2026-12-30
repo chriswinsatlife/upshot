@@ -13,5 +13,8 @@ ALTER TABLE `uploads` ADD `access` text DEFAULT 'link' NOT NULL;--> statement-br
 ALTER TABLE `uploads` ADD `password_hash` text;--> statement-breakpoint
 ALTER TABLE `uploads` ADD `settings` text;--> statement-breakpoint
 ALTER TABLE `uploads` ADD `audio_key` text;--> statement-breakpoint
+ALTER TABLE `view_events` ADD `viewer_id` text;--> statement-breakpoint
+ALTER TABLE `view_events` ADD `viewer_name` text;--> statement-breakpoint
+ALTER TABLE `view_events` ADD `viewer_avatar` text;--> statement-breakpoint
 ALTER TABLE `view_events` ADD `watched` real;--> statement-breakpoint
 ALTER TABLE `view_events` ADD `furthest` real;

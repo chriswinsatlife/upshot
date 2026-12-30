@@ -88,7 +88,7 @@ export function TimelineStrip({
         onPointerCancel={() => setDragging(false)}
         onPointerLeave={() => setHover(null)}
       >
-        <div className="flex size-full overflow-hidden rounded-lg bg-muted ring-1 ring-foreground/10">
+        <div className="flex size-full overflow-hidden rounded-lg bg-muted">
           {Array.from({ length: frameCount }, (_, index) => (
             <StoryboardFrame
               key={index}

@@ -8,7 +8,7 @@ import {
   XIcon,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { SignInButtons } from "./account-menu";
+import { SignInButtons } from "./sign-in-buttons";
 import type { Comment } from "@/db/schema";
 import type { RecordingSource } from "@/lib/use-recorder";
 import { Button } from "@/kobra/ui/button";
@@ -64,7 +64,7 @@ export function CommentComposer({
   onDone?: () => void;
   onSent?: (comment: Comment) => void;
 }) {
-  const { item, author, participant, needsSignIn, addComment } = useShare();
+  const { item, participant, needsSignIn, addComment } = useShare();
   const player = usePlayer();
   const second = useWholeSecond();
   const { state, start, stop, reset } = useRecorder();
@@ -96,11 +96,7 @@ export function CommentComposer({
 
   const isReply = parentId !== null;
   const open = focused || text !== "" || state.status !== "idle";
-  const prompt = isReply
-    ? "Write a reply"
-    : author && participant?.sub !== "owner"
-      ? `Respond to ${author.name.split(" ")[0]}`
-      : "Add a comment";
+  const prompt = isReply ? "Write a reply" : "Add a comment";
   const canPin = item.kind === "video" && !isReply;
   const time = moment ?? second;
   const recording = state.status === "finished" ? state.recording : null;

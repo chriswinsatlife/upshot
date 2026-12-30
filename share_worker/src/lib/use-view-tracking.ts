@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { usePlayer } from "@/lib/player";
 import { send } from "@/lib/send";
 
@@ -38,8 +38,14 @@ export function useViewTracking(
   id: string,
   duration: number | null,
   enabled: boolean,
+  viewer: string | null,
 ) {
   const player = usePlayer();
+  const identify = useRef<() => void>(() => undefined);
+
+  useEffect(() => {
+    if (viewer) identify.current();
+  }, [viewer]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -74,8 +80,8 @@ export function useViewTracking(
       last = now;
     });
 
-    const report = () => {
-      if (!visit || watched === reported) return;
+    const report = (force = false) => {
+      if (!visit || (watched === reported && !force)) return;
       reported = watched;
       remember(visit.viewId);
       void fetch(`/api/view/${id}`, {
@@ -85,18 +91,20 @@ export function useViewTracking(
         body: JSON.stringify({ viewId: visit.viewId, watched, furthest }),
       }).catch(() => undefined);
     };
-    const timer = window.setInterval(report, REPORT_EVERY_MS);
+    identify.current = () => report(true);
+    const onPageHide = () => report();
+    const timer = window.setInterval(onPageHide, REPORT_EVERY_MS);
     const onHide = () => {
       if (document.visibilityState === "hidden") report();
     };
     document.addEventListener("visibilitychange", onHide);
-    window.addEventListener("pagehide", report);
+    window.addEventListener("pagehide", onPageHide);
     return () => {
       report();
       unsubscribe();
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onHide);
-      window.removeEventListener("pagehide", report);
+      window.removeEventListener("pagehide", onPageHide);
     };
   }, [id, duration, enabled, player]);
 }

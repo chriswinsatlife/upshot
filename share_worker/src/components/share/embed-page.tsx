@@ -6,9 +6,9 @@ import { useStartingTime } from "@/lib/use-starting-time";
 import { useViewTracking } from "@/lib/use-view-tracking";
 
 function EmbeddedItem() {
-  const { item, isOwner } = useShare();
+  const { item, isOwner, participant } = useShare();
   useStartingTime();
-  useViewTracking(item.id, item.duration, !isOwner);
+  useViewTracking(item.id, item.duration, !isOwner, participant?.sub ?? null);
   return (
     <main className="flex h-svh items-center justify-center overflow-hidden bg-black">
       {item.kind === "video" ? (

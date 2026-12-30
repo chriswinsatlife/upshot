@@ -2,7 +2,6 @@ import { Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import type { ShareSettings } from "@/lib/share-settings";
 import { Button } from "@/kobra/ui/button";
-import { Separator } from "@/kobra/ui/separator";
 import { Switch } from "@/kobra/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/kobra/ui/toggle-group";
 import { toast } from "@/kobra/ui/toast";
@@ -51,7 +50,7 @@ function DeleteSection() {
     );
   }
   return (
-    <div className="grid gap-3 rounded-lg border p-3">
+    <div className="grid gap-3 rounded-xl bg-muted p-3">
       <p className="text-sm text-pretty">
         The link stops working and every comment is removed. This cannot be
         undone.
@@ -82,7 +81,7 @@ export function SettingsPanel() {
           ({ name, label }) => (
             <label
               key={name}
-              className="flex h-11 items-center justify-between gap-3 border-b text-sm last:border-b-0"
+              className="flex h-11 items-center justify-between gap-3 text-sm"
             >
               {label}
               <Switch
@@ -118,7 +117,6 @@ export function SettingsPanel() {
           </ToggleGroup>
         </div>
       ) : null}
-      <Separator />
       <DeleteSection />
     </div>
   );

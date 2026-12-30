@@ -63,7 +63,7 @@ function RecordingStage({
 }
 
 function SharePageContent() {
-  const { item, isOwner, canComment } = useShare();
+  const { item, isOwner, canComment, participant } = useShare();
   const [mode, setMode] = useState<RailMode>("viewer");
   const [hidden, setHidden] = useState(false);
   const [tab, setTab] = useState("comments");
@@ -74,7 +74,7 @@ function SharePageContent() {
   const shown = hasRail && !hidden;
 
   useStartingTime();
-  useViewTracking(item.id, item.duration, !isOwner);
+  useViewTracking(item.id, item.duration, !isOwner, participant?.sub ?? null);
 
   const openComments = useCallback(() => {
     setMode("viewer");
@@ -92,17 +92,15 @@ function SharePageContent() {
   return (
     <div className="flex min-h-svh flex-col lg:h-svh lg:overflow-hidden">
       <ShareHeader
-        mode={mode}
         onManage={(next) => {
           setMode("manage");
           setTab(next);
           setHidden(false);
         }}
-        onLeaveManage={() => setMode("viewer")}
       />
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <main className="flex min-w-0 flex-1 flex-col bg-(--shell-canvas) lg:[container-type:size] lg:overflow-y-auto">
-          <div className="grid gap-3 p-3 lg:my-auto">
+        <main className="flex min-w-0 flex-1 flex-col lg:[container-type:size] lg:overflow-y-auto">
+          <div className="grid gap-4 px-5 pt-2 pb-5">
             {item.kind === "video" ? (
               <RecordingStage
                 onStartComment={startComment}
@@ -122,7 +120,7 @@ function SharePageContent() {
         {hasRail ? (
           <aside
             className={cn(
-              "relative shrink-0 overflow-hidden border-t bg-background max-lg:h-[34rem] lg:border-s lg:border-t-0 lg:transition-[width] lg:duration-300 lg:ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none",
+              "relative shrink-0 overflow-hidden max-lg:h-[34rem] lg:transition-[width] lg:duration-300 lg:ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none",
               shown ? "lg:w-96" : "lg:w-12",
             )}
           >

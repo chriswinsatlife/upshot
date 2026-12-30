@@ -1,4 +1,4 @@
-import { ClockIcon, CodeXmlIcon, KeyRoundIcon, LinkIcon } from "lucide-react";
+import { ClockIcon, CodeXmlIcon, LinkIcon } from "lucide-react";
 import { useState } from "react";
 import { ACCESS_DETAILS } from "./access-label";
 import { Button } from "@/kobra/ui/button";
@@ -75,19 +75,16 @@ export function ShareMenu({ onManageAccess }: { onManageAccess: () => void }) {
             </DropdownMenuItem>
           </>
         ) : null}
-        <DropdownMenuSeparator />
         {isOwner ? (
-          <DropdownMenuItem onClick={onManageAccess}>
-            <Icon />
-            {label}
-            <DropdownMenuShortcut>Change</DropdownMenuShortcut>
-          </DropdownMenuItem>
-        ) : (
-          <DropdownMenuItem onClick={onManageAccess}>
-            <KeyRoundIcon />
-            Manage as the owner
-          </DropdownMenuItem>
-        )}
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={onManageAccess}>
+              <Icon />
+              {label}
+              <DropdownMenuShortcut>Change</DropdownMenuShortcut>
+            </DropdownMenuItem>
+          </>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );

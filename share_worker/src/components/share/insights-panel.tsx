@@ -1,10 +1,12 @@
+import { UserRoundIcon } from "lucide-react";
 import { Suspense, lazy, useEffect, useState } from "react";
+import { PersonAvatar } from "./person-avatar";
 import type { ReactNode } from "react";
-import type { Insights } from "@/lib/insights";
+import type { Insights, Viewer } from "@/lib/insights";
 import { Button } from "@/kobra/ui/button";
 import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/kobra/ui/empty";
 import { Skeleton } from "@/kobra/ui/skeleton";
-import { formatDuration } from "@/lib/format";
+import { formatDuration, formatTimeAgo } from "@/lib/format";
 import { send } from "@/lib/send";
 import { useShare } from "@/lib/use-share";
 
@@ -21,7 +23,7 @@ const RetentionChart = lazy(() =>
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="grid gap-0.5 bg-background p-3">
+    <div className="grid gap-0.5">
       <dt className="text-[0.8125rem] text-muted-foreground">{label}</dt>
       <dd className="text-xl leading-7 font-bold tabular-nums">{value}</dd>
     </div>
@@ -58,6 +60,47 @@ function RankedList({ rows }: { rows: Insights["countries"] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+function ViewerRow({ viewer }: { viewer: Viewer }) {
+  const { item } = useShare();
+  const details = [
+    viewer.device,
+    viewer.country,
+    formatTimeAgo(viewer.lastSeen),
+  ].filter(Boolean);
+  const watched =
+    item.kind === "video" && viewer.furthest !== null
+      ? `${Math.round(viewer.furthest * 100)}%`
+      : null;
+  return (
+    <li className="flex items-center gap-3 py-2">
+      {viewer.name ? (
+        <PersonAvatar
+          person={{ name: viewer.name, avatar: viewer.avatar }}
+          size="sm"
+        />
+      ) : (
+        <span className="grid size-6 place-items-center rounded-full bg-muted text-muted-foreground">
+          <UserRoundIcon className="size-3.5" />
+        </span>
+      )}
+      <span className="grid min-w-0 flex-1">
+        <span className="truncate text-sm">{viewer.name ?? "Anonymous"}</span>
+        <span className="truncate text-[0.8125rem] text-muted-foreground">
+          {details.join(" · ")}
+        </span>
+      </span>
+      {watched ? (
+        <span
+          className="text-[0.8125rem] text-muted-foreground tabular-nums"
+          title="How far this viewer got"
+        >
+          {watched}
+        </span>
+      ) : null}
+    </li>
   );
 }
 
@@ -116,7 +159,7 @@ export function InsightsPanel() {
   const chart = <Skeleton className="h-32 w-full" />;
   return (
     <div className="grid min-h-0 flex-1 auto-rows-max content-start gap-6 overflow-y-auto p-4">
-      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border">
+      <dl className="grid grid-cols-2 gap-4">
         <Stat label="Views" value={String(insights.views)} />
         <Stat
           label="Interactions"
@@ -136,6 +179,15 @@ export function InsightsPanel() {
           </>
         ) : null}
       </dl>
+      {insights.viewers.length > 0 ? (
+        <Section title="Who watched">
+          <ul className="grid">
+            {insights.viewers.map((viewer) => (
+              <ViewerRow key={viewer.id} viewer={viewer} />
+            ))}
+          </ul>
+        </Section>
+      ) : null}
       <Section title="Last 14 days">
         <Suspense fallback={chart}>
           <DailyViewsChart daily={insights.daily} />

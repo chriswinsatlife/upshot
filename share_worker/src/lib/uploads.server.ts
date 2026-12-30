@@ -141,6 +141,9 @@ async function applySchema(): Promise<Array<string>> {
   );
 
   await addColumns("view_events", [
+    ["viewer_id", "TEXT"],
+    ["viewer_name", "TEXT"],
+    ["viewer_avatar", "TEXT"],
     ["watched", "REAL"],
     ["furthest", "REAL"],
   ]);

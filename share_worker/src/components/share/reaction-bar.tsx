@@ -1,7 +1,7 @@
-import { MessageSquareIcon, SmileIcon } from "lucide-react";
+import { SmileIcon } from "lucide-react";
 import { useState } from "react";
+import { CommentIcon } from "./comment-icon";
 import { Button } from "@/kobra/ui/button";
-import { Separator } from "@/kobra/ui/separator";
 import { usePlayer } from "@/lib/player";
 import { MORE_REACTION_EMOJI, REACTION_EMOJI } from "@/lib/reactions";
 import { useShare } from "@/lib/use-share";
@@ -59,7 +59,7 @@ export function ReactionBar({ onComment }: { onComment: () => void }) {
 
   if (!canReact && !canComment) return null;
   return (
-    <div className="flex items-center rounded-2xl border bg-background p-1.5 max-sm:w-full max-sm:flex-col max-sm:items-stretch max-sm:gap-1.5 sm:gap-1 sm:rounded-full">
+    <div className="flex items-center rounded-3xl bg-popover p-1.5 shadow-[0_0_0_1px_rgb(0_0_0/0.05),0_8px_28px_-8px_rgb(0_0_0/0.18)] dark:shadow-[0_0_0_1px_rgb(255_255_255/0.08)] max-sm:w-full max-sm:flex-col max-sm:items-stretch max-sm:gap-1.5 sm:gap-1 sm:rounded-full">
       {canReact ? (
         <div className="flex items-center max-sm:flex-wrap sm:gap-1 sm:ps-1">
           {shown.map((emoji) => (
@@ -91,15 +91,9 @@ export function ReactionBar({ onComment }: { onComment: () => void }) {
           </Button>
         </div>
       ) : null}
-      {canReact && canComment ? (
-        <Separator
-          orientation="vertical"
-          className="mx-1.5 h-5 data-[orientation=vertical]:self-center max-sm:hidden"
-        />
-      ) : null}
       {canComment ? (
-        <Button size="lg" rounded onClick={onComment}>
-          <MessageSquareIcon data-icon="inline-start" />
+        <Button variant="secondary" size="lg" rounded onClick={onComment}>
+          <CommentIcon data-icon="inline-start" />
           Comment
         </Button>
       ) : null}

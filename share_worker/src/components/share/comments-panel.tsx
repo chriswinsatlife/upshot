@@ -1,12 +1,12 @@
 import {
   CornerDownRightIcon,
   EllipsisIcon,
-  MessageSquareIcon,
   PencilIcon,
   Trash2Icon,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CommentComposer } from "./comment-composer";
+import { CommentIcon } from "./comment-icon";
 import { PersonAvatar } from "./person-avatar";
 import type { Comment } from "@/db/schema";
 import { Button } from "@/kobra/ui/button";
@@ -278,7 +278,7 @@ export function CommentsPanel({
           <Empty>
             <EmptyHeader>
               <EmptyMedia variant="icon">
-                <MessageSquareIcon />
+                <CommentIcon />
               </EmptyMedia>
               <EmptyTitle>Be the first to comment</EmptyTitle>
               <EmptyDescription>
@@ -301,7 +301,7 @@ export function CommentsPanel({
               onReply={() => setReplyingTo(comment.id)}
             />
             {replies.length > 0 || replyingTo === comment.id ? (
-              <div className="ms-3 border-s ps-5">
+              <div className="ms-8">
                 {replies.map((reply) => (
                   <CommentEntry
                     key={reply.id}
@@ -325,7 +325,7 @@ export function CommentsPanel({
         ))}
       </div>
       {canParticipate ? (
-        <div className="border-t p-3">
+        <div className="p-4 pt-2">
           <CommentComposer
             inputRef={composerRef}
             onSent={(comment) => setSentId(comment.id)}

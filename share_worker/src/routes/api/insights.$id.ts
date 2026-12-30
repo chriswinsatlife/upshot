@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { count, eq } from "drizzle-orm";
-import type { Insights } from "@/lib/insights";
+import { asc, count, eq } from "drizzle-orm";
+import type { Insights, Viewer } from "@/lib/insights";
 import type { ViewEvent } from "@/db/schema";
 import { db } from "@/db";
 import { comments, reactions, viewEvents } from "@/db/schema";
@@ -13,6 +13,7 @@ const DAY_MS = 86_400_000;
 const FINISHED = 0.9;
 const RETENTION_STEPS = 20;
 const TOP = 5;
+const SHOWN_VIEWERS = 100;
 
 function sourceName(referrer: string | null, origin: string): string {
   if (!referrer) return "Direct";
@@ -55,6 +56,33 @@ function dailyViews(events: Array<ViewEvent>) {
   });
 }
 
+const largest = (a: number | null, b: number | null) =>
+  a === null ? b : b === null ? a : Math.max(a, b);
+
+function viewersOf(events: Array<ViewEvent>): Array<Viewer> {
+  const viewers = new Map<string, Viewer>();
+  for (const event of events) {
+    const id = event.viewerId ?? event.id;
+    const earlier = viewers.get(id);
+    viewers.set(id, {
+      id,
+      name: event.viewerName ?? earlier?.name ?? null,
+      avatar: event.viewerAvatar ?? earlier?.avatar ?? null,
+      country: event.country
+        ? countryName(event.country)
+        : (earlier?.country ?? null),
+      device: event.device ?? earlier?.device ?? null,
+      visits: (earlier?.visits ?? 0) + 1,
+      watched: largest(event.watched, earlier?.watched ?? null),
+      furthest: largest(event.furthest, earlier?.furthest ?? null),
+      lastSeen: event.createdAt,
+    });
+  }
+  return [...viewers.values()]
+    .sort((a, b) => b.lastSeen.localeCompare(a.lastSeen))
+    .slice(0, SHOWN_VIEWERS);
+}
+
 export const Route = createFileRoute("/api/insights/$id")({
   server: {
     handlers: {
@@ -66,6 +94,7 @@ export const Route = createFileRoute("/api/insights/$id")({
           const [events, [commentTotal], [reactionTotal]] = await Promise.all([
             db.query.viewEvents.findMany({
               where: eq(viewEvents.uploadId, params.id),
+              orderBy: asc(viewEvents.createdAt),
             }),
             db
               .select({ total: count() })
@@ -92,6 +121,7 @@ export const Route = createFileRoute("/api/insights/$id")({
                   ) / watchers.length
                 : null,
             finishedShare: watchers.length > 0 ? share(FINISHED) : null,
+            viewers: viewersOf(events),
             daily: dailyViews(events),
             retention:
               watchers.length > 0

@@ -5,8 +5,10 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/kobra/ui/tooltip";
 import { formatDuration } from "@/lib/format";
 import { usePlayer } from "@/lib/player";
 import { useShare } from "@/lib/use-share";
+import { cn } from "@/lib/utils";
 
-const MARKER_GAP = 26;
+const MARKER_GAP = 34;
+const FACES = 2;
 
 type Marker =
   | { kind: "comment"; time: number; comment: Comment }
@@ -56,7 +58,7 @@ function clusterMarkers(
 function MarkerFace({ marker }: { marker: Marker }) {
   if (marker.kind === "reaction") {
     return (
-      <span className="grid size-6 place-items-center rounded-full bg-background text-sm leading-none ring-1 ring-border">
+      <span className="grid size-6 place-items-center rounded-full bg-muted text-sm leading-none">
         {marker.reaction.emoji}
       </span>
     );
@@ -79,6 +81,16 @@ function describe(marker: Marker): string {
   return `${authorName}: ${text || media}`;
 }
 
+function markerId(marker: Marker): string {
+  return marker.kind === "comment" ? marker.comment.id : marker.reaction.id;
+}
+
+function faceOf(marker: Marker): string {
+  return marker.kind === "comment"
+    ? marker.comment.viewerId
+    : marker.reaction.emoji;
+}
+
 function MarkerCluster({
   cluster,
   onOpen,
@@ -89,7 +101,11 @@ function MarkerCluster({
   const first =
     cluster.markers.find((marker) => marker.kind === "comment") ??
     cluster.markers[0];
-  const extra = cluster.markers.length - 1;
+  const distinct = new Map(
+    [first, ...cluster.markers].map((marker) => [faceOf(marker), marker]),
+  );
+  const faces = [...distinct.values()].slice(0, FACES);
+  const extra = cluster.markers.length - faces.length;
   return (
     <Tooltip>
       <TooltipTrigger
@@ -98,10 +114,21 @@ function MarkerCluster({
         aria-label={`${describe(first)}, ${formatDuration(first.time)}`}
         onClick={() => onOpen(first)}
       >
-        <span className="relative block transition-transform duration-150 ease-out hover:scale-110 motion-reduce:transition-none">
-          <MarkerFace marker={first} />
+        <span className="flex items-center transition-transform duration-150 ease-out hover:scale-110 motion-reduce:transition-none">
+          {faces.map((marker, index) => (
+            <span
+              key={markerId(marker)}
+              className={cn(
+                "rounded-full ring-2 ring-background",
+                index > 0 && "-ms-1.5",
+              )}
+              style={{ zIndex: faces.length - index }}
+            >
+              <MarkerFace marker={marker} />
+            </span>
+          ))}
           {extra > 0 ? (
-            <span className="absolute -end-1.5 -top-1 rounded-full bg-foreground px-1 text-[0.625rem] leading-4 font-bold text-background tabular-nums ring-2 ring-background">
+            <span className="ms-0.5 text-xs text-muted-foreground tabular-nums">
               +{extra}
             </span>
           ) : null}
@@ -110,14 +137,7 @@ function MarkerCluster({
       <TooltipContent>
         <span className="grid max-w-60 gap-1">
           {cluster.markers.slice(0, 4).map((marker) => (
-            <span
-              key={
-                marker.kind === "comment"
-                  ? marker.comment.id
-                  : marker.reaction.id
-              }
-              className="line-clamp-2"
-            >
+            <span key={markerId(marker)} className="line-clamp-2">
               {describe(marker)}
             </span>
           ))}

@@ -122,6 +122,9 @@ export const viewEvents = sqliteTable(
     referrer: text("referrer"),
     // Coarse device label derived from the User-Agent ("Mac", "iPhone", …).
     device: text("device"),
+    viewerId: text("viewer_id"),
+    viewerName: text("viewer_name"),
+    viewerAvatar: text("viewer_avatar"),
     watched: real("watched"),
     furthest: real("furthest"),
     createdAt: text("created_at")

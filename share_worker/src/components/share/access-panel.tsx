@@ -46,8 +46,8 @@ export function AccessPanel() {
               key={level}
               htmlFor={`${id}-${level}`}
               className={cn(
-                "flex items-center gap-3 rounded-lg border p-3 transition-colors duration-150 hover:bg-muted/50",
-                choice === level && "border-foreground/30 bg-muted/50",
+                "flex items-center gap-3 rounded-xl p-3 transition-colors duration-150 hover:bg-muted/60",
+                choice === level && "bg-muted",
               )}
             >
               <Icon className="size-4 shrink-0" />

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "70798345-e8b2-4767-9f16-37ebc0afca11",
+  "id": "35e4918b-2c24-4291-90bd-aed62530ffe0",
   "prevId": "79e5d420-95db-4b1d-9a42-7a3a4d49a8b6",
   "tables": {
     "attempts": {
@@ -485,6 +485,27 @@
         },
         "device": {
           "name": "device",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "viewer_id": {
+          "name": "viewer_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "viewer_name": {
+          "name": "viewer_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "viewer_avatar": {
+          "name": "viewer_avatar",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

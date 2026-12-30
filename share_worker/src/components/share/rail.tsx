@@ -12,7 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/kobra/ui/tabs";
 import { Button } from "@/kobra/ui/button";
 
 export type RailMode = "viewer" | "manage";
-export type ManageTab = "insights" | "access" | "settings";
+export type ManageTab = "viewers" | "access" | "settings";
 
 interface RailTab {
   value: string;
@@ -38,17 +38,10 @@ function RailTabs({
       onValueChange={(next) => onValueChange(String(next))}
       className="flex h-full min-h-0 flex-col gap-0"
     >
-      <div className="flex shrink-0 items-center border-b pe-2">
-        <TabsList
-          indicator="underline"
-          className="flex h-12 w-full flex-1 after:hidden"
-        >
+      <div className="flex shrink-0 items-center justify-between ps-1 pe-3">
+        <TabsList indicator="underline" className="after:hidden">
           {tabs.map(({ value: name, label, count }) => (
-            <TabsTrigger
-              key={name}
-              value={name}
-              className="h-full flex-1 gap-1.5 py-0"
-            >
+            <TabsTrigger key={name} value={name} className="gap-1.5">
               {label}
               {count ? (
                 <span className="text-xs text-muted-foreground tabular-nums">
@@ -74,7 +67,7 @@ function RailTabs({
 }
 
 const MANAGE_TABS: Array<RailTab> = [
-  { value: "insights", label: "Insights", panel: <InsightsPanel /> },
+  { value: "viewers", label: "Viewers", panel: <InsightsPanel /> },
   { value: "access", label: "Access", panel: <AccessPanel /> },
   { value: "settings", label: "Settings", panel: <SettingsPanel /> },
 ];

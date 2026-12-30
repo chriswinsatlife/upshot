@@ -18,11 +18,11 @@ export function StageColumn({
     item.width && item.height ? item.width / item.height : FALLBACK_RATIO;
   return (
     <div
-      className="mx-auto grid w-full max-w-(--stage-width) gap-3"
+      className="mx-auto grid w-full max-w-(--stage-width) gap-4"
       style={
         {
           "--media-ratio": ratio,
-          "--media-width": `calc((100cqh - ${hasTimeline ? "12rem" : "5.75rem"}) * ${ratio})`,
+          "--media-width": `calc((100cqh - ${hasTimeline ? "12.5rem" : "6.5rem"}) * ${ratio})`,
           "--stage-width": "max(var(--media-width), 36rem)",
         } as CSSProperties
       }
@@ -46,7 +46,7 @@ export function VideoStage({
       className={cn(
         fill
           ? "size-full rounded-none"
-          : "mx-auto aspect-(--media-ratio) w-full max-w-(--media-width)",
+          : "mx-auto aspect-(--media-ratio) w-full max-w-(--media-width) shadow-[0_12px_40px_-12px_rgb(0_0_0/0.25)]",
       )}
       title={fill ? item.title : undefined}
       markers={markers}
