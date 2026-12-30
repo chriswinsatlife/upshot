@@ -1,130 +1,27 @@
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { createServerFn } from "@tanstack/react-start";
-import { getRequest, getRequestUrl } from "@tanstack/react-start/server";
-import { ShareViewer } from "@/components/share-viewer";
-import { VideoShare } from "@/components/video-share";
-import { getAuthState } from "@/lib/auth.server";
 import {
-  getAuthor,
-  getLikeCount,
-  getTranscript,
-  getUploadById,
-} from "@/lib/uploads.server";
-
-const loadShare = createServerFn({ method: "GET" })
-  .validator((id: string) => id)
-  .handler(async ({ data: id }) => {
-    const upload = await getUploadById(id);
-    if (!upload) return null;
-
-    // The transcript renders server-side so the page arrives readable
-    // (and indexable) without a second round trip.
-    const transcript =
-      upload.mediaType === "video" ? await getTranscript(upload) : null;
-
-    return {
-      upload,
-      author: getAuthor(),
-      origin: getRequestUrl().origin,
-      transcript,
-      likeCount: await getLikeCount(id),
-      // Resolved here (not client-side) so the comments/likes UI never
-      // has to flash in once a follow-up request comes back.
-      auth: await getAuthState(getRequest()),
-    };
-  });
+  MissingPage,
+  PasswordPage,
+  PrivatePage,
+} from "@/components/share/closed-page";
+import { SharePage } from "@/components/share/share-page";
+import { loadShare } from "@/lib/load-share";
+import { shareMeta } from "@/lib/share-meta";
 
 export const Route = createFileRoute("/$id")({
   loader: async ({ params }) => {
-    if (!/^[a-f0-9]{8}$/.test(params.id)) throw notFound();
     const share = await loadShare({ data: params.id });
     if (!share) throw notFound();
     return share;
   },
-  head: ({ loaderData }) => {
-    if (!loaderData) return {};
-
-    const { upload, author, origin } = loaderData;
-    const isVideo = upload.mediaType === "video";
-    const displayTitle = upload.title?.trim() || upload.filename;
-    const dimensions =
-      upload.width && upload.height
-        ? ` · ${upload.width} × ${upload.height}`
-        : "";
-    const duration = upload.duration
-      ? ` · ${Math.round(upload.duration)}s`
-      : "";
-    const description = `${author ? `Shared by ${author.name} with Upshot` : "Shared with Upshot"}${duration}${dimensions}`;
-    const previewImage = isVideo
-      ? upload.posterKey
-        ? `${origin}/api/poster/${upload.id}`
-        : null
-      : `${origin}/api/image/${upload.id}`;
-
-    return {
-      meta: [
-        { title: displayTitle },
-        { property: "og:site_name", content: "Upshot" },
-        { name: "description", content: description },
-        { property: "og:title", content: displayTitle },
-        { property: "og:description", content: description },
-        { property: "og:type", content: isVideo ? "video.other" : "website" },
-        ...(isVideo
-          ? [
-              {
-                property: "og:video",
-                content: `${origin}/api/media/${upload.id}`,
-              },
-              { property: "og:video:type", content: upload.contentType },
-              ...(upload.width && upload.height
-                ? [
-                    {
-                      property: "og:video:width",
-                      content: String(upload.width),
-                    },
-                    {
-                      property: "og:video:height",
-                      content: String(upload.height),
-                    },
-                  ]
-                : []),
-            ]
-          : []),
-        ...(previewImage
-          ? [
-              { property: "og:image", content: previewImage },
-              { name: "twitter:card", content: "summary_large_image" },
-              { name: "twitter:title", content: displayTitle },
-              { name: "twitter:description", content: description },
-              { name: "twitter:image", content: previewImage },
-            ]
-          : []),
-      ],
-    };
-  },
-  component: SharedMediaPage,
-  notFoundComponent: ShareNotFound,
+  head: ({ loaderData }) => ({ meta: shareMeta(loaderData) }),
+  component: SharedItemPage,
+  notFoundComponent: MissingPage,
 });
 
-function SharedMediaPage() {
+function SharedItemPage() {
   const share = Route.useLoaderData();
-  if (share.upload.mediaType === "video") {
-    return <VideoShare {...share} />;
-  }
-  return <ShareViewer {...share} />;
-}
-
-function ShareNotFound() {
-  return (
-    <main className="flex min-h-dvh items-center justify-center bg-neutral-100 px-6 text-center dark:bg-neutral-950">
-      <div>
-        <h1 className="text-xl font-semibold text-neutral-900 dark:text-white">
-          Share not found
-        </h1>
-        <p className="mt-1 text-sm text-neutral-500">
-          This screenshot or recording is no longer available.
-        </p>
-      </div>
-    </main>
-  );
+  if (share.status === "open") return <SharePage share={share} />;
+  if (share.status === "password") return <PasswordPage id={share.id} />;
+  return <PrivatePage />;
 }

@@ -11,20 +11,25 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IdRouteImport } from './routes/$id'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as EmbedIdRouteImport } from './routes/embed.$id'
 import { Route as ApiVersionRouteImport } from './routes/api/version'
 import { Route as ApiUploadRouteImport } from './routes/api/upload'
 import { Route as ApiSetupRouteImport } from './routes/api/setup'
 import { Route as ApiRegisterRouteImport } from './routes/api/register'
 import { Route as ApiPingRouteImport } from './routes/api/ping'
+import { Route as ApiOwnerRouteImport } from './routes/api/owner'
 import { Route as ApiViewIdRouteImport } from './routes/api/view.$id'
 import { Route as ApiUploadMultipartRouteImport } from './routes/api/upload.multipart'
 import { Route as ApiUploadIdRouteImport } from './routes/api/upload.$id'
+import { Route as ApiUnlockIdRouteImport } from './routes/api/unlock.$id'
 import { Route as ApiStoryboardIdRouteImport } from './routes/api/storyboard.$id'
 import { Route as ApiStoryboardVttIdRouteImport } from './routes/api/storyboard-vtt.$id'
+import { Route as ApiSharesIdRouteImport } from './routes/api/shares.$id'
 import { Route as ApiReactionsIdRouteImport } from './routes/api/reactions.$id'
 import { Route as ApiPosterIdRouteImport } from './routes/api/poster.$id'
 import { Route as ApiMediaIdRouteImport } from './routes/api/media.$id'
 import { Route as ApiLikesIdRouteImport } from './routes/api/likes.$id'
+import { Route as ApiInsightsIdRouteImport } from './routes/api/insights.$id'
 import { Route as ApiImageIdRouteImport } from './routes/api/image.$id'
 import { Route as ApiCommentsIdRouteImport } from './routes/api/comments.$id'
 import { Route as ApiCaptionsIdRouteImport } from './routes/api/captions.$id'
@@ -33,6 +38,8 @@ import { Route as ApiAuthLogoutRouteImport } from './routes/api/auth/logout'
 import { Route as ApiAuthLoginRouteImport } from './routes/api/auth/login'
 import { Route as ApiAssetsIdRouteImport } from './routes/api/assets.$id'
 import { Route as ApiUploadMultipartIdRouteImport } from './routes/api/upload.multipart.$id'
+import { Route as ApiDownloadIdKindRouteImport } from './routes/api/download.$id.$kind'
+import { Route as ApiCommentMediaIdCommentIdRouteImport } from './routes/api/comment-media.$id.$commentId'
 import { Route as ApiAuthCallbackProviderRouteImport } from './routes/api/auth/callback.$provider'
 
 const IdRoute = IdRouteImport.update({
@@ -43,6 +50,11 @@ const IdRoute = IdRouteImport.update({
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EmbedIdRoute = EmbedIdRouteImport.update({
+  id: '/embed/$id',
+  path: '/embed/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiVersionRoute = ApiVersionRouteImport.update({
@@ -70,6 +82,11 @@ const ApiPingRoute = ApiPingRouteImport.update({
   path: '/api/ping',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiOwnerRoute = ApiOwnerRouteImport.update({
+  id: '/api/owner',
+  path: '/api/owner',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiViewIdRoute = ApiViewIdRouteImport.update({
   id: '/api/view/$id',
   path: '/api/view/$id',
@@ -85,6 +102,11 @@ const ApiUploadIdRoute = ApiUploadIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => ApiUploadRoute,
 } as any)
+const ApiUnlockIdRoute = ApiUnlockIdRouteImport.update({
+  id: '/api/unlock/$id',
+  path: '/api/unlock/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiStoryboardIdRoute = ApiStoryboardIdRouteImport.update({
   id: '/api/storyboard/$id',
   path: '/api/storyboard/$id',
@@ -93,6 +115,11 @@ const ApiStoryboardIdRoute = ApiStoryboardIdRouteImport.update({
 const ApiStoryboardVttIdRoute = ApiStoryboardVttIdRouteImport.update({
   id: '/api/storyboard-vtt/$id',
   path: '/api/storyboard-vtt/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSharesIdRoute = ApiSharesIdRouteImport.update({
+  id: '/api/shares/$id',
+  path: '/api/shares/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiReactionsIdRoute = ApiReactionsIdRouteImport.update({
@@ -113,6 +140,11 @@ const ApiMediaIdRoute = ApiMediaIdRouteImport.update({
 const ApiLikesIdRoute = ApiLikesIdRouteImport.update({
   id: '/api/likes/$id',
   path: '/api/likes/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiInsightsIdRoute = ApiInsightsIdRouteImport.update({
+  id: '/api/insights/$id',
+  path: '/api/insights/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiImageIdRoute = ApiImageIdRouteImport.update({
@@ -155,6 +187,17 @@ const ApiUploadMultipartIdRoute = ApiUploadMultipartIdRouteImport.update({
   path: '/$id',
   getParentRoute: () => ApiUploadMultipartRoute,
 } as any)
+const ApiDownloadIdKindRoute = ApiDownloadIdKindRouteImport.update({
+  id: '/api/download/$id/$kind',
+  path: '/api/download/$id/$kind',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCommentMediaIdCommentIdRoute =
+  ApiCommentMediaIdCommentIdRouteImport.update({
+    id: '/api/comment-media/$id/$commentId',
+    path: '/api/comment-media/$id/$commentId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiAuthCallbackProviderRoute = ApiAuthCallbackProviderRouteImport.update({
   id: '/api/auth/callback/$provider',
   path: '/api/auth/callback/$provider',
@@ -164,11 +207,13 @@ const ApiAuthCallbackProviderRoute = ApiAuthCallbackProviderRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/$id': typeof IdRoute
+  '/api/owner': typeof ApiOwnerRoute
   '/api/ping': typeof ApiPingRoute
   '/api/register': typeof ApiRegisterRoute
   '/api/setup': typeof ApiSetupRoute
   '/api/upload': typeof ApiUploadRouteWithChildren
   '/api/version': typeof ApiVersionRoute
+  '/embed/$id': typeof EmbedIdRoute
   '/api/assets/$id': typeof ApiAssetsIdRoute
   '/api/auth/login': typeof ApiAuthLoginRoute
   '/api/auth/logout': typeof ApiAuthLogoutRoute
@@ -176,26 +221,33 @@ export interface FileRoutesByFullPath {
   '/api/captions/$id': typeof ApiCaptionsIdRoute
   '/api/comments/$id': typeof ApiCommentsIdRoute
   '/api/image/$id': typeof ApiImageIdRoute
+  '/api/insights/$id': typeof ApiInsightsIdRoute
   '/api/likes/$id': typeof ApiLikesIdRoute
   '/api/media/$id': typeof ApiMediaIdRoute
   '/api/poster/$id': typeof ApiPosterIdRoute
   '/api/reactions/$id': typeof ApiReactionsIdRoute
+  '/api/shares/$id': typeof ApiSharesIdRoute
   '/api/storyboard-vtt/$id': typeof ApiStoryboardVttIdRoute
   '/api/storyboard/$id': typeof ApiStoryboardIdRoute
+  '/api/unlock/$id': typeof ApiUnlockIdRoute
   '/api/upload/$id': typeof ApiUploadIdRoute
   '/api/upload/multipart': typeof ApiUploadMultipartRouteWithChildren
   '/api/view/$id': typeof ApiViewIdRoute
   '/api/auth/callback/$provider': typeof ApiAuthCallbackProviderRoute
+  '/api/comment-media/$id/$commentId': typeof ApiCommentMediaIdCommentIdRoute
+  '/api/download/$id/$kind': typeof ApiDownloadIdKindRoute
   '/api/upload/multipart/$id': typeof ApiUploadMultipartIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/$id': typeof IdRoute
+  '/api/owner': typeof ApiOwnerRoute
   '/api/ping': typeof ApiPingRoute
   '/api/register': typeof ApiRegisterRoute
   '/api/setup': typeof ApiSetupRoute
   '/api/upload': typeof ApiUploadRouteWithChildren
   '/api/version': typeof ApiVersionRoute
+  '/embed/$id': typeof EmbedIdRoute
   '/api/assets/$id': typeof ApiAssetsIdRoute
   '/api/auth/login': typeof ApiAuthLoginRoute
   '/api/auth/logout': typeof ApiAuthLogoutRoute
@@ -203,27 +255,34 @@ export interface FileRoutesByTo {
   '/api/captions/$id': typeof ApiCaptionsIdRoute
   '/api/comments/$id': typeof ApiCommentsIdRoute
   '/api/image/$id': typeof ApiImageIdRoute
+  '/api/insights/$id': typeof ApiInsightsIdRoute
   '/api/likes/$id': typeof ApiLikesIdRoute
   '/api/media/$id': typeof ApiMediaIdRoute
   '/api/poster/$id': typeof ApiPosterIdRoute
   '/api/reactions/$id': typeof ApiReactionsIdRoute
+  '/api/shares/$id': typeof ApiSharesIdRoute
   '/api/storyboard-vtt/$id': typeof ApiStoryboardVttIdRoute
   '/api/storyboard/$id': typeof ApiStoryboardIdRoute
+  '/api/unlock/$id': typeof ApiUnlockIdRoute
   '/api/upload/$id': typeof ApiUploadIdRoute
   '/api/upload/multipart': typeof ApiUploadMultipartRouteWithChildren
   '/api/view/$id': typeof ApiViewIdRoute
   '/api/auth/callback/$provider': typeof ApiAuthCallbackProviderRoute
+  '/api/comment-media/$id/$commentId': typeof ApiCommentMediaIdCommentIdRoute
+  '/api/download/$id/$kind': typeof ApiDownloadIdKindRoute
   '/api/upload/multipart/$id': typeof ApiUploadMultipartIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/$id': typeof IdRoute
+  '/api/owner': typeof ApiOwnerRoute
   '/api/ping': typeof ApiPingRoute
   '/api/register': typeof ApiRegisterRoute
   '/api/setup': typeof ApiSetupRoute
   '/api/upload': typeof ApiUploadRouteWithChildren
   '/api/version': typeof ApiVersionRoute
+  '/embed/$id': typeof EmbedIdRoute
   '/api/assets/$id': typeof ApiAssetsIdRoute
   '/api/auth/login': typeof ApiAuthLoginRoute
   '/api/auth/logout': typeof ApiAuthLogoutRoute
@@ -231,16 +290,21 @@ export interface FileRoutesById {
   '/api/captions/$id': typeof ApiCaptionsIdRoute
   '/api/comments/$id': typeof ApiCommentsIdRoute
   '/api/image/$id': typeof ApiImageIdRoute
+  '/api/insights/$id': typeof ApiInsightsIdRoute
   '/api/likes/$id': typeof ApiLikesIdRoute
   '/api/media/$id': typeof ApiMediaIdRoute
   '/api/poster/$id': typeof ApiPosterIdRoute
   '/api/reactions/$id': typeof ApiReactionsIdRoute
+  '/api/shares/$id': typeof ApiSharesIdRoute
   '/api/storyboard-vtt/$id': typeof ApiStoryboardVttIdRoute
   '/api/storyboard/$id': typeof ApiStoryboardIdRoute
+  '/api/unlock/$id': typeof ApiUnlockIdRoute
   '/api/upload/$id': typeof ApiUploadIdRoute
   '/api/upload/multipart': typeof ApiUploadMultipartRouteWithChildren
   '/api/view/$id': typeof ApiViewIdRoute
   '/api/auth/callback/$provider': typeof ApiAuthCallbackProviderRoute
+  '/api/comment-media/$id/$commentId': typeof ApiCommentMediaIdCommentIdRoute
+  '/api/download/$id/$kind': typeof ApiDownloadIdKindRoute
   '/api/upload/multipart/$id': typeof ApiUploadMultipartIdRoute
 }
 export interface FileRouteTypes {
@@ -248,11 +312,13 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/$id'
+    | '/api/owner'
     | '/api/ping'
     | '/api/register'
     | '/api/setup'
     | '/api/upload'
     | '/api/version'
+    | '/embed/$id'
     | '/api/assets/$id'
     | '/api/auth/login'
     | '/api/auth/logout'
@@ -260,26 +326,33 @@ export interface FileRouteTypes {
     | '/api/captions/$id'
     | '/api/comments/$id'
     | '/api/image/$id'
+    | '/api/insights/$id'
     | '/api/likes/$id'
     | '/api/media/$id'
     | '/api/poster/$id'
     | '/api/reactions/$id'
+    | '/api/shares/$id'
     | '/api/storyboard-vtt/$id'
     | '/api/storyboard/$id'
+    | '/api/unlock/$id'
     | '/api/upload/$id'
     | '/api/upload/multipart'
     | '/api/view/$id'
     | '/api/auth/callback/$provider'
+    | '/api/comment-media/$id/$commentId'
+    | '/api/download/$id/$kind'
     | '/api/upload/multipart/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/$id'
+    | '/api/owner'
     | '/api/ping'
     | '/api/register'
     | '/api/setup'
     | '/api/upload'
     | '/api/version'
+    | '/embed/$id'
     | '/api/assets/$id'
     | '/api/auth/login'
     | '/api/auth/logout'
@@ -287,26 +360,33 @@ export interface FileRouteTypes {
     | '/api/captions/$id'
     | '/api/comments/$id'
     | '/api/image/$id'
+    | '/api/insights/$id'
     | '/api/likes/$id'
     | '/api/media/$id'
     | '/api/poster/$id'
     | '/api/reactions/$id'
+    | '/api/shares/$id'
     | '/api/storyboard-vtt/$id'
     | '/api/storyboard/$id'
+    | '/api/unlock/$id'
     | '/api/upload/$id'
     | '/api/upload/multipart'
     | '/api/view/$id'
     | '/api/auth/callback/$provider'
+    | '/api/comment-media/$id/$commentId'
+    | '/api/download/$id/$kind'
     | '/api/upload/multipart/$id'
   id:
     | '__root__'
     | '/'
     | '/$id'
+    | '/api/owner'
     | '/api/ping'
     | '/api/register'
     | '/api/setup'
     | '/api/upload'
     | '/api/version'
+    | '/embed/$id'
     | '/api/assets/$id'
     | '/api/auth/login'
     | '/api/auth/logout'
@@ -314,27 +394,34 @@ export interface FileRouteTypes {
     | '/api/captions/$id'
     | '/api/comments/$id'
     | '/api/image/$id'
+    | '/api/insights/$id'
     | '/api/likes/$id'
     | '/api/media/$id'
     | '/api/poster/$id'
     | '/api/reactions/$id'
+    | '/api/shares/$id'
     | '/api/storyboard-vtt/$id'
     | '/api/storyboard/$id'
+    | '/api/unlock/$id'
     | '/api/upload/$id'
     | '/api/upload/multipart'
     | '/api/view/$id'
     | '/api/auth/callback/$provider'
+    | '/api/comment-media/$id/$commentId'
+    | '/api/download/$id/$kind'
     | '/api/upload/multipart/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   IdRoute: typeof IdRoute
+  ApiOwnerRoute: typeof ApiOwnerRoute
   ApiPingRoute: typeof ApiPingRoute
   ApiRegisterRoute: typeof ApiRegisterRoute
   ApiSetupRoute: typeof ApiSetupRoute
   ApiUploadRoute: typeof ApiUploadRouteWithChildren
   ApiVersionRoute: typeof ApiVersionRoute
+  EmbedIdRoute: typeof EmbedIdRoute
   ApiAssetsIdRoute: typeof ApiAssetsIdRoute
   ApiAuthLoginRoute: typeof ApiAuthLoginRoute
   ApiAuthLogoutRoute: typeof ApiAuthLogoutRoute
@@ -342,14 +429,19 @@ export interface RootRouteChildren {
   ApiCaptionsIdRoute: typeof ApiCaptionsIdRoute
   ApiCommentsIdRoute: typeof ApiCommentsIdRoute
   ApiImageIdRoute: typeof ApiImageIdRoute
+  ApiInsightsIdRoute: typeof ApiInsightsIdRoute
   ApiLikesIdRoute: typeof ApiLikesIdRoute
   ApiMediaIdRoute: typeof ApiMediaIdRoute
   ApiPosterIdRoute: typeof ApiPosterIdRoute
   ApiReactionsIdRoute: typeof ApiReactionsIdRoute
+  ApiSharesIdRoute: typeof ApiSharesIdRoute
   ApiStoryboardVttIdRoute: typeof ApiStoryboardVttIdRoute
   ApiStoryboardIdRoute: typeof ApiStoryboardIdRoute
+  ApiUnlockIdRoute: typeof ApiUnlockIdRoute
   ApiViewIdRoute: typeof ApiViewIdRoute
   ApiAuthCallbackProviderRoute: typeof ApiAuthCallbackProviderRoute
+  ApiCommentMediaIdCommentIdRoute: typeof ApiCommentMediaIdCommentIdRoute
+  ApiDownloadIdKindRoute: typeof ApiDownloadIdKindRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -366,6 +458,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/embed/$id': {
+      id: '/embed/$id'
+      path: '/embed/$id'
+      fullPath: '/embed/$id'
+      preLoaderRoute: typeof EmbedIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/version': {
@@ -403,6 +502,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/owner': {
+      id: '/api/owner'
+      path: '/api/owner'
+      fullPath: '/api/owner'
+      preLoaderRoute: typeof ApiOwnerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/view/$id': {
       id: '/api/view/$id'
       path: '/api/view/$id'
@@ -424,6 +530,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiUploadIdRouteImport
       parentRoute: typeof ApiUploadRoute
     }
+    '/api/unlock/$id': {
+      id: '/api/unlock/$id'
+      path: '/api/unlock/$id'
+      fullPath: '/api/unlock/$id'
+      preLoaderRoute: typeof ApiUnlockIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/storyboard/$id': {
       id: '/api/storyboard/$id'
       path: '/api/storyboard/$id'
@@ -436,6 +549,13 @@ declare module '@tanstack/react-router' {
       path: '/api/storyboard-vtt/$id'
       fullPath: '/api/storyboard-vtt/$id'
       preLoaderRoute: typeof ApiStoryboardVttIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/shares/$id': {
+      id: '/api/shares/$id'
+      path: '/api/shares/$id'
+      fullPath: '/api/shares/$id'
+      preLoaderRoute: typeof ApiSharesIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/reactions/$id': {
@@ -464,6 +584,13 @@ declare module '@tanstack/react-router' {
       path: '/api/likes/$id'
       fullPath: '/api/likes/$id'
       preLoaderRoute: typeof ApiLikesIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/insights/$id': {
+      id: '/api/insights/$id'
+      path: '/api/insights/$id'
+      fullPath: '/api/insights/$id'
+      preLoaderRoute: typeof ApiInsightsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/image/$id': {
@@ -522,6 +649,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiUploadMultipartIdRouteImport
       parentRoute: typeof ApiUploadMultipartRoute
     }
+    '/api/download/$id/$kind': {
+      id: '/api/download/$id/$kind'
+      path: '/api/download/$id/$kind'
+      fullPath: '/api/download/$id/$kind'
+      preLoaderRoute: typeof ApiDownloadIdKindRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/comment-media/$id/$commentId': {
+      id: '/api/comment-media/$id/$commentId'
+      path: '/api/comment-media/$id/$commentId'
+      fullPath: '/api/comment-media/$id/$commentId'
+      preLoaderRoute: typeof ApiCommentMediaIdCommentIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/callback/$provider': {
       id: '/api/auth/callback/$provider'
       path: '/api/auth/callback/$provider'
@@ -560,11 +701,13 @@ const ApiUploadRouteWithChildren = ApiUploadRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   IdRoute: IdRoute,
+  ApiOwnerRoute: ApiOwnerRoute,
   ApiPingRoute: ApiPingRoute,
   ApiRegisterRoute: ApiRegisterRoute,
   ApiSetupRoute: ApiSetupRoute,
   ApiUploadRoute: ApiUploadRouteWithChildren,
   ApiVersionRoute: ApiVersionRoute,
+  EmbedIdRoute: EmbedIdRoute,
   ApiAssetsIdRoute: ApiAssetsIdRoute,
   ApiAuthLoginRoute: ApiAuthLoginRoute,
   ApiAuthLogoutRoute: ApiAuthLogoutRoute,
@@ -572,14 +715,19 @@ const rootRouteChildren: RootRouteChildren = {
   ApiCaptionsIdRoute: ApiCaptionsIdRoute,
   ApiCommentsIdRoute: ApiCommentsIdRoute,
   ApiImageIdRoute: ApiImageIdRoute,
+  ApiInsightsIdRoute: ApiInsightsIdRoute,
   ApiLikesIdRoute: ApiLikesIdRoute,
   ApiMediaIdRoute: ApiMediaIdRoute,
   ApiPosterIdRoute: ApiPosterIdRoute,
   ApiReactionsIdRoute: ApiReactionsIdRoute,
+  ApiSharesIdRoute: ApiSharesIdRoute,
   ApiStoryboardVttIdRoute: ApiStoryboardVttIdRoute,
   ApiStoryboardIdRoute: ApiStoryboardIdRoute,
+  ApiUnlockIdRoute: ApiUnlockIdRoute,
   ApiViewIdRoute: ApiViewIdRoute,
   ApiAuthCallbackProviderRoute: ApiAuthCallbackProviderRoute,
+  ApiCommentMediaIdCommentIdRoute: ApiCommentMediaIdCommentIdRoute,
+  ApiDownloadIdKindRoute: ApiDownloadIdKindRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

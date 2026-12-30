@@ -1,27 +1,31 @@
-import { createFileRoute } from "@tanstack/react-router"
-import { env } from "cloudflare:workers"
-import { db } from "@/db"
-import { uploads } from "@/db/schema"
-import { json, optionsResponse, protectedApi } from "@/lib/api.server"
-import { ensureSchema, isVideoContentType } from "@/lib/uploads.server"
+import { createFileRoute } from "@tanstack/react-router";
+import { env } from "cloudflare:workers";
+import { db } from "@/db";
+import { uploads } from "@/db/schema";
+import { json, optionsResponse, protectedApi } from "@/lib/api.server";
+import {
+  createShareId,
+  ensureSchema,
+  isVideoContentType,
+} from "@/lib/uploads.server";
 
 function parseOptionalInteger(value: FormDataEntryValue | string | null) {
-  if (typeof value !== "string" || value.length === 0) return null
-  const parsed = Number.parseInt(value, 10)
-  return Number.isFinite(parsed) ? parsed : null
+  if (typeof value !== "string" || value.length === 0) return null;
+  const parsed = Number.parseInt(value, 10);
+  return Number.isFinite(parsed) ? parsed : null;
 }
 
 function parseOptionalNumber(value: FormDataEntryValue | string | null) {
-  if (typeof value !== "string" || value.length === 0) return null
-  const parsed = Number.parseFloat(value)
-  return Number.isFinite(parsed) ? parsed : null
+  if (typeof value !== "string" || value.length === 0) return null;
+  const parsed = Number.parseFloat(value);
+  return Number.isFinite(parsed) ? parsed : null;
 }
 
 // Comments/likes are on by default; only an explicit "false"/"0" turns
 // them off for this upload.
 function parseSocialEnabled(value: FormDataEntryValue | string | null) {
-  if (typeof value !== "string") return true
-  return value !== "false" && value !== "0"
+  if (typeof value !== "string") return true;
+  return value !== "false" && value !== "0";
 }
 
 export const Route = createFileRoute("/api/upload")({
@@ -29,35 +33,35 @@ export const Route = createFileRoute("/api/upload")({
     handlers: {
       POST: async ({ request }) =>
         protectedApi(request, env.UPLOAD_TOKEN, async () => {
-          await ensureSchema()
+          await ensureSchema();
 
-          const formData = await request.formData()
-          const file = formData.get("file")
+          const formData = await request.formData();
+          const file = formData.get("file");
           if (!(file instanceof File)) {
-            return json({ error: "No file provided" }, 400)
+            return json({ error: "No file provided" }, 400);
           }
 
-          const id = crypto.randomUUID().split("-")[0]
-          const r2Key = `uploads/${id}/${file.name}`
-          const contentType = file.type || "application/octet-stream"
-          const requestedMediaType = formData.get("media_type")
+          const id = createShareId();
+          const r2Key = `uploads/${id}/${file.name}`;
+          const contentType = file.type || "application/octet-stream";
+          const requestedMediaType = formData.get("media_type");
           const mediaType =
             typeof requestedMediaType === "string" && requestedMediaType
               ? requestedMediaType
               : isVideoContentType(contentType)
                 ? "video"
-                : "image"
+                : "image";
 
           await env.BUCKET.put(r2Key, file.stream(), {
             httpMetadata: { contentType },
             customMetadata: { originalName: file.name },
-          })
+          });
 
-          const rawTitle = formData.get("title")
+          const rawTitle = formData.get("title");
           const title =
             typeof rawTitle === "string"
               ? rawTitle.trim().slice(0, 200) || null
-              : null
+              : null;
 
           await db.insert(uploads).values({
             id,
@@ -71,51 +75,56 @@ export const Route = createFileRoute("/api/upload")({
             duration: parseOptionalNumber(formData.get("duration")),
             title,
             socialEnabled: parseSocialEnabled(formData.get("social_enabled")),
-          })
+          });
 
-          const origin = new URL(request.url).origin
+          const origin = new URL(request.url).origin;
           return json(
-            { id, url: `${origin}/${id}`, filename: file.name, size: file.size },
+            {
+              id,
+              url: `${origin}/${id}`,
+              filename: file.name,
+              size: file.size,
+            },
             201,
-          )
+          );
         }),
 
       PUT: async ({ request }) =>
         protectedApi(request, env.UPLOAD_TOKEN, async () => {
-          await ensureSchema()
+          await ensureSchema();
 
-          const filename = request.headers.get("x-filename")
+          const filename = request.headers.get("x-filename");
           const contentType =
-            request.headers.get("content-type") || "application/octet-stream"
+            request.headers.get("content-type") || "application/octet-stream";
 
           if (!filename) {
-            return json({ error: "X-Filename header is required" }, 400)
+            return json({ error: "X-Filename header is required" }, 400);
           }
 
           if (!request.body) {
-            return json({ error: "Request body is required" }, 400)
+            return json({ error: "Request body is required" }, 400);
           }
 
-          const id = crypto.randomUUID().split("-")[0]
-          const r2Key = `uploads/${id}/${filename}`
-          const requestedMediaType = request.headers.get("x-media-type")
+          const id = createShareId();
+          const r2Key = `uploads/${id}/${filename}`;
+          const requestedMediaType = request.headers.get("x-media-type");
           const mediaType =
             requestedMediaType ||
-            (isVideoContentType(contentType) ? "video" : "image")
+            (isVideoContentType(contentType) ? "video" : "image");
 
           await env.BUCKET.put(r2Key, request.body, {
             httpMetadata: { contentType },
             customMetadata: { originalName: filename },
-          })
+          });
 
           const size = parseOptionalInteger(
             request.headers.get("content-length"),
-          )
+          );
 
-          const rawTitle = request.headers.get("x-title")
+          const rawTitle = request.headers.get("x-title");
           const title = rawTitle
             ? decodeURIComponent(rawTitle).trim().slice(0, 200) || null
-            : null
+            : null;
 
           await db.insert(uploads).values({
             id,
@@ -131,16 +140,16 @@ export const Route = createFileRoute("/api/upload")({
             socialEnabled: parseSocialEnabled(
               request.headers.get("x-social-enabled"),
             ),
-          })
+          });
 
-          const origin = new URL(request.url).origin
+          const origin = new URL(request.url).origin;
           return json(
             { id, url: `${origin}/${id}`, filename, size: size ?? 0 },
             201,
-          )
+          );
         }),
 
       OPTIONS: () => optionsResponse(),
     },
   },
-})
+});

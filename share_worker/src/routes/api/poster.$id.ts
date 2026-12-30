@@ -1,16 +1,16 @@
-import { createFileRoute } from "@tanstack/react-router"
-import { optionsResponse } from "@/lib/api.server"
-import { serveAsset } from "@/lib/media-response.server"
-import { getUploadById } from "@/lib/uploads.server"
+import { createFileRoute } from "@tanstack/react-router";
+import { withShareAccess } from "@/lib/access.server";
+import { optionsResponse } from "@/lib/api.server";
+import { serveFile } from "@/lib/media-response.server";
 
 export const Route = createFileRoute("/api/poster/$id")({
   server: {
     handlers: {
-      GET: async ({ params }) => {
-        const upload = await getUploadById(params.id)
-        return serveAsset(upload?.posterKey ?? null, "image/jpeg")
-      },
+      GET: ({ params, request }) =>
+        withShareAccess(request, params.id, ({ upload }) =>
+          serveFile(request, upload, upload.posterKey, "image/jpeg"),
+        ),
       OPTIONS: () => optionsResponse(),
     },
   },
-})
+});

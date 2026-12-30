@@ -1,39 +1,29 @@
-import { createFileRoute } from "@tanstack/react-router"
-import { env } from "cloudflare:workers"
-import { optionsResponse, withCors } from "@/lib/api.server"
-import { parseTranscript, transcriptToVtt } from "@/lib/transcript"
-import { getUploadById } from "@/lib/uploads.server"
+import { createFileRoute } from "@tanstack/react-router";
+import { withShareAccess } from "@/lib/access.server";
+import { json, optionsResponse, withCors } from "@/lib/api.server";
+import { transcriptToVtt } from "@/lib/transcript";
+import { getTranscript } from "@/lib/uploads.server";
 
-/** WebVTT captions generated from the stored transcript sidecar. */
 export const Route = createFileRoute("/api/captions/$id")({
   server: {
     handlers: {
-      GET: async ({ params }) => {
-        const upload = await getUploadById(params.id)
-        if (!upload?.transcriptKey) {
-          return withCors(new Response("Not found", { status: 404 }))
-        }
-
-        const object = await env.BUCKET.get(upload.transcriptKey)
-        if (!object) {
-          return withCors(new Response("Not found", { status: 404 }))
-        }
-
-        const transcript = parseTranscript(await object.json())
-        if (!transcript) {
-          return withCors(new Response("Not found", { status: 404 }))
-        }
-
-        return withCors(
-          new Response(transcriptToVtt(transcript), {
-            headers: {
-              "content-type": "text/vtt; charset=utf-8",
-              "cache-control": "public, max-age=31536000, immutable",
-            },
-          }),
-        )
-      },
+      GET: ({ params, request }) =>
+        withShareAccess(request, params.id, async ({ upload, settings }) => {
+          const transcript = settings.transcript
+            ? await getTranscript(upload)
+            : null;
+          if (!transcript) return json({ error: "No captions" }, 404);
+          return withCors(
+            new Response(transcriptToVtt(transcript), {
+              headers: {
+                "content-type": "text/vtt; charset=utf-8",
+                "cache-control": "private, no-cache",
+                "x-robots-tag": "noindex",
+              },
+            }),
+          );
+        }),
       OPTIONS: () => optionsResponse(),
     },
   },
-})
+});

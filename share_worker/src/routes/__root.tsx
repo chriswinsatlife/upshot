@@ -1,17 +1,20 @@
-import { Toasty } from "@cloudflare/kumo"
-import { HeadContent, Scripts, createRootRoute } from "@tanstack/react-router"
-import appCss from "../styles.css?url"
+import { HeadContent, Scripts, createRootRoute } from "@tanstack/react-router";
+import appCss from "../styles.css?url";
+
+const FOLLOW_SYSTEM_THEME = `(() => {
+  const dark = matchMedia("(prefers-color-scheme: dark)");
+  const apply = () => document.documentElement.classList.toggle("dark", dark.matches);
+  dark.addEventListener("change", apply);
+  apply();
+})()`;
 
 export const Route = createRootRoute({
   head: () => ({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "robots", content: "noindex, nofollow" },
       { title: "Upshot Cloud" },
-      {
-        name: "description",
-        content: "Screenshot sharing powered by Upshot",
-      },
     ],
     links: [
       { rel: "stylesheet", href: appCss },
@@ -19,18 +22,19 @@ export const Route = createRootRoute({
     ],
   }),
   shellComponent: RootDocument,
-})
+});
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <HeadContent />
+        <script dangerouslySetInnerHTML={{ __html: FOLLOW_SYSTEM_THEME }} />
       </head>
       <body>
-        <Toasty>{children}</Toasty>
+        {children}
         <Scripts />
       </body>
     </html>
-  )
+  );
 }

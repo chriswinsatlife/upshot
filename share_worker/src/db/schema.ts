@@ -37,12 +37,15 @@ export const uploads = sqliteTable(
     // Short description of the recording, shown beside the player.
     summary: text("summary"),
     views: integer("views").notNull().default(0),
-    // Off switch for comments + likes on this upload, chosen at upload
-    // time. When false, both features are hidden on the share page and
-    // rejected server-side.
     socialEnabled: integer("social_enabled", { mode: "boolean" })
       .notNull()
       .default(true),
+    access: text("access", { enum: ["link", "password", "private"] })
+      .notNull()
+      .default("link"),
+    passwordHash: text("password_hash"),
+    settings: text("settings"),
+    audioKey: text("audio_key"),
   },
   (table) => [index("idx_uploads_created_at").on(table.createdAt)],
 );
@@ -64,6 +67,10 @@ export const comments = sqliteTable(
     // Video time the comment is anchored to, in seconds; null for
     // general comments.
     timestamp: real("timestamp"),
+    parentId: text("parent_id"),
+    mediaKey: text("media_key"),
+    mediaType: text("media_type"),
+    mediaDuration: real("media_duration"),
     createdAt: text("created_at")
       .notNull()
       .default(sql`(datetime('now'))`),
@@ -115,11 +122,23 @@ export const viewEvents = sqliteTable(
     referrer: text("referrer"),
     // Coarse device label derived from the User-Agent ("Mac", "iPhone", …).
     device: text("device"),
+    watched: real("watched"),
+    furthest: real("furthest"),
     createdAt: text("created_at")
       .notNull()
       .default(sql`(datetime('now'))`),
   },
   (table) => [index("idx_view_events_upload_id").on(table.uploadId)],
+);
+
+export const attempts = sqliteTable(
+  "attempts",
+  {
+    id: text("id").primaryKey(),
+    key: text("key").notNull(),
+    at: integer("at").notNull(),
+  },
+  (table) => [index("idx_attempts_key").on(table.key)],
 );
 
 export type Upload = typeof uploads.$inferSelect;

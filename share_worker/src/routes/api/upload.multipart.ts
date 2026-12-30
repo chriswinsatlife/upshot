@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { env } from "cloudflare:workers";
 import { json, optionsResponse, protectedApi } from "@/lib/api.server";
-import { isVideoContentType } from "@/lib/uploads.server";
+import { createShareId, isVideoContentType } from "@/lib/uploads.server";
 
 function numberHeader(headers: Headers, name: string) {
   const value = headers.get(name);
@@ -43,7 +43,7 @@ export const Route = createFileRoute("/api/upload/multipart")({
               headers.get("x-social-enabled") || "",
             ),
           };
-          const id = crypto.randomUUID().split("-")[0];
+          const id = createShareId();
           const key = `uploads/${id}/${filename}`;
           const upload = await env.BUCKET.createMultipartUpload(key, {
             httpMetadata: { contentType },

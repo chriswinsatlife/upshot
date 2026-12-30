@@ -1,19 +1,19 @@
 # Upshot Share Worker
 
-The Cloudflare Worker that stores and shares Upshot screenshots and recordings. Each person deploys a copy to their own Cloudflare account. Screenshots get a viewer page, and recordings get a page with a video player and transcript.
+The Cloudflare Worker that stores and shares Upshot screenshots and recordings. Each person deploys a copy to their own Cloudflare account. Every screenshot and recording gets a share page. The owner sets who can open the page, edits its text, and sees how it was watched.
 
-Built with [TanStack Start](https://tanstack.com/start/latest) on [Cloudflare Workers](https://developers.cloudflare.com/workers/), with [Kumo](https://kumo-ui.com/) for the UI, [Video.js v10](https://videojs.org/) for the player, [R2](https://developers.cloudflare.com/r2/) for file storage, and [D1](https://developers.cloudflare.com/d1/) for metadata.
+Built with [TanStack Start](https://tanstack.com/start/latest) on [Cloudflare Workers](https://developers.cloudflare.com/workers/), with [Kobra](https://kobra.systems/) components for the interface, [R2](https://developers.cloudflare.com/r2/) for file storage, and [D1](https://developers.cloudflare.com/d1/) for metadata.
 
 `provenance.yaml` names the source repository and commit this folder was copied from.
 
 ## Set Up
 
-Requirements: Git, Node.js 22.23 or newer in version 22, 24.22 or newer in version 24, or 26.12 or newer, [pnpm](https://pnpm.io/installation), and a Cloudflare account.
+Requirements: Git, Node.js 22.23 or newer in version 22, 24.22 or newer in version 24, or 26.12 or newer, [pnpm](https://pnpm.io/installation), and a Cloudflare account. The interface components in `src/kobra` come from a private repository, [upshot_kobra_components](https://github.com/chriswinsatlife/upshot_kobra_components), because [Kobra](https://kobra.systems/) is a paid library. The Worker builds only with access to that repository.
 
 - Download the code and install its packages:
 
   ```bash
-  git clone --depth 1 https://github.com/chriswinsatlife/upshot.git
+  git clone --depth 1 --recurse-submodules https://github.com/chriswinsatlife/upshot.git
   cd upshot/share_worker
   pnpm install
   ```
@@ -51,7 +51,8 @@ A Worker made with the former Deploy to Cloudflare button is also connected to W
 Upshot compares the deployed version with [`version.json`](version.json) and shows a notice in Settings, Cloud when a newer version exists. Run these commands in `share_worker`:
 
 ```bash
-git pull
+git pull --recurse-submodules
+git submodule update --init
 pnpm install
 pnpm run deploy
 ```
@@ -62,22 +63,50 @@ The token stays the same.
 
 1. The Upshot macOS app captures a screenshot or screen recording
 2. The file is uploaded to this worker (either via multipart form or streaming upload)
-3. For recordings, the app then sends sidecar assets in the background: a poster frame, a title, the on-device transcript, and a scrub-preview sprite sheet
+3. For recordings, the app then sends sidecar assets in the background: a poster frame, a title, the on-device transcript, a scrub-preview sprite sheet, the sound as M4A, and a summary when a summary provider is set up in the app
 4. The worker stores files in R2 and metadata in D1
-5. A shareable link is returned (e.g. `https://your-worker.workers.dev/a1b2c3d4`)
+5. A shareable link is returned (e.g. `https://your-worker.workers.dev/k3v9x0q7m2t8b5zd`)
 
-Anyone with a recording link sees a share page with:
+### Share page
 
-- A video player with hover scrub previews, captions, playback speed, and a floating player window
-- A live transcript panel — the active line follows playback, clicking a line seeks, search filters with highlighting
-- A Summary tab with the recording's summary and chapters, when the upload has them. Clicking a chapter seeks the video
-- Comments and emoji reactions pinned to a moment in the video. Both require signing in with GitHub or Google (see [Comment sign-in](#comment-sign-in-required-oauth) below); an upload can also turn both off entirely
-- Markers on the player timeline for chapters, comments, and reactions
-- View counts, and OG tags so links unfurl with a poster image in chat apps
+A recording's page has:
 
-Screenshots keep a lightweight viewer page with download, copy link, and copy image actions, plus comments and likes. The transcript is rendered server-side, so share pages arrive readable and indexable.
+- A video player with chapters, frame previews while seeking, captions, playback speed, and a miniplayer
+- A strip of frames under the player with markers for comments and reactions. Clicking a frame or a marker seeks the video
+- A sidebar with Comments, Summary, and Transcript. The sidebar can be hidden
+- Comments pinned to a moment, with replies. A comment can also be a voice, camera, or screen recording made on the page
+- A transcript that follows playback, seeks when a line is clicked, and can be searched and copied
+- A Share menu that copies the link, a link that starts at the current time, or the code to embed the player on another site
 
-Each upload picks its own title and whether comments/likes are enabled at upload time (the Upshot app prompts for this before sharing); both default to on if the client doesn't specify.
+A screenshot's page shows the image with comments, likes, and Copy image.
+
+The Download menu offers the video, the sound (M4A), captions (VTT), subtitles (SRT), the transcript (TXT), or a ZIP file with all of them plus the summary. Only files that exist are listed.
+
+Every page tells search engines to skip it. Links unfurl with a title and an image in chat apps, unless the page needs a password or is private.
+
+### Privacy
+
+The owner sets who can open each page under Access. A new upload starts as Anyone with the link.
+
+| Access | Who can open the page and its files |
+| ------ | ----------------------------------- |
+| Anyone with the link | Everybody who has the link |
+| Password | Viewers who type the password. Changing the password signs out everybody who used the old one |
+| Private | Only the owner |
+
+The setting covers the page, the embedded player, the video, and every download. Links use 16 random characters; links from older versions keep working.
+
+### Owner tools
+
+To manage a page, open it, choose Manage as the owner in the account menu, and paste the upload token. The browser stays signed in for 90 days. The owner can then:
+
+- Rename the page and edit its summary and transcript
+- Change who can open the page
+- Turn comments, reactions, guests, the summary, chapters, the transcript, and downloads on or off, and set the starting playback speed
+- See views, average time watched, how many viewers finished, where viewers stopped, and their countries, sources, and devices. The owner's own visits are not counted
+- Delete the page and everything stored for it
+
+An upload can start with comments, likes, and reactions turned off (the Upshot app asks before sharing).
 
 ## API
 
@@ -95,30 +124,42 @@ All API routes are CORS-enabled. Routes marked with a lock require a Bearer toke
 | `POST`   | `/api/upload/multipart/:id` | Bearer | Complete with JSON `{ key, uploadId, parts: [{ partNumber, etag }] }` |
 | `DELETE` | `/api/upload/multipart/:id` | Bearer | Abort unfinished parts; query: `key`, `uploadId`                  |
 | `POST`   | `/api/register`           | Bearer | Register metadata for a file already uploaded to R2                |
-| `POST`   | `/api/assets/:id`         | Bearer | Attach sidecars to an upload: poster, transcript, storyboard, title, summary, chapters |
+| `POST`   | `/api/assets/:id`         | Bearer | Attach sidecars to an upload: poster, audio, transcript, storyboard, title, summary, chapters |
 | `DELETE` | `/api/upload/:id`         | Bearer | Delete an upload permanently: R2 files, comments, likes, reactions, view events |
-| `GET`    | `/api/media/:id`          | Public | Serve raw file from R2 (Range requests supported)                  |
-| `GET`    | `/api/image/:id`          | Public | Serve a screenshot from R2                                         |
-| `GET`    | `/api/poster/:id`         | Public | Poster frame for a recording                                       |
-| `GET`    | `/api/captions/:id`       | Public | Captions as WebVTT, generated from the stored transcript           |
-| `GET`    | `/api/storyboard/:id`     | Public | Scrub-preview sprite sheet                                         |
-| `GET`    | `/api/storyboard-vtt/:id` | Public | Thumbnails WebVTT pointing at sprite tiles                         |
-| `GET`    | `/api/comments/:id`       | Public | List comments for an upload (403 if the upload has comments off)   |
-| `POST`   | `/api/comments/:id`       | Public | Post a comment — requires a signed-in session (401 otherwise)      |
-| `PATCH`  | `/api/comments/:id`       | Public | Edit a comment (author only, signed in)                            |
-| `DELETE` | `/api/comments/:id`       | Public | Delete a comment (author only, signed in)                          |
-| `GET`    | `/api/likes/:id`          | Public | Like count, and whether the signed-in viewer already liked          |
-| `POST`   | `/api/likes/:id`          | Public | Like an upload — requires a signed-in session (401 otherwise)      |
-| `DELETE` | `/api/likes/:id`          | Public | Unlike an upload (signed in)                                       |
-| `GET`    | `/api/reactions/:id`      | Public | List emoji reactions for a recording (403 if the upload has comments off) |
-| `POST`   | `/api/reactions/:id`      | Public | Add a reaction with JSON `{ emoji, timestamp }` — requires a signed-in session |
-| `DELETE` | `/api/reactions/:id`      | Public | Delete a reaction with JSON `{ reactionId }` (author only, signed in) |
+| `PATCH`  | `/api/shares/:id`         | Owner  | Change the title, summary, chapters, transcript lines, access, password, or settings |
+| `DELETE` | `/api/shares/:id`         | Owner  | Delete an upload permanently, the same as `DELETE /api/upload/:id` |
+| `GET`    | `/api/insights/:id`       | Owner  | Views, time watched, retention, countries, sources, devices        |
+| `POST`   | `/api/owner`              | Bearer or token | Sign in as the owner with JSON `{ token }`. With the Bearer token and `?next=/:id`, returns a sign-in address that works for two minutes |
+| `DELETE` | `/api/owner`              | Public | Sign out as the owner                                              |
+| `POST`   | `/api/unlock/:id`         | Public | Open a page that needs a password with JSON `{ password }`         |
+| `GET`    | `/api/media/:id`          | Viewer | Serve raw file from R2 (Range requests supported)                  |
+| `GET`    | `/api/download/:id/:kind` | Viewer | Download `original`, `audio`, `vtt`, `srt`, `txt`, `summary`, or `zip` |
+| `GET`    | `/api/image/:id`          | Viewer | Serve a screenshot from R2                                         |
+| `GET`    | `/api/poster/:id`         | Viewer | Poster frame for a recording                                       |
+| `GET`    | `/api/captions/:id`       | Viewer | Captions as WebVTT, generated from the stored transcript           |
+| `GET`    | `/api/storyboard/:id`     | Viewer | Scrub-preview sprite sheet                                         |
+| `GET`    | `/api/storyboard-vtt/:id` | Viewer | Thumbnails WebVTT pointing at sprite tiles                         |
+| `GET`    | `/api/comments/:id`       | Viewer | List comments for an upload (403 if the upload has comments off)   |
+| `POST`   | `/api/comments/:id`       | Viewer | Post a comment or a reply. Send a form with `file` and `comment` for a recording |
+| `PATCH`  | `/api/comments/:id`       | Viewer | Edit a comment (author only)                                       |
+| `DELETE` | `/api/comments/:id`       | Viewer | Delete a comment (author or owner)                                 |
+| `GET`    | `/api/comment-media/:id/:commentId` | Viewer | Play a recorded comment                                  |
+| `GET`    | `/api/likes/:id`          | Viewer | Like count, and whether this viewer already liked                  |
+| `POST`   | `/api/likes/:id`          | Viewer | Like an upload                                                     |
+| `DELETE` | `/api/likes/:id`          | Viewer | Unlike an upload                                                   |
+| `GET`    | `/api/reactions/:id`      | Viewer | List emoji reactions for a recording (403 if the upload has reactions off) |
+| `POST`   | `/api/reactions/:id`      | Viewer | Add a reaction with JSON `{ emoji, timestamp }`                    |
+| `DELETE` | `/api/reactions/:id`      | Viewer | Delete a reaction with JSON `{ reactionId }` (author or owner)     |
 | `GET`    | `/api/auth/me`            | Public | Session probe: configured providers + signed-in user               |
 | `GET`    | `/api/auth/login`         | Public | Start OAuth sign-in (`?provider=github\|google&redirect=/:id`)     |
 | `GET`    | `/api/auth/callback/:provider` | Public | OAuth callback (register this URL on your OAuth app)          |
 | `POST`   | `/api/auth/logout`        | Public | Clear the session cookie                                           |
-| `POST`   | `/api/view/:id`           | Public | Increment the view counter (client-deduplicated)                   |
-| `GET`    | `/:id`                    | Public | Share page (recordings) or viewer page (screenshots) with OG tags  |
+| `POST`   | `/api/view/:id`           | Viewer | Record a visit and return its ID                                   |
+| `PATCH`  | `/api/view/:id`           | Viewer | Record how much of the video a visit watched                       |
+| `GET`    | `/:id`                    | Viewer | Share page with OG tags. `?t=90` starts a recording at 1:30        |
+| `GET`    | `/embed/:id`              | Viewer | The player alone, for an iframe on another site                    |
+
+Viewer means anybody the upload's access setting lets in. Owner means the Bearer token or an owner sign-in on the page.
 
 ### Upload (multipart)
 
@@ -158,8 +199,8 @@ For large recordings, start a multipart upload to receive `{ id, key, uploadId }
 
 ```json
 {
-  "id": "a1b2c3d4",
-  "url": "https://your-worker.workers.dev/a1b2c3d4",
+  "id": "k3v9x0q7m2t8b5zd",
+  "url": "https://your-worker.workers.dev/k3v9x0q7m2t8b5zd",
   "filename": "screenshot.png",
   "size": 204800
 }
@@ -170,9 +211,10 @@ For large recordings, start a multipart upload to receive `{ id, key, uploadId }
 After a video upload, the Upshot app enriches the share page with a second, best-effort request. Every part is optional — the page works without them and upgrades as they land.
 
 ```bash
-curl -X POST https://your-worker.workers.dev/api/assets/a1b2c3d4 \
+curl -X POST https://your-worker.workers.dev/api/assets/k3v9x0q7m2t8b5zd \
   -H "Authorization: Bearer YOUR_TOKEN" \
   -F "poster=@poster.jpg;type=image/jpeg" \
+  -F "audio=@sound.m4a;type=audio/mp4" \
   -F "title=Onboarding walkthrough" \
   -F "summary=Installs the app and records one window." \
   -F 'chapters=[{"title":"Installing","start":0},{"title":"Recording a window","start":140}]' \
@@ -182,7 +224,7 @@ curl -X POST https://your-worker.workers.dev/api/assets/a1b2c3d4 \
 ```
 
 - `transcript` is JSON: `{ "cues": [{ "start", "end", "text" }], "words": [{ "text", "start", "end" }] }`. Cues drive the captions and transcript panel; word timings are optional.
-- `summary` is plain text, stored up to 2,000 characters. `chapters` is a JSON array of `{ title, start }`, with `start` in seconds. The Upshot app does not send either one yet.
+- `summary` is plain text, stored up to 2,000 characters. `chapters` is a JSON array of `{ title, start }`, with `start` in seconds. The Upshot app sends `summary` in a separate request after the other sidecars, and does not send `chapters` yet.
 - `storyboard` is a sprite-sheet JPEG; `storyboard_meta` describes its grid. The worker generates the thumbnails WebVTT from it at request time.
 
 ## Configuration
@@ -200,9 +242,9 @@ curl -X POST https://your-worker.workers.dev/api/assets/a1b2c3d4 \
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth client credentials — enables "Sign in with Google" for comments | No |
 | `AUTH_SECRET`   | Overrides the session-cookie signing key (defaults to `UPLOAD_TOKEN`) | No     |
 
-### Comment sign-in (required OAuth)
+### Comment sign-in
 
-Comments, likes, and reactions always require a signed-in viewer — there is no anonymous/guest path. Configure GitHub and/or Google OAuth to turn the features on; without at least one provider configured, the comment box and like button simply don't appear on share pages, since there'd be no way to sign in. Comments carry the signed-in account's name and avatar.
+Without a sign-in provider, viewers comment and react as guests: a guest types a name with the first comment, and the browser remembers that guest for a year. With GitHub or Google sign-in configured, viewers sign in, and comments carry the account's name and avatar. The owner can turn guests on or off for each page under Settings.
 
 There is no central auth service: you register your own OAuth app, and viewers sign in against your deployment only. Sessions are stateless HMAC-signed cookies — no extra tables, nothing to manage.
 
@@ -221,7 +263,7 @@ pnpm exec cf workers secrets update GOOGLE_CLIENT_ID --worker <worker-name> --te
 pnpm exec cf workers secrets update GOOGLE_CLIENT_SECRET --worker <worker-name> --text '<value>'
 ```
 
-Configure one provider or both — only configured providers show up as sign-in buttons. Removing both secrets turns off comments and likes entirely (no anonymous fallback).
+Configure one provider or both — only configured providers show up as sign-in buttons.
 
 ### Bindings
 
@@ -237,6 +279,7 @@ names and IDs from `upshot.deploy.json`:
 ## Development
 
 ```bash
+git submodule update --init
 pnpm install
 cp .dev.vars.example .dev.vars   # set UPLOAD_TOKEN to anything for local use
 pnpm run dev

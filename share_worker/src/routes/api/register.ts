@@ -1,10 +1,14 @@
-import { createFileRoute } from "@tanstack/react-router"
-import { env } from "cloudflare:workers"
-import { z } from "zod"
-import { db } from "@/db"
-import { uploads } from "@/db/schema"
-import { json, optionsResponse, protectedApi } from "@/lib/api.server"
-import { ensureSchema, isVideoContentType } from "@/lib/uploads.server"
+import { createFileRoute } from "@tanstack/react-router";
+import { env } from "cloudflare:workers";
+import { z } from "zod";
+import { db } from "@/db";
+import { uploads } from "@/db/schema";
+import { json, optionsResponse, protectedApi } from "@/lib/api.server";
+import {
+  createShareId,
+  ensureSchema,
+  isVideoContentType,
+} from "@/lib/uploads.server";
 
 const registerUploadSchema = z.object({
   r2_key: z.string().min(1),
@@ -17,37 +21,36 @@ const registerUploadSchema = z.object({
   duration: z.number().nonnegative().nullable().optional(),
   title: z.string().trim().min(1).max(200).optional(),
   social_enabled: z.boolean().optional(),
-})
+});
 
 export const Route = createFileRoute("/api/register")({
   server: {
     handlers: {
       POST: async ({ request }) =>
         protectedApi(request, env.UPLOAD_TOKEN, async () => {
-          await ensureSchema()
+          await ensureSchema();
 
-          let body: unknown
+          let body: unknown;
           try {
-            body = await request.json()
+            body = await request.json();
           } catch {
-            return json({ error: "Invalid JSON" }, 400)
+            return json({ error: "Invalid JSON" }, 400);
           }
 
-          const parsed = registerUploadSchema.safeParse(body)
+          const parsed = registerUploadSchema.safeParse(body);
           if (!parsed.success) {
             return json(
               { error: "Validation failed", issues: parsed.error.issues },
               400,
-            )
+            );
           }
 
-          const data = parsed.data
-          const id = crypto.randomUUID().split("-")[0]
-          const contentType =
-            data.content_type || "application/octet-stream"
+          const data = parsed.data;
+          const id = createShareId();
+          const contentType = data.content_type || "application/octet-stream";
           const mediaType =
             data.media_type ||
-            (isVideoContentType(contentType) ? "video" : "image")
+            (isVideoContentType(contentType) ? "video" : "image");
 
           await db.insert(uploads).values({
             id,
@@ -61,9 +64,9 @@ export const Route = createFileRoute("/api/register")({
             duration: data.duration ?? null,
             title: data.title ?? null,
             socialEnabled: data.social_enabled ?? true,
-          })
+          });
 
-          const origin = new URL(request.url).origin
+          const origin = new URL(request.url).origin;
           return json(
             {
               id,
@@ -72,9 +75,9 @@ export const Route = createFileRoute("/api/register")({
               size: data.size ?? 0,
             },
             201,
-          )
+          );
         }),
       OPTIONS: () => optionsResponse(),
     },
   },
-})
+});

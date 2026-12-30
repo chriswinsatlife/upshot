@@ -1,0 +1,4 @@
+[submodule "share_worker/src/kobra"]
+	path = share_worker/src/kobra
+	url = https://github.com/chriswinsatlife/upshot_kobra_components.git
+	branch = main

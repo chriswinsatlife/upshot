@@ -1,56 +1,59 @@
-import { timingSafeEqual } from "node:crypto"
+import { timingSafeEqual } from "node:crypto";
 
 const CORS_HEADERS = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
   "access-control-allow-headers":
     "Authorization, Content-Type, Content-Length, Range, X-Filename, X-Media-Type, X-Width, X-Height, X-Duration, X-Title",
-} as const
+} as const;
 
 export function withCors(response: Response): Response {
-  const headers = new Headers(response.headers)
+  const headers = new Headers(response.headers);
   for (const [name, value] of Object.entries(CORS_HEADERS)) {
-    headers.set(name, value)
+    headers.set(name, value);
   }
 
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
     headers,
-  })
+  });
 }
 
 export function json(
   body: unknown,
   init: ResponseInit | number = {},
 ): Response {
-  const responseInit = typeof init === "number" ? { status: init } : init
-  return withCors(Response.json(body, responseInit))
+  const responseInit = typeof init === "number" ? { status: init } : init;
+  return withCors(Response.json(body, responseInit));
 }
 
 export function optionsResponse(): Response {
-  return withCors(new Response(null, { status: 204 }))
+  return withCors(new Response(null, { status: 204 }));
 }
 
-async function securelyEqual(left: string, right: string): Promise<boolean> {
-  const encoder = new TextEncoder()
+export async function securelyEqual(
+  left: string,
+  right: string,
+): Promise<boolean> {
+  const encoder = new TextEncoder();
   const [leftHash, rightHash] = await Promise.all([
     crypto.subtle.digest("SHA-256", encoder.encode(left)),
     crypto.subtle.digest("SHA-256", encoder.encode(right)),
-  ])
-  return timingSafeEqual(new Uint8Array(leftHash), new Uint8Array(rightHash))
+  ]);
+  return timingSafeEqual(new Uint8Array(leftHash), new Uint8Array(rightHash));
 }
 
-async function isAuthorized(
+export async function hasBearerToken(
   request: Request,
   expectedToken: string,
 ): Promise<boolean> {
-  if (!expectedToken) return false
+  if (!expectedToken) return false;
 
-  const authorization = request.headers.get("authorization")
-  if (!authorization?.startsWith("Bearer ")) return false
+  const authorization = request.headers.get("authorization");
+  if (!authorization?.startsWith("Bearer ")) return false;
 
-  return securelyEqual(authorization.slice(7), expectedToken)
+  return securelyEqual(authorization.slice(7), expectedToken);
 }
 
 export async function protectedApi(
@@ -58,18 +61,18 @@ export async function protectedApi(
   expectedToken: string,
   handler: () => Response | Promise<Response>,
 ): Promise<Response> {
-  if (!(await isAuthorized(request, expectedToken))) {
+  if (!(await hasBearerToken(request, expectedToken))) {
     return json(
       { error: "Unauthorized" },
       {
         status: 401,
         headers: { "www-authenticate": "Bearer" },
       },
-    )
+    );
   }
 
   try {
-    return await handler()
+    return await handler();
   } catch (error) {
     console.error(
       JSON.stringify({
@@ -77,7 +80,7 @@ export async function protectedApi(
         path: new URL(request.url).pathname,
         error: error instanceof Error ? error.message : String(error),
       }),
-    )
-    return json({ error: "Internal server error" }, 500)
+    );
+    return json({ error: "Internal server error" }, 500);
   }
 }

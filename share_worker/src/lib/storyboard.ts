@@ -5,22 +5,22 @@
  */
 
 export interface StoryboardMeta {
-  tileWidth: number
-  tileHeight: number
-  columns: number
+  tileWidth: number;
+  tileHeight: number;
+  columns: number;
   /** Seconds of video each tile covers. */
-  interval: number
-  count: number
+  interval: number;
+  count: number;
 }
 
 function isPositiveFinite(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value) && value > 0
+  return typeof value === "number" && Number.isFinite(value) && value > 0;
 }
 
 /** Validates untrusted JSON into StoryboardMeta. */
 export function parseStoryboardMeta(raw: unknown): StoryboardMeta | null {
-  if (typeof raw !== "object" || raw === null) return null
-  const candidate = raw as Partial<StoryboardMeta>
+  if (typeof raw !== "object" || raw === null) return null;
+  const candidate = raw as Partial<StoryboardMeta>;
   if (
     !isPositiveFinite(candidate.tileWidth) ||
     !isPositiveFinite(candidate.tileHeight) ||
@@ -28,7 +28,7 @@ export function parseStoryboardMeta(raw: unknown): StoryboardMeta | null {
     !isPositiveFinite(candidate.interval) ||
     !isPositiveFinite(candidate.count)
   ) {
-    return null
+    return null;
   }
   return {
     tileWidth: Math.round(candidate.tileWidth),
@@ -36,16 +36,16 @@ export function parseStoryboardMeta(raw: unknown): StoryboardMeta | null {
     columns: Math.max(1, Math.round(candidate.columns)),
     interval: candidate.interval,
     count: Math.round(candidate.count),
-  }
+  };
 }
 
 function vttTimestamp(seconds: number): string {
-  const clamped = Math.max(0, seconds)
-  const hours = Math.floor(clamped / 3600)
-  const minutes = Math.floor((clamped % 3600) / 60)
-  const secs = Math.floor(clamped % 60)
-  const millis = Math.round((clamped - Math.floor(clamped)) * 1000)
-  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${String(millis).padStart(3, "0")}`
+  const clamped = Math.max(0, seconds);
+  const hours = Math.floor(clamped / 3600);
+  const minutes = Math.floor((clamped % 3600) / 60);
+  const secs = Math.floor(clamped % 60);
+  const millis = Math.round((clamped - Math.floor(clamped)) * 1000);
+  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${String(millis).padStart(3, "0")}`;
 }
 
 /**
@@ -58,21 +58,32 @@ export function storyboardToVtt(
   spriteUrl: string,
   duration?: number | null,
 ): string {
-  const lines = ["WEBVTT", ""]
+  const lines = ["WEBVTT", ""];
   const totalDuration =
-    duration && duration > 0 ? duration : meta.count * meta.interval
+    duration && duration > 0 ? duration : meta.count * meta.interval;
 
   for (let index = 0; index < meta.count; index++) {
-    const start = index * meta.interval
-    if (start >= totalDuration) break
-    const end = Math.min((index + 1) * meta.interval, totalDuration)
-    const x = (index % meta.columns) * meta.tileWidth
-    const y = Math.floor(index / meta.columns) * meta.tileHeight
-    lines.push(`${vttTimestamp(start)} --> ${vttTimestamp(end)}`)
+    const start = index * meta.interval;
+    if (start >= totalDuration) break;
+    const end = Math.min((index + 1) * meta.interval, totalDuration);
+    const x = (index % meta.columns) * meta.tileWidth;
+    const y = Math.floor(index / meta.columns) * meta.tileHeight;
+    lines.push(`${vttTimestamp(start)} --> ${vttTimestamp(end)}`);
     lines.push(
       `${spriteUrl}#xywh=${x},${y},${meta.tileWidth},${meta.tileHeight}`,
-    )
-    lines.push("")
+    );
+    lines.push("");
   }
-  return lines.join("\n")
+  return lines.join("\n");
+}
+
+export function readStoryboardMeta(
+  stored: string | null,
+): StoryboardMeta | null {
+  if (!stored) return null;
+  try {
+    return parseStoryboardMeta(JSON.parse(stored));
+  } catch {
+    return null;
+  }
 }

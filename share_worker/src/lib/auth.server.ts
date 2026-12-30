@@ -1,20 +1,26 @@
-import { env } from "cloudflare:workers";
-import type { AuthState } from "@/lib/use-auth";
+import type { ProviderId } from "@/lib/share-types";
+import {
+  cookieHeader,
+  hasExpired,
+  optionalEnv,
+  readCookie,
+  secondsFromNow,
+  signValue,
+  verifyValue,
+} from "@/lib/cookies.server";
 
 /**
  * Optional OAuth sign-in for commenting. Self-hosters register their own
  * GitHub/Google OAuth app and provide the client id + secret as Worker
  * secrets; each configured provider shows up as a sign-in option. When
- * neither is configured, commenting stays anonymous (localStorage viewer
- * identity), so auth never blocks the Deploy-to-Cloudflare flow.
+ * neither is configured, viewers comment as named guests, so auth never
+ * blocks the Deploy-to-Cloudflare flow.
  *
  * Sessions are a stateless HMAC-signed cookie carrying the provider
  * identity ({ sub, name, avatar }) — no users or sessions table. The
  * comment endpoints trust the cookie, not the request body, when auth is
  * enabled.
  */
-
-export type ProviderId = "github" | "google";
 
 export interface SessionUser {
   /** Namespaced stable id, e.g. "github:1234" — stored as viewer_id. */
@@ -31,11 +37,6 @@ const SESSION_COOKIE = "upshot_session";
 const STATE_COOKIE = "upshot_oauth_state";
 const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
 const STATE_MAX_AGE = 60 * 10;
-
-function optionalEnv(name: string): string {
-  const value = Reflect.get(env, name);
-  return typeof value === "string" ? value : "";
-}
 
 interface ProviderConfig {
   id: ProviderId;
@@ -65,96 +66,6 @@ export function isAuthEnabled(): boolean {
  * no client fetch, no flash from "hidden" to "visible" once a follow-up
  * request comes back.
  */
-export async function getAuthState(request: Request): Promise<AuthState> {
-  const providers = enabledProviders();
-  const authEnabled = providers.length > 0;
-  const sessionUser = authEnabled ? await getSessionUser(request) : null;
-  return {
-    authEnabled,
-    providers,
-    user: sessionUser
-      ? { id: sessionUser.sub, name: sessionUser.name, avatar: sessionUser.avatar }
-      : null,
-  };
-}
-
-// --- Signed cookies -------------------------------------------------------
-
-function base64UrlEncode(bytes: Uint8Array): string {
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary)
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replace(/=+$/, "");
-}
-
-function base64UrlDecode(value: string): Uint8Array<ArrayBuffer> {
-  const padded = value.replaceAll("-", "+").replaceAll("_", "/");
-  const binary = atob(padded);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return bytes;
-}
-
-async function signingKey(): Promise<CryptoKey> {
-  // AUTH_SECRET can override, but UPLOAD_TOKEN is already a required
-  // per-deployment secret, so it works as the default signing key.
-  const secret = optionalEnv("AUTH_SECRET") || env.UPLOAD_TOKEN;
-  return crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(`upshot-auth:${secret}`),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign", "verify"],
-  );
-}
-
-async function signValue(payload: unknown): Promise<string> {
-  const body = base64UrlEncode(
-    new TextEncoder().encode(JSON.stringify(payload)),
-  );
-  const key = await signingKey();
-  const signature = await crypto.subtle.sign(
-    "HMAC",
-    key,
-    new TextEncoder().encode(body),
-  );
-  return `${body}.${base64UrlEncode(new Uint8Array(signature))}`;
-}
-
-async function verifyValue<T>(value: string): Promise<T | null> {
-  const [body, signature] = value.split(".");
-  if (!body || !signature) return null;
-  try {
-    const key = await signingKey();
-    const valid = await crypto.subtle.verify(
-      "HMAC",
-      key,
-      base64UrlDecode(signature),
-      new TextEncoder().encode(body),
-    );
-    if (!valid) return null;
-    return JSON.parse(new TextDecoder().decode(base64UrlDecode(body))) as T;
-  } catch {
-    return null;
-  }
-}
-
-function cookieHeader(name: string, value: string, maxAge: number): string {
-  return `${name}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
-}
-
-function readCookie(request: Request, name: string): string | null {
-  const header = request.headers.get("cookie");
-  if (!header) return null;
-  for (const part of header.split(";")) {
-    const [key, ...rest] = part.trim().split("=");
-    if (key === name) return rest.join("=");
-  }
-  return null;
-}
-
 // --- Sessions -------------------------------------------------------------
 
 export async function getSessionUser(
@@ -163,8 +74,7 @@ export async function getSessionUser(
   const cookie = readCookie(request, SESSION_COOKIE);
   if (!cookie) return null;
   const payload = await verifyValue<SessionPayload>(cookie);
-  if (!payload || typeof payload.exp !== "number") return null;
-  if (payload.exp * 1000 < Date.now()) return null;
+  if (!payload || hasExpired(payload.exp)) return null;
   if (!payload.sub || !payload.name) return null;
   return { sub: payload.sub, name: payload.name, avatar: payload.avatar };
 }
@@ -172,7 +82,7 @@ export async function getSessionUser(
 export async function sessionCookie(user: SessionUser): Promise<string> {
   const payload: SessionPayload = {
     ...user,
-    exp: Math.floor(Date.now() / 1000) + SESSION_MAX_AGE,
+    exp: secondsFromNow(SESSION_MAX_AGE),
   };
   return cookieHeader(
     SESSION_COOKIE,
@@ -196,7 +106,7 @@ interface OAuthState {
 
 /** Only same-site paths, so the login route can't be an open redirect. */
 export function safeRedirectPath(raw: string | null): string {
-  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return "/";
+  if (!raw || !/^\/(?![/\\])/.test(raw)) return "/";
   return raw;
 }
 
@@ -217,7 +127,7 @@ export async function beginLogin(
     provider: providerId,
     nonce,
     redirect,
-    exp: Math.floor(Date.now() / 1000) + STATE_MAX_AGE,
+    exp: secondsFromNow(STATE_MAX_AGE),
   };
 
   const authorizeUrl =
@@ -340,7 +250,7 @@ export async function completeLogin(
     !state ||
     state.nonce !== stateNonce ||
     state.provider !== providerId ||
-    state.exp * 1000 < Date.now()
+    hasExpired(state.exp)
   ) {
     return failure("state mismatch — please try signing in again");
   }

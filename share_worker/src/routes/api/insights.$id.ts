@@ -1,0 +1,116 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { count, eq } from "drizzle-orm";
+import type { Insights } from "@/lib/insights";
+import type { ViewEvent } from "@/db/schema";
+import { db } from "@/db";
+import { comments, reactions, viewEvents } from "@/db/schema";
+import { withOwner } from "@/lib/access.server";
+import { json, optionsResponse } from "@/lib/api.server";
+import { ensureSchema, getUploadById } from "@/lib/uploads.server";
+
+const DAYS = 14;
+const DAY_MS = 86_400_000;
+const FINISHED = 0.9;
+const RETENTION_STEPS = 20;
+const TOP = 5;
+
+function sourceName(referrer: string | null, origin: string): string {
+  if (!referrer) return "Direct";
+  try {
+    const { hostname } = new URL(referrer);
+    return hostname === new URL(origin).hostname
+      ? "Direct"
+      : hostname.replace(/^www\./, "");
+  } catch {
+    return "Direct";
+  }
+}
+
+function countryName(code: string | null): string {
+  if (!code || !/^[A-Z]{2}$/.test(code)) return "Unknown";
+  return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
+}
+
+function ranked(names: Array<string>) {
+  const totals = new Map<string, number>();
+  for (const name of names) totals.set(name, (totals.get(name) ?? 0) + 1);
+  return [...totals]
+    .map(([name, views]) => ({ name, views }))
+    .sort((a, b) => b.views - a.views)
+    .slice(0, TOP);
+}
+
+function dailyViews(events: Array<ViewEvent>) {
+  const today = Math.floor(Date.now() / DAY_MS);
+  const totals = new Map<string, number>();
+  for (const event of events) {
+    const day = event.createdAt.slice(0, 10);
+    totals.set(day, (totals.get(day) ?? 0) + 1);
+  }
+  return Array.from({ length: DAYS }, (_, index) => {
+    const day = new Date((today - DAYS + 1 + index) * DAY_MS)
+      .toISOString()
+      .slice(0, 10);
+    return { day, views: totals.get(day) ?? 0 };
+  });
+}
+
+export const Route = createFileRoute("/api/insights/$id")({
+  server: {
+    handlers: {
+      GET: ({ params, request }) =>
+        withOwner(request, async () => {
+          await ensureSchema();
+          const upload = await getUploadById(params.id);
+          if (!upload) return json({ error: "Upload not found" }, 404);
+          const [events, [commentTotal], [reactionTotal]] = await Promise.all([
+            db.query.viewEvents.findMany({
+              where: eq(viewEvents.uploadId, params.id),
+            }),
+            db
+              .select({ total: count() })
+              .from(comments)
+              .where(eq(comments.uploadId, params.id)),
+            db
+              .select({ total: count() })
+              .from(reactions)
+              .where(eq(reactions.uploadId, params.id)),
+          ]);
+          const watchers = events.filter((event) => event.furthest !== null);
+          const share = (position: number) =>
+            watchers.filter((event) => (event.furthest ?? 0) >= position)
+              .length / watchers.length;
+          const insights: Insights = {
+            views: upload.views,
+            comments: commentTotal.total,
+            reactions: reactionTotal.total,
+            watchedSeconds:
+              watchers.length > 0
+                ? watchers.reduce(
+                    (sum, event) => sum + (event.watched ?? 0),
+                    0,
+                  ) / watchers.length
+                : null,
+            finishedShare: watchers.length > 0 ? share(FINISHED) : null,
+            daily: dailyViews(events),
+            retention:
+              watchers.length > 0
+                ? Array.from({ length: RETENTION_STEPS + 1 }, (_, index) => {
+                    const position = index / RETENTION_STEPS;
+                    return { position, share: share(position) };
+                  })
+                : [],
+            countries: ranked(
+              events.map((event) => countryName(event.country)),
+            ),
+            sources: ranked(
+              events.map((event) => sourceName(event.referrer, request.url)),
+            ),
+            devices: ranked(events.map((event) => event.device ?? "Other")),
+          };
+          return json(insights);
+        }),
+      OPTIONS: () => optionsResponse(),
+    },
+  },
+});
