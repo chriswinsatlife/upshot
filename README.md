@@ -41,7 +41,7 @@ https://github.com/user-attachments/assets/c8d5636a-b03d-4b97-9ef1-e775df75117a
 - Use a notch-native teleprompter that follows your narration with on-device speech recognition.
 - Edit recordings with smooth zooms, reconstructed cursors and clicks, keystroke captions, camera layouts, clip cuts, speed changes, social aspect ratios, and reusable style presets.
 - Transcribe narration on-device, burn in karaoke-style captions, or edit the video by cutting its transcript.
-- Share through your own Cloudflare account with a video player, scrub previews, searchable transcripts, comments, and rich link previews.
+- Share through your own Cloudflare account with a video player, chapters, searchable transcripts, comments, viewing statistics, downloads, and pages that can need a password or stay private.
 - Automate screenshots and recordings with Apple Shortcuts, Siri, and App Intents.
 
 ## Install
@@ -331,12 +331,12 @@ Shared recordings get a Loom-style page:
 - A video player with captions, playback speed, a floating player window, and thumbnail previews while scrubbing.
 - A synced, searchable transcript that follows playback and seeks when clicked.
 - Comments and emoji reactions pinned to moments in the video, with markers on the player timeline.
-- A summary and clickable chapters, when the upload includes them. Upshot does not create either one yet.
+- A summary of what was said, written by the AI model chosen in Settings. The page also shows clickable chapters when an upload includes them; Upshot does not create chapters yet.
 - View counts, a poster image, and rich previews when the link is pasted into chat.
 
 Shared screenshots use a clean viewer with copy and download actions.
 
-Comments, reactions, and likes appear only after GitHub or Google sign-in is configured on the Worker, because each one belongs to a signed-in viewer. [Comment sign-in](share_worker/README.md#comment-sign-in-required-oauth) describes the setup.
+A new link opens for anyone who has it. The owner can require a password, make a page private, or delete a page. **Open Shared Capture** in the Library opens the page already signed in as the owner; [Privacy](share_worker/README.md#privacy) and [Owner tools](share_worker/README.md#owner-tools) describe both. Viewers comment and react as guests until GitHub or Google sign-in is configured on the Worker; [Comment sign-in](share_worker/README.md#comment-sign-in) describes the setup.
 
 The Worker's code is in [share_worker](share_worker).
 
@@ -347,6 +347,21 @@ The Worker's code is in [share_worker](share_worker).
 3. Click **Verify**.
 
 Upshot verifies the Worker URL and token before enabling uploads.
+
+### Summaries
+
+**Settings → Cloud → Summaries** chooses the AI model that summarizes shared recordings.
+
+- **Cloud providers:** OpenAI, Anthropic, Google, Cloudflare, Vercel, and OpenRouter. Each needs an API key, and Cloudflare also needs an account ID. The Cloudflare token needs the **Workers AI Read** permission.
+- **On this Mac:** Apple Intelligence, Ollama, and LM Studio. Upshot reaches Ollama at `localhost:11434` and LM Studio at `localhost:1234`.
+- **Custom:** any server with an OpenAI-compatible `/chat/completions` endpoint. Enter an address such as `localhost:8000` or `https://models.example.com/v1`. The API key is optional.
+- **Off:** no summaries.
+
+OpenAI with GPT-6 Luna is selected first. Upshot writes no summaries until the settings are complete. Type in the Model field to search the provider's models. **Verify** sends one short request to the selected model.
+
+After a recording uploads, Upshot sends its transcript to the selected model and adds the summary to the share page. A recording that has no transcript is transcribed on the Mac first; that transcript is used only for the summary. Recordings without speech get no summary. When a summary fails, Upshot shows a notice, and the Summaries section shows the reason.
+
+Apple Intelligence, Ollama, and LM Studio read a limited amount of text at once, so Upshot summarizes a long transcript in parts and then combines the parts.
 
 ### How Uploads Work
 
@@ -366,10 +381,11 @@ Upshot is local-first:
 
 - Captures, project files, editable annotation sidecars, and transcripts are stored on your Mac.
 - Speech transcription runs on-device. Apple may download the required language model when you first enable transcription or the speech-following teleprompter.
-- The cloud upload token is stored in Keychain.
+- The cloud upload token and the API keys for summaries are stored in Keychain.
+- Sharing a recording sends its transcript to the summary provider when a cloud provider or a custom server is set up. Apple Intelligence, Ollama, and LM Studio run on the Mac.
 - Cloud uploads only happen when an upload action or configured after-capture action requests one.
 - Upshot has no central account or hosted Upshot server.
-- Network access is otherwise limited to explicit features such as update checks, cloud setup, and wallpaper downloads.
+- Network access is otherwise limited to explicit features such as update checks, cloud setup, summaries, and wallpaper downloads.
 
 macOS may request:
 

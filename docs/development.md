@@ -31,8 +31,23 @@ All source is in `Upshot/`, with the drawing engine in `Upshot/Engine/`.
 - Library: `CaptureLibraryView.swift` and `CaptureLibraryModel.swift`. `CaptureLibraryIndex.swift` and `CaptureLibraryAnalyzer.swift` analyze each capture on device with Vision text recognition, a feature print for Similar, and a category. The index lives in `Application Support/Upshot/Library Index`; raising `CaptureAnalysis.currentVersion` re-indexes every capture.
 - Recording: `ScreenRecordingManager.swift` records, and the Studio editor in `RecordingStudioModel.swift` and `RecordingStudioExporter.swift` edits and exports.
 - MCP server: `AgentRelay.swift`, `AgentServer.swift`, `AgentTools.swift`, `AgentToolHandlers.swift`, `AgentCaptureHandlers.swift`, and `AgentResources.swift` let MCP clients take screenshots, start and stop recordings, list, search, and read captures, and edit and export recordings. Clients launch the app executable with `--mcp`, which relays JSON-RPC to the socket `Application Support/Upshot/agent.sock`. The server is enabled in Settings, CLI & MCP. `AgentTools.definitions` lists every tool with its arguments.
+- Summaries: `SummarySettingsSection.swift` is the Summaries section in Cloud settings, and `SummarySettingsStore.swift` keeps its values in user defaults and the API keys in Keychain. `SummaryProvider.swift` lists the providers, their addresses, and their default models. `SummaryModelClient.swift` sends requests: Chat Completions for OpenAI, Google, Cloudflare, Vercel, OpenRouter, LM Studio, and custom servers; Messages for Anthropic; `/api/chat` for Ollama, because its Chat Completions endpoint cannot set the context length; and Foundation Models for Apple Intelligence. `RecordingSummaryWriter.swift` splits transcripts that exceed a local model's context length, and `RecordingSummaryUploader.swift` runs after the other share sidecars.
 - CLI: `AutomationCommandLine.swift` parses `upshot` commands and sends each one over the same socket. [Command-Line Tool](cli.md) lists the commands.
 - Capture context and search: `CaptureContextProbe.swift` reads the URL, document path, and git repository of the captured window. `ScreenshotMetadataWriter.swift` writes them into the image as XMP and Spotlight attributes and removes them before upload. `CaptureSearchDatabase.swift` keeps the SQLite FTS5 search index, and `CaptureMarkdownMirror.swift` writes the Markdown copies. [Command-Line Tool](cli.md) describes the fields.
+
+## Summary Provider Check
+
+`scripts/check-summary-providers.swift` replaces the network with scripted replies and checks the address, headers, and body sent to every provider, error messages, model lists, and long transcripts. Pass source files that contain no `@main` entry point:
+
+```bash
+xcrun swiftc -parse-as-library -swift-version 6 -default-isolation MainActor \
+  -enable-upcoming-feature NonisolatedNonsendingByDefault -target arm64-apple-macosx26.0 \
+  Upshot/SummaryProvider.swift Upshot/SummaryModelClient.swift Upshot/RecordingSummaryWriter.swift \
+  Upshot/RecordingSummaryPrompt.swift Upshot/AppLog.swift Upshot/CrashLogWriter.swift \
+  Upshot/ProcessBreadcrumbStore.swift Upshot/CrashDiagnostics.swift scripts/check-summary-providers.swift \
+  -o /tmp/upshot-summary-provider-check
+/tmp/upshot-summary-provider-check
+```
 
 ## Conventions
 

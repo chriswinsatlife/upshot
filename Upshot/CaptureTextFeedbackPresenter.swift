@@ -24,8 +24,8 @@ struct CaptureTextFeedback: Equatable {
 
     static let noTextFound = CaptureTextFeedback(title: "No text found", systemImage: "text.viewfinder")
 
-    static func failure(title: String) -> CaptureTextFeedback {
-        CaptureTextFeedback(title: title, systemImage: "exclamationmark.triangle.fill", tone: .failure)
+    static func failure(title: String, detail: String? = nil) -> CaptureTextFeedback {
+        CaptureTextFeedback(title: title, detail: detail.flatMap { abbreviatedDetail($0) }, systemImage: "exclamationmark.triangle.fill", tone: .failure)
     }
 
     private static func abbreviatedDetail(_ line: String) -> String? {
@@ -62,9 +62,9 @@ final class CaptureTextFeedbackPresenter {
         present(.noTextFound, displayID: displayID)
     }
 
-    func showFailure(title: String, displayID: CGDirectDisplayID?) {
+    func showFailure(title: String, detail: String? = nil, displayID: CGDirectDisplayID?) {
         AppLog.event("capture", "text_recognition_feedback_presented", fields: ["outcome": "failure", "title": title])
-        present(.failure(title: title), displayID: displayID)
+        present(.failure(title: title, detail: detail), displayID: displayID)
     }
 
     private func present(_ feedback: CaptureTextFeedback, displayID: CGDirectDisplayID?) {

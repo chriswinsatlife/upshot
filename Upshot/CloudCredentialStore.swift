@@ -1,5 +1,4 @@
 import Foundation
-import Security
 
 struct CloudCredentials: Sendable {
     let workerURL: String
@@ -15,7 +14,6 @@ final class CloudCredentialStore {
     static let shared = CloudCredentialStore()
 
     private let defaults = UpshotStorage.defaults
-    private static let keychainService = "co.chrisyork.upshot"
 
     private enum Keys {
         static let uploadToken = "cloud_upload_token"
@@ -29,7 +27,7 @@ final class CloudCredentialStore {
         get { _uploadToken }
         set {
             _uploadToken = newValue
-            Self.setKeychainItem(key: Keys.uploadToken, value: newValue)
+            KeychainPasswordStore.setPassword(newValue, for: Keys.uploadToken)
         }
     }
 
@@ -54,7 +52,7 @@ final class CloudCredentialStore {
 
     private init() {
         if UpshotStorage.isRenderingStates { return }
-        _uploadToken = Self.getKeychainItem(key: Keys.uploadToken) ?? ""
+        _uploadToken = KeychainPasswordStore.password(for: Keys.uploadToken) ?? ""
         _workerURL = defaults.string(forKey: Keys.workerURL) ?? ""
 
         migrateFromLegacyDefaults()
@@ -86,53 +84,7 @@ final class CloudCredentialStore {
             "cloud_s3_secret_access_key",
         ]
         for key in legacyKeychainKeys {
-            Self.deleteKeychainItem(key: key)
+            KeychainPasswordStore.removePassword(for: key)
         }
-    }
-
-    private static func setKeychainItem(key: String, value: String) {
-        guard !UpshotStorage.isRenderingStates else { return }
-        let data = Data(value.utf8)
-
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrAccount as String: key,
-            kSecAttrService as String: keychainService,
-        ]
-
-        SecItemDelete(query as CFDictionary)
-
-        var newQuery = query
-        newQuery[kSecValueData as String] = data
-        SecItemAdd(newQuery as CFDictionary, nil)
-    }
-
-    private static func getKeychainItem(key: String) -> String? {
-        guard !UpshotStorage.isRenderingStates else { return nil }
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrAccount as String: key,
-            kSecAttrService as String: keychainService,
-            kSecReturnData as String: true,
-        ]
-
-        var result: AnyObject?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
-
-        guard status == errSecSuccess, let data = result as? Data else {
-            return nil
-        }
-
-        return String(data: data, encoding: .utf8)
-    }
-
-    private static func deleteKeychainItem(key: String) {
-        guard !UpshotStorage.isRenderingStates else { return }
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrAccount as String: key,
-            kSecAttrService as String: keychainService,
-        ]
-        SecItemDelete(query as CFDictionary)
     }
 }

@@ -4,7 +4,7 @@
 //
 //  After a video reaches the cloud worker, this ships the assets that
 //  turn its share page into a Loom-style viewer: a poster frame, a human
-//  title, and the transcript. Transcript times are remapped from the
+//  title, the transcript, and the sound. Transcript times are remapped from the
 //  session's source timeline onto the uploaded cut when the exported
 //  (edited) movie is what went up.
 //
@@ -73,6 +73,9 @@ nonisolated enum CloudSidecarUploader {
                 files: files,
                 creds: creds
             )
+            if let sound = await sound(for: uploadedFileURL) {
+                try await postAssets(uploadID: uploadID, fields: [], files: [("audio", "audio.m4a", "audio/mp4", sound)], creds: creds)
+            }
         } catch {
             AppLog.event("capture", "sidecar_upload_failed", fields: ["error": AppLog.error(error)])
         }
@@ -112,6 +115,28 @@ nonisolated enum CloudSidecarUploader {
             using: .jpeg,
             properties: [.compressionFactor: 0.82]
         )
+    }
+
+    // MARK: - Sound
+
+    private static let maximumSoundBytes = 90 * 1024 * 1024
+
+    private static func sound(for videoURL: URL) async -> Data? {
+        let asset = AVURLAsset(url: videoURL)
+        guard let tracks = try? await asset.loadTracks(withMediaType: .audio), !tracks.isEmpty,
+              let export = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetAppleM4A) else {
+            return nil
+        }
+        let destination = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).m4a")
+        defer { try? FileManager.default.removeItem(at: destination) }
+        do {
+            try await export.export(to: destination, as: .m4a)
+            let data = try Data(contentsOf: destination, options: .mappedIfSafe)
+            return data.count <= maximumSoundBytes ? data : nil
+        } catch {
+            AppLog.event("capture", "sidecar_sound_failed", fields: ["error": AppLog.error(error)])
+            return nil
+        }
     }
 
     // MARK: - Storyboard
@@ -232,6 +257,10 @@ nonisolated enum CloudSidecarUploader {
 
     // MARK: - Transcript
 
+    static func transcriptText(session: RecordingSession, isEditedCut: Bool) -> String? {
+        transcriptPayload(session: session, isEditedCut: isEditedCut)?.cues.map(\.text).joined(separator: "\n")
+    }
+
     private static func transcriptPayload(
         session: RecordingSession,
         isEditedCut: Bool
@@ -286,13 +315,14 @@ nonisolated enum CloudSidecarUploader {
 
     // MARK: - Multipart POST
 
-    private static func postAssets(
+    @discardableResult
+    static func postAssets(
         uploadID: String,
         fields: [(name: String, value: String)],
         files: [(name: String, filename: String, contentType: String, data: Data)],
         creds: CloudCredentials
-    ) async throws {
-        guard !fields.isEmpty || !files.isEmpty else { return }
+    ) async throws -> [String] {
+        guard !fields.isEmpty || !files.isEmpty else { return [] }
 
         let workerBase = creds.workerURL
             .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -344,5 +374,6 @@ nonisolated enum CloudSidecarUploader {
                 bodyText
             )
         }
+        return ((try? JSONSerialization.jsonObject(with: responseData)) as? [String: Any])?["stored"] as? [String] ?? []
     }
 }

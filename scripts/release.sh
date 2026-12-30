@@ -13,7 +13,9 @@ Usage: scripts/release.sh [--release | --publish]
   scripts/release.sh --release  Do both in one run.
 
 Environment: UPSHOT_NOTARY_PROFILE (notarytool keychain profile, default "development"),
-UPSHOT_ARTIFACT_CLI (the publish-html-artifact skill's artifact launcher).
+UPSHOT_ARTIFACT_CLI (the publish-html-artifact skill's artifact launcher), UPSHOT_BUILT_APP (a ZIP file made by
+scripts/build-release-app.sh on another Mac, signed here instead of archiving), UPSHOT_SPARKLE_BIN (the folder that
+holds Sparkle's generate_appcast; needed with UPSHOT_BUILT_APP when this Mac has no release build of its own).
 USAGE
 }
 
@@ -49,7 +51,8 @@ FEED_URL="${ARTIFACT_URL}appcast.xml"
 ARTIFACT_CLI="${UPSHOT_ARTIFACT_CLI:-${HOME}/.agents/skills/cyhq/publish-html-artifact/bin/artifact}"
 
 DERIVED_DATA="$PROJECT_DIR/.local/release-derived-data"
-SPARKLE_BIN="$DERIVED_DATA/SourcePackages/artifacts/sparkle/Sparkle/bin"
+SPARKLE_BIN="${UPSHOT_SPARKLE_BIN:-$DERIVED_DATA/SourcePackages/artifacts/sparkle/Sparkle/bin}"
+BUILT_APP="${UPSHOT_BUILT_APP:-}"
 DIST_DIR="$PROJECT_DIR/build/release"
 STAGE_DIR="$DIST_DIR/artifact"
 MANIFEST="$DIST_DIR/release.env"
@@ -97,6 +100,20 @@ check_served_file() {
     printf '%s  %s bytes  %s\n' "$url" "$(stat -f %z "$downloaded")" \
         "$(tr -d '\r' < "$headers" | grep -i '^content-type:' | head -1)"
     rm -f "$downloaded" "$headers"
+}
+
+sign_nested_code() {
+    local path
+    find "$APP/Contents" -type f ! -path "$APP/Contents/MacOS/$APP_NAME" -print0 |
+        while IFS= read -r -d '' path; do
+            if [[ "$(file -b "$path")" == Mach-O* ]]; then printf '%s\n' "$path"; fi
+        done | awk -F/ '{ print NF "\t" $0 }' | sort -rn | cut -f2- > "$DIST_DIR/nested-code.txt"
+    find "$APP/Contents" -type d \( -name '*.app' -o -name '*.xpc' -o -name '*.framework' \) |
+        awk -F/ '{ print NF "\t" $0 }' | sort -rn | cut -f2- >> "$DIST_DIR/nested-code.txt"
+    while IFS= read -r path; do
+        codesign --force --timestamp --options runtime --preserve-metadata=identifier,entitlements \
+            --sign "$SIGNING_IDENTITY" "$path"
+    done < "$DIST_DIR/nested-code.txt"
 }
 
 publish_release() {
@@ -178,7 +195,14 @@ for file in "$UPDATES_DIR"/"$APP_NAME"-*.zip "$UPDATES_DIR"/"$APP_NAME"*.delta; 
 done
 shopt -u nullglob
 
-BUILD="$(date +%s)"
+if [[ -n "$BUILT_APP" ]]; then
+    [[ -f "$BUILT_APP" ]] || fail "UPSHOT_BUILT_APP names a missing file: $BUILT_APP"
+    [[ -x "$SPARKLE_BIN/generate_appcast" ]] || fail "generate_appcast is missing in $SPARKLE_BIN. Set UPSHOT_SPARKLE_BIN."
+    BUILD="$(unzip -p "$BUILT_APP" "$APP_NAME.app/Contents/Info.plist" | plutil -extract CFBundleVersion raw -)"
+    ((BUILD > PUBLISHED_BUILD)) || fail "Build $BUILD is not newer than the published build $PUBLISHED_BUILD."
+else
+    BUILD="$(date +%s)"
+fi
 printf '%s build %s (published build %s), notarization profile %s\n' "$APP_NAME" "$BUILD" "$PUBLISHED_BUILD" "$NOTARY_PROFILE"
 
 rm -rf "$DIST_DIR"
@@ -187,22 +211,30 @@ ARCHIVE_PATH="$DIST_DIR/$APP_NAME.xcarchive"
 EXPORT_DIR="$DIST_DIR/export"
 APP="$EXPORT_DIR/$APP_NAME.app"
 
-step 'Archive'
-xcodebuild \
-    -project "$XCODE_PROJECT" \
-    -scheme "$XCODE_SCHEME" \
-    -configuration Release \
-    -derivedDataPath "$DERIVED_DATA" \
-    -archivePath "$ARCHIVE_PATH" \
-    -skipPackagePluginValidation \
-    -allowProvisioningUpdates \
-    DEVELOPMENT_TEAM="$TEAM_ID" \
-    CURRENT_PROJECT_VERSION="$BUILD" \
-    UPSHOT_BUNDLE_IDENTIFIER=co.chrisyork.upshot \
-    UPSHOT_SPARKLE_UPDATES_ENABLED=YES \
-    archive
+if [[ -n "$BUILT_APP" ]]; then
+    step "Sign $(basename "$BUILT_APP")"
+    mkdir -p "$EXPORT_DIR"
+    /usr/bin/ditto -x -k "$BUILT_APP" "$EXPORT_DIR"
+    sign_nested_code
+    codesign --force --timestamp --options runtime --preserve-metadata=identifier,entitlements \
+        --sign "$SIGNING_IDENTITY" "$APP"
+else
+    step 'Archive'
+    xcodebuild \
+        -project "$XCODE_PROJECT" \
+        -scheme "$XCODE_SCHEME" \
+        -configuration Release \
+        -derivedDataPath "$DERIVED_DATA" \
+        -archivePath "$ARCHIVE_PATH" \
+        -skipPackagePluginValidation \
+        -allowProvisioningUpdates \
+        DEVELOPMENT_TEAM="$TEAM_ID" \
+        CURRENT_PROJECT_VERSION="$BUILD" \
+        UPSHOT_BUNDLE_IDENTIFIER=co.chrisyork.upshot \
+        UPSHOT_SPARKLE_UPDATES_ENABLED=YES \
+        archive
 
-step 'Export with Developer ID signing'
+    step 'Export with Developer ID signing'
 cat > "$DIST_DIR/ExportOptions.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -219,11 +251,12 @@ cat > "$DIST_DIR/ExportOptions.plist" <<PLIST
 </dict>
 </plist>
 PLIST
-xcodebuild -exportArchive \
-    -archivePath "$ARCHIVE_PATH" \
-    -exportPath "$EXPORT_DIR" \
-    -exportOptionsPlist "$DIST_DIR/ExportOptions.plist" \
-    -allowProvisioningUpdates
+    xcodebuild -exportArchive \
+        -archivePath "$ARCHIVE_PATH" \
+        -exportPath "$EXPORT_DIR" \
+        -exportOptionsPlist "$DIST_DIR/ExportOptions.plist" \
+        -allowProvisioningUpdates
+fi
 
 plist() { /usr/libexec/PlistBuddy -c "$1" "$APP/Contents/Info.plist"; }
 VERSION="$(plist 'Print :CFBundleShortVersionString')"
@@ -234,6 +267,11 @@ VERSION="$(plist 'Print :CFBundleShortVersionString')"
 APP_SIGNATURE="$(codesign -d --verbose=2 "$APP" 2>&1)"
 grep -qF "Authority=$SIGNING_IDENTITY" <<< "$APP_SIGNATURE" || fail "The exported app is not signed by $SIGNING_IDENTITY."
 codesign --verify --deep --strict "$APP"
+APP_ENTITLEMENTS="$(codesign -d --entitlements - --xml "$APP" 2>/dev/null)"
+[[ "$APP_ENTITLEMENTS" != *get-task-allow* ]] || fail 'The app has the get-task-allow entitlement.'
+for entitlement in device.audio-input device.camera files.user-selected.read-only; do
+    [[ "$APP_ENTITLEMENTS" == *"com.apple.security.$entitlement"* ]] || fail "The app is missing the $entitlement entitlement."
+done
 
 notarize() {
     local file="$1" record="${DIST_DIR}/notarization-$2.json" status id

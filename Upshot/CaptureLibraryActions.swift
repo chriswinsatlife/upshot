@@ -112,6 +112,10 @@ extension CaptureLibraryModel {
         NSPasteboard.general.setString(link, forType: .string)
     }
 
+    func openShared(_ link: URL) {
+        Task { NSWorkspace.shared.open(await CloudUploader.shared.ownerAddress(for: link)) }
+    }
+
     func upload(_ item: CaptureLibraryItem, options: CloudUploadOptions) {
         guard !isBusy else { return }
         run("Uploading…") {

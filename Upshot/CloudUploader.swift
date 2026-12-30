@@ -277,6 +277,7 @@ final class CloudUploader: NSObject {
                 $0.url.standardizedFileURL == fileURL.standardizedFileURL
             }?.createdAt
             ?? Date()
+        let summaryConfiguration = SummarySettingsStore.shared.configuration.flatMap { $0.isComplete ? $0 : nil }
         Task.detached(priority: .utility) {
             defer { if removeFileAfterUpload { try? FileManager.default.removeItem(at: fileURL) } }
             await CloudSidecarUploader.uploadVideoSidecars(
@@ -288,6 +289,16 @@ final class CloudUploader: NSObject {
                 customTitle: title,
                 creds: creds
             )
+            if let summaryConfiguration {
+                await RecordingSummaryUploader.uploadSummary(
+                    uploadID: uploadID,
+                    uploadedFileURL: fileURL,
+                    session: session,
+                    isEditedCut: isEditedCut,
+                    configuration: summaryConfiguration,
+                    creds: creds
+                )
+            }
         }
     }
 
@@ -320,6 +331,30 @@ final class CloudUploader: NSObject {
             throw CloudUploadError.notConfigured
         }
         try await Self.performDelete(uploadID: uploadID, creds: creds)
+    }
+
+    func ownerAddress(for link: URL) async -> URL {
+        let creds = CloudCredentialStore.shared.snapshot()
+        guard creds.isConfigured,
+              let worker = URL(string: Self.normalizeWorkerURL(creds.workerURL)),
+              worker.host() == link.host(), worker.port == link.port,
+              var components = URLComponents(url: worker.appendingPathComponent("api/owner"), resolvingAgainstBaseURL: false) else {
+            return link
+        }
+        components.queryItems = [URLQueryItem(name: "next", value: link.path())]
+        guard let address = components.url else { return link }
+        var request = URLRequest(url: address)
+        request.httpMethod = "POST"
+        request.timeoutInterval = 8
+        request.setValue("Bearer \(creds.uploadToken.trimmingCharacters(in: .whitespacesAndNewlines))", forHTTPHeaderField: "Authorization")
+        guard let (data, response) = try? await URLSession.shared.data(for: request),
+              (response as? HTTPURLResponse)?.statusCode == 200,
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let value = object["url"] as? String,
+              let url = URL(string: value) else {
+            return link
+        }
+        return url
     }
 
     nonisolated private static func performDelete(uploadID: String, creds: CloudCredentials) async throws {

@@ -37,8 +37,15 @@
 	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>Upshot records your camera alongside the screen so you can add a camera bubble to recordings.</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>NSInputMonitoringUsageDescription</key>
 	<string>Upshot needs input monitoring permission to show key press captions while recording.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Upshot connects to the summary server entered in Cloud settings.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Upshot captures your microphone so recordings can include narration.</string>
 	<key>NSQuitAlwaysKeepsWindows</key>

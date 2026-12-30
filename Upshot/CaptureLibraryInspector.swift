@@ -415,7 +415,7 @@ private struct CaptureLibraryInspectorActions: View {
                 if let item = single, let link = item.cloudURL {
                     Divider()
                     if let url = URL(string: link) {
-                        Link(destination: url) { Label("Open Shared Capture", systemImage: "arrow.up.right") }
+                        Button("Open Shared Capture", systemImage: "arrow.up.right") { model.openShared(url) }
                     }
                     Button("Delete from Cloud…", systemImage: "icloud.slash", role: .destructive) {
                         pendingCloudDelete = item

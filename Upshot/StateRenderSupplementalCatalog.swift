@@ -24,6 +24,21 @@ enum StateRenderSupplementalCatalog {
                 return AnyView(SettingsView())
             }
         }
+        for (variant, provider) in [
+            ("empty", SummaryProvider.openAI), ("connected", .openAI), ("rejected", .openAI), ("cloudflare", .cloudflare),
+            ("apple-intelligence", .appleIntelligence), ("ollama", .ollama), ("custom", .custom), ("off", nil)
+        ] as [(String, SummaryProvider?)] {
+            add("settings-cloud-summaries-\(variant)", "SummarySettingsSection", "struct SummarySettingsSection", 1000, 1000) {
+                SummarySettingsStore.shared.prepareRenderState(
+                    provider: provider,
+                    model: provider == .ollama ? "gemma4:latest" : provider == .custom ? "qwen4-35b" : nil,
+                    apiKey: ["connected", "rejected"].contains(variant) ? String(repeating: "0", count: 48) : "",
+                    serverAddress: provider == .custom ? "http://localhost:8000/v1" : ""
+                )
+                SettingsNavigation.shared.prepareRenderState(selectedTab: .cloud)
+                return AnyView(SettingsView())
+            }
+        }
         add("settings-mcp-disabled", "SettingsMCPPane", "struct MCPSettingsPane", 1000, 820) {
             UpshotStorage.defaults.set(false, forKey: UpshotPreferences.agentServerEnabledKey)
             SettingsNavigation.shared.prepareRenderState(selectedTab: .mcp)

@@ -317,6 +317,7 @@ struct SettingsSearchEntry: Identifiable, Equatable {
         SettingsSearchEntry(title: "Detect links", tab: .textRecognition, keywords: "ocr url"),
         SettingsSearchEntry(title: "Detect QR codes and barcodes after capture", tab: .textRecognition, keywords: "ocr scan"),
         SettingsSearchEntry(title: "Cloudflare upload", tab: .cloud, keywords: "share link worker deploy"),
+        SettingsSearchEntry(title: "Summaries", tab: .cloud, keywords: "ai provider model api key openai anthropic google vercel openrouter apple intelligence ollama lm studio custom"),
         SettingsSearchEntry(title: "Allow CLI & AI agents", tab: .mcp, keywords: "cli mcp server agent client terminal"),
         SettingsSearchEntry(title: "Command-line tool", tab: .mcp, keywords: "cli install symlink upshot terminal path"),
         SettingsSearchEntry(title: "Keep capture history", tab: .advanced, keywords: "retention days delete trash"),

@@ -7,7 +7,7 @@ struct CloudSettingsPane: View {
     @State private var workerURL = ""
     @State private var uploadToken = ""
 
-    @State private var workerStatus: ConnectionStatus = .unchecked
+    @State private var workerStatus: SettingsConnectionStatus = .unchecked
     @State private var isLoading = true
     @State private var tokenRevealed = false
     @State private var tokenCopied = false
@@ -37,7 +37,7 @@ struct CloudSettingsPane: View {
 
     var body: some View {
         InterfaceFormPage {
-            InterfaceSection("Cloudflare Worker", footer: connectionFailureMessage, footerIsCritical: true) {
+            InterfaceSection("Cloudflare Worker", footer: workerStatus.failureMessage, footerIsCritical: true) {
                 InterfaceRow("Worker") {
                     Button("Open Setup Guide") {
                         Self.open(Self.setupGuideURL)
@@ -67,6 +67,8 @@ struct CloudSettingsPane: View {
                     InterfaceRowLabel("Setup Guide")
                 }
             }
+
+            SummarySettingsSection()
         }
         .onAppear {
             loadFromStore()
@@ -117,7 +119,7 @@ struct CloudSettingsPane: View {
     private var workerURLRow: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             InterfaceRow("Worker URL") {
-                connectionStatusLabel
+                SettingsConnectionStatusLabel(status: workerStatus, isConfigured: isWorkerConfigured)
                     .motion(.morphQuick, value: workerStatus)
                 Button("Verify") {
                     Task { await testWorkerConnection() }
@@ -142,54 +144,6 @@ struct CloudSettingsPane: View {
                 }
         }
         .padding(.bottom, Space.xs)
-    }
-
-    private var connectionFailureMessage: String? {
-        if case .failed(let message) = workerStatus {
-            return message
-        }
-        return nil
-    }
-
-    @ViewBuilder
-    private var connectionStatusLabel: some View {
-        if !isWorkerConfigured {
-            Text("Not configured")
-                .font(.dsBody)
-                .foregroundStyle(Palette.secondaryLabel)
-        } else {
-            switch workerStatus {
-            case .unchecked:
-                Text("Not verified")
-                    .font(.dsBody)
-                    .foregroundStyle(Palette.secondaryLabel)
-            case .checking:
-                HStack(spacing: Space.s) {
-                    ProgressView()
-                        .controlSize(.small)
-                    Text("Checking…")
-                        .font(.dsBody)
-                        .foregroundStyle(Palette.secondaryLabel)
-                }
-            case .connected:
-                HStack(spacing: Space.xs) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: IconSize.row))
-                        .foregroundStyle(Palette.success)
-                    Text("Connected")
-                        .font(.dsBody)
-                        .foregroundStyle(Palette.label)
-                }
-            case .failed:
-                HStack(spacing: Space.xs) {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: IconSize.row))
-                    Text("Failed")
-                        .font(.dsBody)
-                }
-                .foregroundStyle(Palette.destructiveLabel)
-            }
-        }
     }
 
     private static func open(_ address: String) {
@@ -354,13 +308,6 @@ struct CloudSettingsPane: View {
         return false
     }
 
-}
-
-private enum ConnectionStatus: Equatable {
-    case unchecked
-    case checking
-    case connected
-    case failed(String)
 }
 
 private struct WorkerVersionManifest: Decodable {
