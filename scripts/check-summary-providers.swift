@@ -194,9 +194,14 @@ struct SummaryProviderChecks {
         let lmStudioFilteredEmpty = try await SummaryModelClient.models(configuration: configuration(.lmStudio))
         check(lmStudioFilteredEmpty.isEmpty && ScriptedServer.takeExchanges().count == 1, "LM Studio valid native empty does not fall back")
 
-        ScriptedServer.expect(400, #"{"error":{"message":"Your API key does not have access to model gpt-6-astra"}}"#)
-        let modelAccessError = await failure { _ = try await SummaryModelClient.answer(instructions: "", input: "x", configuration: configuration(.openAI)) }
-        check(modelAccessError == "OpenAI: Your API key does not have access to model gpt-6-astra", "HTTP 400 model access not misclassified as rejectedKey: \(modelAccessError)")
+        ScriptedServer.expect(200, #"{"models":[{"name":"models/"}]}"#)
+        let googleBlankIDError = await failure { _ = try await SummaryModelClient.models(configuration: configuration(.google)) }
+        check(googleBlankIDError == "Google: The model list could not be read.", "Google blank models/ error: \(googleBlankIDError)")
+        _ = ScriptedServer.takeExchanges()
+
+        ScriptedServer.expect(400, #"{"error":{"message":"API key not valid for this model"}}"#)
+        let modelScopedError = await failure { _ = try await SummaryModelClient.answer(instructions: "", input: "x", configuration: configuration(.openAI)) }
+        check(modelScopedError == "OpenAI: API key not valid for this model", "HTTP 400 model-scoped denial not misclassified as rejectedKey: \(modelScopedError)")
         _ = ScriptedServer.takeExchanges()
     }
 
