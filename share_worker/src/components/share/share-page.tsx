@@ -66,7 +66,7 @@ function SharePageContent() {
   const { item, isOwner, canComment, participant } = useShare();
   const [mode, setMode] = useState<RailMode>("viewer");
   const [hidden, setHidden] = useState(false);
-  const [tab, setTab] = useState("comments");
+  const [tab, setTab] = useState("");
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
   const viewerTabs = useViewerTabs();
@@ -121,7 +121,7 @@ function SharePageContent() {
           <aside
             className={cn(
               "relative shrink-0 overflow-hidden max-lg:h-[34rem] lg:transition-[width] lg:duration-300 lg:ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none",
-              shown ? "lg:w-96" : "lg:w-12",
+              shown ? "lg:w-104" : "lg:w-12",
             )}
           >
             {shown ? null : (
@@ -138,7 +138,7 @@ function SharePageContent() {
             <div
               inert={!shown}
               className={cn(
-                "h-full transition-opacity duration-150 lg:w-96",
+                "h-full transition-opacity duration-150 lg:w-104",
                 !shown && "lg:opacity-0",
               )}
             >

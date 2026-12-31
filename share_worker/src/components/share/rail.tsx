@@ -1,5 +1,6 @@
 import { ChevronRightIcon, XIcon } from "lucide-react";
 import { AccessPanel } from "./access-panel";
+import { ChaptersPanel } from "./chapters-panel";
 import { CommentsPanel } from "./comments-panel";
 import { InsightsPanel } from "./insights-panel";
 import { OwnerSignIn } from "./owner-sign-in";
@@ -10,6 +11,10 @@ import type { ReactNode } from "react";
 import { useShare } from "@/lib/use-share";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/kobra/ui/tabs";
 import { Button } from "@/kobra/ui/button";
+import { cn } from "@/lib/utils";
+
+const UNDERLINE =
+  "[&_.tabs-bar]:w-[calc(var(--tab-width)-1rem)]! [&_.tabs-bar]:ms-[-0.25rem]";
 
 export type RailMode = "viewer" | "manage";
 export type ManageTab = "viewers" | "access" | "settings";
@@ -38,10 +43,13 @@ function RailTabs({
       onValueChange={(next) => onValueChange(String(next))}
       className="flex h-full min-h-0 flex-col gap-0"
     >
-      <div className="flex shrink-0 items-center justify-between ps-1 pe-2">
-        <TabsList indicator="underline" className="after:hidden">
+      <div className="flex shrink-0 items-center justify-between gap-1 ps-2 pe-2">
+        <TabsList
+          indicator="underline"
+          className={cn("after:hidden", UNDERLINE)}
+        >
           {tabs.map(({ value: name, label, count }) => (
-            <TabsTrigger key={name} value={name} className="gap-1.5">
+            <TabsTrigger key={name} value={name} className="gap-1.5 px-2">
               {label}
               {count ? (
                 <span className="text-xs text-muted-foreground tabular-nums">
@@ -87,18 +95,20 @@ const SIGN_IN_TABS: Array<RailTab> = [
   },
 ];
 
-export function useViewerTabs(): Array<"comments" | "summary" | "transcript"> {
+type ViewerTab = "chapters" | "transcript" | "comments" | "summary";
+
+export function useViewerTabs(): Array<ViewerTab> {
   const { item, canComment, settings, isOwner } = useShare();
-  const isVideo = item.kind === "video";
-  return [
-    ...(canComment ? (["comments"] as const) : []),
-    ...(isVideo &&
-    ((settings.summary && (item.summary || isOwner)) ||
-      item.chapters.length > 0)
-      ? (["summary"] as const)
-      : []),
-    ...(item.transcript ? (["transcript"] as const) : []),
-  ];
+  const tabs: Record<ViewerTab, boolean> = {
+    chapters: item.chapters.length > 0,
+    transcript: item.transcript !== null,
+    comments: canComment,
+    summary:
+      item.kind === "video" &&
+      settings.summary &&
+      (Boolean(item.summary) || isOwner),
+  };
+  return (Object.keys(tabs) as Array<ViewerTab>).filter((name) => tabs[name]);
 }
 
 export function Rail({
@@ -142,7 +152,12 @@ export function Rail({
     );
   }
 
-  const panels: Record<(typeof available)[number], RailTab> = {
+  const panels: Record<ViewerTab, RailTab> = {
+    chapters: {
+      value: "chapters",
+      label: "Chapters",
+      panel: <ChaptersPanel />,
+    },
     comments: {
       value: "comments",
       label: "Comments",

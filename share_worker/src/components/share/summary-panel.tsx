@@ -1,7 +1,5 @@
 import { CheckIcon, CopyIcon, PencilIcon, SparklesIcon } from "lucide-react";
 import { useState } from "react";
-import { StoryboardFrame } from "./storyboard-frame";
-import type { Chapter } from "@/lib/chapters";
 import { Button } from "@/kobra/ui/button";
 import {
   Empty,
@@ -12,13 +10,8 @@ import {
   EmptyTitle,
 } from "@/kobra/ui/empty";
 import { Textarea } from "@/kobra/ui/textarea";
-import { formatDuration } from "@/lib/format";
-import { usePlayerValue, useSeek } from "@/lib/player";
 import { useCopy } from "@/lib/use-copy";
 import { useShare } from "@/lib/use-share";
-import { cn } from "@/lib/utils";
-
-const FRAME_WIDTH = 88;
 
 function SummaryEditor({ onDone }: { onDone: () => void }) {
   const { item, save } = useShare();
@@ -56,55 +49,12 @@ function SummaryEditor({ onDone }: { onDone: () => void }) {
   );
 }
 
-function ChapterList({ chapters }: { chapters: Array<Chapter> }) {
-  const { item } = useShare();
-  const seek = useSeek();
-  const active = usePlayerValue((seconds) =>
-    chapters.findLastIndex((chapter) => seconds >= chapter.start),
-  );
-  return (
-    <ol className="-mx-2 grid gap-0.5">
-      {chapters.map((chapter, index) => (
-        <li key={chapter.start}>
-          <button
-            type="button"
-            aria-current={index === active || undefined}
-            className={cn(
-              "flex w-full items-center gap-3 rounded-lg p-2 text-start transition-colors duration-150 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50",
-              index === active && "bg-muted",
-            )}
-            onClick={() => seek(chapter.start)}
-          >
-            {item.storyboard ? (
-              <StoryboardFrame
-                shareId={item.id}
-                meta={item.storyboard}
-                time={chapter.start + 0.5}
-                width={FRAME_WIDTH}
-                className="rounded-md ring-1 ring-foreground/10"
-              />
-            ) : null}
-            <span className="grid min-w-0 gap-0.5">
-              <span className="line-clamp-2 text-sm leading-snug font-medium">
-                {chapter.title}
-              </span>
-              <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                {formatDuration(chapter.start)}
-              </span>
-            </span>
-          </button>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
 export function SummaryPanel() {
   const { item, isOwner } = useShare();
   const { copied, copy } = useCopy();
   const [editing, setEditing] = useState(false);
 
-  if (!item.summary && !editing && item.chapters.length === 0) {
+  if (!item.summary && !editing) {
     return (
       <div className="flex flex-1 flex-col p-4">
         <Empty>
@@ -131,7 +81,7 @@ export function SummaryPanel() {
   }
 
   return (
-    <div className="grid min-h-0 flex-1 content-start gap-5 overflow-y-auto p-4">
+    <div className="grid min-h-0 flex-1 content-start overflow-y-auto p-4">
       {editing ? (
         <SummaryEditor onDone={() => setEditing(false)} />
       ) : item.summary ? (
@@ -159,12 +109,6 @@ export function SummaryPanel() {
               </Button>
             ) : null}
           </div>
-        </section>
-      ) : null}
-      {item.chapters.length > 0 ? (
-        <section className="grid gap-2">
-          <h2 className="text-sm font-bold">Chapters</h2>
-          <ChapterList chapters={item.chapters} />
         </section>
       ) : null}
     </div>
