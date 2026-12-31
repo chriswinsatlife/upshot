@@ -184,6 +184,20 @@ struct SummaryProviderChecks {
         let malformedError = await failure { _ = try await SummaryModelClient.models(configuration: configuration(.openAI)) }
         check(malformedError == "OpenAI: The model list could not be read.", "Malformed model list error: \(malformedError)")
         _ = ScriptedServer.takeExchanges()
+
+        ScriptedServer.expect(200, #"{"data":[{"id":123}]}"#)
+        let invalidEntryError = await failure { _ = try await SummaryModelClient.models(configuration: configuration(.openAI)) }
+        check(invalidEntryError == "OpenAI: The model list could not be read.", "Invalid entry model list error: \(invalidEntryError)")
+        _ = ScriptedServer.takeExchanges()
+
+        ScriptedServer.expect(200, #"{"models":[{"key":"embed-1","type":"embeddings"},{"key":"untyped-1"}]}"#)
+        let lmStudioFilteredEmpty = try await SummaryModelClient.models(configuration: configuration(.lmStudio))
+        check(lmStudioFilteredEmpty.isEmpty && ScriptedServer.takeExchanges().count == 1, "LM Studio valid native empty does not fall back")
+
+        ScriptedServer.expect(400, #"{"error":{"message":"Your API key does not have access to model gpt-6-astra"}}"#)
+        let modelAccessError = await failure { _ = try await SummaryModelClient.answer(instructions: "", input: "x", configuration: configuration(.openAI)) }
+        check(modelAccessError == "OpenAI: Your API key does not have access to model gpt-6-astra", "HTTP 400 model access not misclassified as rejectedKey: \(modelAccessError)")
+        _ = ScriptedServer.takeExchanges()
     }
 
     static func checkLongTranscripts() async throws {

@@ -378,9 +378,9 @@ enum StateRenderSource {
         ],
         "Upshot/SettingsCloudPane.swift": [
             ("struct CloudSettingsPane: View {", 4),
-            ("private struct PingResponse: Decodable {", 330),
-            ("private struct WorkerVersionManifest: Decodable {", 358),
-            ("private enum CredentialField: Hashable {", 362),
+            ("private struct PingResponse: Decodable {", 335),
+            ("private struct WorkerVersionManifest: Decodable {", 363),
+            ("private enum CredentialField: Hashable {", 367),
         ],
         "Upshot/SettingsGeneralPane.swift": [
             ("struct SettingsGeneralPane: View {", 5),
@@ -408,8 +408,8 @@ enum StateRenderSource {
             ("final class SettingsNavigation {", 81),
             ("struct SettingsView: View {", 108),
             ("private struct SettingsSidebar: View {", 136),
-            ("struct SettingsSearchEntry: Identifiable, Equatable {", 260),
-            ("private struct SettingsDetailView: View {", 379),
+            ("struct SettingsSearchEntry: Identifiable, Equatable {", 265),
+            ("private struct SettingsDetailView: View {", 384),
         ],
         "Upshot/TeleprompterOverlayPresenter.swift": [
             ("struct TeleprompterNotchShape: Shape {", 6),
