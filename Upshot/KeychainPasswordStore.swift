@@ -15,18 +15,42 @@ nonisolated enum KeychainPasswordStore {
         return String(data: data, encoding: .utf8)
     }
 
-    static func setPassword(_ password: String, for account: String) {
-        guard !UpshotStorage.isRenderingStates else { return }
-        removePassword(for: account)
-        guard !password.isEmpty else { return }
-        var item = itemQuery(account: account)
-        item[kSecValueData as String] = Data(password.utf8)
-        SecItemAdd(item as CFDictionary, nil)
+    @discardableResult
+    static func setPassword(_ password: String, for account: String) -> Bool {
+        guard !UpshotStorage.isRenderingStates else { return true }
+        guard !password.isEmpty else {
+            return removePassword(for: account)
+        }
+        let encoded = Data(password.utf8)
+        let query = itemQuery(account: account)
+        let attributes: [String: Any] = [kSecValueData as String: encoded]
+        let updateStatus = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+        if updateStatus == errSecSuccess {
+            return true
+        }
+        if updateStatus == errSecItemNotFound {
+            var item = query
+            item[kSecValueData as String] = encoded
+            let addStatus = SecItemAdd(item as CFDictionary, nil)
+            if addStatus == errSecSuccess {
+                return true
+            }
+            AppLog.event("security", "keychain_add_failed", fields: ["account": account, "status": String(addStatus)])
+            return false
+        }
+        AppLog.event("security", "keychain_update_failed", fields: ["account": account, "status": String(updateStatus)])
+        return false
     }
 
-    static func removePassword(for account: String) {
-        guard !UpshotStorage.isRenderingStates else { return }
-        SecItemDelete(itemQuery(account: account) as CFDictionary)
+    @discardableResult
+    static func removePassword(for account: String) -> Bool {
+        guard !UpshotStorage.isRenderingStates else { return true }
+        let status = SecItemDelete(itemQuery(account: account) as CFDictionary)
+        if status == errSecSuccess || status == errSecItemNotFound {
+            return true
+        }
+        AppLog.event("security", "keychain_delete_failed", fields: ["account": account, "status": String(status)])
+        return false
     }
 
     private static func itemQuery(account: String) -> [String: Any] {

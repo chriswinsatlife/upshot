@@ -51,43 +51,114 @@ nonisolated enum SummaryModelClient {
         return answer
     }
 
+    private static let maximumModelListPages = 20
+
     @concurrent
     static func models(configuration: SummaryConfiguration) async throws -> [String] {
         guard configuration.canListModels, let baseURL = configuration.baseURL else { return [] }
         switch configuration.provider {
         case .anthropic:
-            let request = modelListRequest(baseURL.appending(path: "models").appending(queryItems: [.init(name: "limit", value: "1000")]), configuration)
-            let data = try await send(request, configuration: configuration)
-            return modelNames(in: data, provider: .anthropic)
+            return try await paginatedAnthropicModels(baseURL: baseURL, configuration: configuration)
         case .google:
-            let url = URL(string: "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000")!
-            let request = modelListRequest(url, configuration)
-            let data = try await send(request, configuration: configuration, useGoogleAPIKeyHeader: true)
-            return modelNames(in: data, provider: .google)
+            return try await paginatedGoogleModels(configuration: configuration)
         case .cloudflare:
-            let request = modelListRequest(baseURL.deletingLastPathComponent().appending(path: "models/search").appending(queryItems: [
-                .init(name: "task", value: "Text Generation"), .init(name: "per_page", value: "1000")
-            ]), configuration)
-            let data = try await send(request, configuration: configuration)
-            return modelNames(in: data, provider: .cloudflare)
+            return try await paginatedCloudflareModels(baseURL: baseURL, configuration: configuration)
         case .ollama:
             let request = modelListRequest(baseURL.appending(path: "api/tags"), configuration)
             let data = try await send(request, configuration: configuration)
-            return modelNames(in: data, provider: .ollama)
+            return try parseModelNames(in: data, provider: .ollama, displayName: configuration.displayName)
         case .lmStudio:
             let nativeURL = baseURL.deletingLastPathComponent().appending(path: "api/v1/models")
-            if let data = try? await send(modelListRequest(nativeURL, configuration), configuration: configuration) {
-                let parsed = modelNames(in: data, provider: .lmStudio)
-                if !parsed.isEmpty { return parsed }
+            if let data = try? await send(modelListRequest(nativeURL, configuration), configuration: configuration),
+               let parsed = try? parseModelNames(in: data, provider: .lmStudio, displayName: configuration.displayName),
+               !parsed.isEmpty {
+                return parsed
             }
             let request = modelListRequest(baseURL.appending(path: "models"), configuration)
             let data = try await send(request, configuration: configuration)
-            return modelNames(in: data, provider: .lmStudio)
+            return try parseModelNames(in: data, provider: .lmStudio, displayName: configuration.displayName)
         default:
             let request = modelListRequest(baseURL.appending(path: "models"), configuration)
             let data = try await send(request, configuration: configuration)
-            return modelNames(in: data, provider: configuration.provider)
+            return try parseModelNames(in: data, provider: configuration.provider, displayName: configuration.displayName)
         }
+    }
+
+    @concurrent
+    private static func paginatedAnthropicModels(baseURL: URL, configuration: SummaryConfiguration) async throws -> [String] {
+        var collected: [[String: Any]] = []
+        var afterID: String?
+        var seenCursors: Set<String> = []
+        for _ in 0..<maximumModelListPages {
+            var queryItems = [URLQueryItem(name: "limit", value: "1000")]
+            if let afterID {
+                queryItems.append(URLQueryItem(name: "after_id", value: afterID))
+            }
+            let request = modelListRequest(baseURL.appending(path: "models").appending(queryItems: queryItems), configuration)
+            let data = try await send(request, configuration: configuration)
+            let object = try parseModelListEnvelope(data, displayName: configuration.displayName)
+            let items = try extractModelListItems(from: object, displayName: configuration.displayName)
+            collected.append(contentsOf: items)
+            let hasMore = object["has_more"] as? Bool ?? false
+            guard hasMore, let nextCursor = object["last_id"] as? String, !nextCursor.isEmpty, seenCursors.insert(nextCursor).inserted else {
+                break
+            }
+            afterID = nextCursor
+        }
+        return sortAndFilterModelItems(collected, provider: .anthropic)
+    }
+
+    @concurrent
+    private static func paginatedGoogleModels(configuration: SummaryConfiguration) async throws -> [String] {
+        var collected: [[String: Any]] = []
+        var pageToken: String?
+        var seenTokens: Set<String> = []
+        for _ in 0..<maximumModelListPages {
+            var components = URLComponents(string: "https://generativelanguage.googleapis.com/v1beta/models")!
+            var queryItems = [URLQueryItem(name: "pageSize", value: "1000")]
+            if let pageToken {
+                queryItems.append(URLQueryItem(name: "pageToken", value: pageToken))
+            }
+            components.queryItems = queryItems
+            let request = modelListRequest(components.url!, configuration)
+            let data = try await send(request, configuration: configuration, useGoogleAPIKeyHeader: true)
+            let object = try parseModelListEnvelope(data, displayName: configuration.displayName)
+            let items = try extractModelListItems(from: object, displayName: configuration.displayName)
+            collected.append(contentsOf: items)
+            guard let nextToken = object["nextPageToken"] as? String, !nextToken.isEmpty, seenTokens.insert(nextToken).inserted else {
+                break
+            }
+            pageToken = nextToken
+        }
+        return sortAndFilterModelItems(collected, provider: .google)
+    }
+
+    @concurrent
+    private static func paginatedCloudflareModels(baseURL: URL, configuration: SummaryConfiguration) async throws -> [String] {
+        var collected: [[String: Any]] = []
+        for page in 1...maximumModelListPages {
+            var queryItems = [
+                URLQueryItem(name: "task", value: "Text Generation"),
+                URLQueryItem(name: "per_page", value: "1000"),
+            ]
+            if page > 1 {
+                queryItems.append(URLQueryItem(name: "page", value: String(page)))
+            }
+            let request = modelListRequest(
+                baseURL.deletingLastPathComponent().appending(path: "models/search").appending(queryItems: queryItems),
+                configuration
+            )
+            let data = try await send(request, configuration: configuration)
+            let object = try parseModelListEnvelope(data, displayName: configuration.displayName)
+            let items = try extractModelListItems(from: object, displayName: configuration.displayName)
+            collected.append(contentsOf: items)
+            let resultInfo = object["result_info"] as? [String: Any]
+            let totalPages = resultInfo?["total_pages"] as? Int ?? 1
+            guard page < totalPages, !items.isEmpty else {
+                break
+            }
+        }
+        return sortAndFilterModelItems(collected, provider: .cloudflare)
     }
 
     @concurrent
@@ -270,8 +341,32 @@ nonisolated enum SummaryModelClient {
     }
 
     static func modelNames(in data: Data, provider: SummaryProvider) -> [String] {
-        guard let object = jsonObject(data) as? [String: Any] else { return [] }
-        let items = (object["data"] ?? object["models"] ?? object["result"]) as? [[String: Any]] ?? []
+        (try? parseModelNames(in: data, provider: provider, displayName: provider.title)) ?? []
+    }
+
+    static func parseModelNames(in data: Data, provider: SummaryProvider, displayName: String) throws -> [String] {
+        let object = try parseModelListEnvelope(data, displayName: displayName)
+        let items = try extractModelListItems(from: object, displayName: displayName)
+        return sortAndFilterModelItems(items, provider: provider)
+    }
+
+    private static func parseModelListEnvelope(_ data: Data, displayName: String) throws -> [String: Any] {
+        guard let object = jsonObject(data) as? [String: Any] else {
+            throw SummaryModelError.failed(displayName, "The model list could not be read.")
+        }
+        return object
+    }
+
+    private static func extractModelListItems(from object: [String: Any], displayName: String) throws -> [[String: Any]] {
+        for key in ["data", "models", "result"] {
+            if let items = object[key] as? [[String: Any]] {
+                return items
+            }
+        }
+        throw SummaryModelError.failed(displayName, "The model list could not be read.")
+    }
+
+    private static func sortAndFilterModelItems(_ items: [[String: Any]], provider: SummaryProvider) -> [String] {
         var bestByName: [String: ParsedModel] = [:]
 
         for (index, item) in items.enumerated() {
@@ -339,17 +434,20 @@ nonisolated enum SummaryModelClient {
         guard let raw else { return nil }
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
-        return trimmed.hasPrefix("models/") ? String(trimmed.dropFirst("models/".count)) : trimmed
+        if provider == .google, trimmed.hasPrefix("models/") {
+            return String(trimmed.dropFirst("models/".count))
+        }
+        return trimmed
     }
 
     private static func isSelectableModel(_ name: String, item: [String: Any], provider: SummaryProvider) -> Bool {
-        if provider == .openAI, isFineTunedModel(name) {
+        if (provider == .openAI || provider == .custom), isFineTunedModel(name) {
             return false
         }
         if provider == .vercel, let type = item["type"] as? String, type != "language" {
             return false
         }
-        if provider == .lmStudio, let type = item["type"] as? String, type == "embeddings" || type == "embedding" {
+        if provider == .lmStudio, let type = item["type"] as? String, type != "llm" && type != "vlm" {
             return false
         }
         if provider == .google,
@@ -415,7 +513,7 @@ nonisolated enum SummaryModelClient {
     }
 
     private static let excludedNameParts = [
-        "muse", "embed", "whisper", "tts", "transcribe", "realtime", "audio", "image", "dall-e", "moderation",
+        "embed", "whisper", "tts", "transcribe", "realtime", "audio", "image", "dall-e", "moderation",
         "babbage", "davinci", "text-curie", "text-ada", "sora", "veo", "imagen", "lyria", "rerank", "guard", "aqa",
         "robotics", "computer-use", "-live", "batch", "decision", "deep-research", "search-api", "codex",
         "banana", "antigravity", "genie", "turbo-instruct", "-healthcare", "code-davinci", "code-cushman",

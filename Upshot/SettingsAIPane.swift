@@ -3,18 +3,23 @@ import SwiftUI
 struct SettingsAIPane: View {
     @State private var store = SummarySettingsStore.shared
     @State private var transientStatusByProvider: [SummaryProvider: SettingsConnectionStatus] = [:]
-    @State private var verificationTask: Task<Void, Never>?
-    @State private var verificationProvider: SummaryProvider?
+    @State private var verificationTasks: [SummaryProvider: Task<Void, Never>] = [:]
+    @State private var verificationGenerationByProvider: [SummaryProvider: Int] = [:]
     @State private var manualRefreshTask: Task<Void, Never>?
     @State private var modelRefreshGeneration = 0
     @State private var isRefreshingModels = false
     @State private var modelFetchError: String?
     @State private var keyRevealed = false
     @State private var usingCustomModelForProvider: Set<SummaryProvider> = []
+    @FocusState private var focusedField: FocusedField?
 
-    private static let maximumMenuModels = 80
+    private enum FocusedField: Hashable {
+        case apiKey(SummaryProvider, Bool)
+        case customModel(SummaryProvider)
+    }
 
     private enum ModelMenuSelection: Hashable {
+        case empty
         case model(String)
         case custom
     }
@@ -43,6 +48,7 @@ struct SettingsAIPane: View {
         }
         .motion(value: store.provider)
         .onAppear(perform: handleAppear)
+        .onDisappear(perform: cancelPendingTasks)
         .onChange(of: store.provider) { _, newProvider in
             providerDidChange(to: newProvider)
         }
@@ -50,13 +56,10 @@ struct SettingsAIPane: View {
             guard let oldValue, let newValue,
                   oldValue.provider == newValue.provider,
                   oldValue.fingerprint != newValue.fingerprint else { return }
-            if verificationProvider == newValue.provider {
-                verificationTask?.cancel()
-            }
-            transientStatusByProvider.removeValue(forKey: newValue.provider)
+            cancelVerification(for: newValue.provider)
             modelFetchError = nil
         }
-        .task(id: store.configuration.flatMap { $0.canListModels ? $0.modelListIdentity : nil }) {
+        .task(id: store.configuration.flatMap { $0.canAutoListModels ? $0.modelListIdentity : nil }) {
             await loadModels(force: false)
         }
     }
@@ -89,10 +92,11 @@ struct SettingsAIPane: View {
     }
 
     private func modelPickerRow(_ provider: SummaryProvider) -> some View {
-        let menuModels = menuModels(for: provider)
+        let menuModels = store.selectableModels(for: provider)
         let curatedSet = Set(provider.curatedModels)
         let recommended = menuModels.filter { curatedSet.contains($0) }
         let discovered = menuModels.filter { !curatedSet.contains($0) }
+        let currentModel = store.model(for: provider).trimmingCharacters(in: .whitespacesAndNewlines)
 
         return InterfaceRow("Model") {
             if menuModels.isEmpty {
@@ -101,6 +105,10 @@ struct SettingsAIPane: View {
                     .foregroundStyle(Palette.secondaryLabel)
             } else {
                 Picker("Model", selection: modelMenuSelection(for: provider, menuModels: menuModels)) {
+                    if currentModel.isEmpty, !usingCustomModelForProvider.contains(provider) {
+                        Text("Select a model…").tag(ModelMenuSelection.empty)
+                        Divider()
+                    }
                     if !recommended.isEmpty {
                         ForEach(recommended, id: \.self) { name in
                             Text(name).tag(ModelMenuSelection.model(name))
@@ -126,7 +134,8 @@ struct SettingsAIPane: View {
     }
 
     private func refreshModelsButton(for provider: SummaryProvider) -> some View {
-        let canRefresh = store.configuration(for: provider).canListModels && !isRefreshingModels
+        let config = store.configuration(for: provider)
+        let canRefresh = config.canListModels && !isRefreshingModels && !(provider == .custom && store.customKeyOriginMismatch)
         return Button {
             manualRefreshTask?.cancel()
             manualRefreshTask = Task { await loadModels(force: true) }
@@ -149,23 +158,28 @@ struct SettingsAIPane: View {
     }
 
     private func customModelRow(_ provider: SummaryProvider) -> some View {
-        InterfaceTextFieldRow(
-            "Model ID",
-            prompt: customModelPrompt(for: provider),
-            fieldWidth: 260,
-            text: modelBinding(provider)
-        )
+        InterfaceRow("Model ID") {
+            TextField("", text: customModelBinding(provider), prompt: Text(customModelPrompt(for: provider)))
+                .labelsHidden()
+                .font(.dsBody)
+                .multilineTextAlignment(.leading)
+                .interfaceFieldChrome()
+                .frame(width: 260)
+                .focused($focusedField, equals: .customModel(provider))
+                .accessibilityLabel("Model ID")
+        }
         .id("custom-model-\(provider.rawValue)")
     }
 
     private func connectionSection(_ provider: SummaryProvider) -> some View {
         let status = effectiveStatus(for: provider)
         let config = store.configuration(for: provider)
+        let hasOriginMismatch = provider == .custom && store.customKeyOriginMismatch
 
         return InterfaceSection(
             provider.title,
-            footer: connectionFooter(for: provider, status: status, config: config),
-            footerIsCritical: status.failureMessage != nil
+            footer: connectionFooter(for: provider, status: status, config: config, hasOriginMismatch: hasOriginMismatch),
+            footerIsCritical: status.failureMessage != nil || store.keychainSaveFailure != nil || hasOriginMismatch
         ) {
             if provider == .cloudflare {
                 stackedFieldRow("Account ID", prompt: "Cloudflare account ID", text: $store.accountID)
@@ -173,10 +187,20 @@ struct SettingsAIPane: View {
 
             if provider == .custom {
                 stackedFieldRow("Server URL", prompt: "http://localhost:8000/v1", text: $store.serverAddress)
+                if hasOriginMismatch {
+                    InterfaceRow("Server changed") {
+                        Button("Use Saved Key Here") {
+                            store.authorizeCustomKeyForCurrentOrigin()
+                        }
+                        Button("Clear Key", role: .destructive) {
+                            removeKey(for: .custom)
+                        }
+                    }
+                }
             }
 
             if provider.acceptsAPIKey {
-                apiKeyRow(provider, status: status, config: config)
+                apiKeyRow(provider, status: status, config: config, hasOriginMismatch: hasOriginMismatch)
             } else {
                 localServerRow(provider, status: status, config: config)
             }
@@ -197,21 +221,37 @@ struct SettingsAIPane: View {
         .padding(.bottom, Space.xs)
     }
 
-    private func apiKeyRow(_ provider: SummaryProvider, status: SettingsConnectionStatus, config: SummaryConfiguration) -> some View {
+    private func apiKeyRow(
+        _ provider: SummaryProvider,
+        status: SettingsConnectionStatus,
+        config: SummaryConfiguration,
+        hasOriginMismatch: Bool
+    ) -> some View {
         VStack(alignment: .leading, spacing: Space.s) {
             InterfaceRow("API Key") {
-                SettingsConnectionStatusLabel(status: status, isConfigured: config.isComplete)
+                SettingsConnectionStatusLabel(status: status, isConfigured: config.isComplete && !hasOriginMismatch)
                     .motion(.morphQuick, value: status)
                 Button("Verify") { verify(provider) }
-                    .disabled(!config.isComplete || status == .checking)
-                Button(keyRevealed ? "Hide" : "Show") { keyRevealed.toggle() }
-                    .disabled(store.apiKey(for: provider).isEmpty)
+                    .disabled(!config.isComplete || status == .checking || hasOriginMismatch)
+                Button(keyRevealed ? "Hide" : "Show") {
+                    let wasFocused = focusedField == .apiKey(provider, keyRevealed)
+                    keyRevealed.toggle()
+                    if wasFocused {
+                        let nextRevealed = keyRevealed
+                        Task { @MainActor in
+                            focusedField = .apiKey(provider, nextRevealed)
+                        }
+                    }
+                }
+                .disabled(store.apiKey(for: provider).isEmpty)
             }
             Group {
                 if keyRevealed {
                     TextField("", text: apiKeyBinding(provider), prompt: apiKeyPrompt(provider))
+                        .focused($focusedField, equals: .apiKey(provider, true))
                 } else {
                     SecureField("", text: apiKeyBinding(provider), prompt: apiKeyPrompt(provider))
+                        .focused($focusedField, equals: .apiKey(provider, false))
                 }
             }
             .labelsHidden()
@@ -311,8 +351,16 @@ struct SettingsAIPane: View {
     private func connectionFooter(
         for provider: SummaryProvider,
         status: SettingsConnectionStatus,
-        config: SummaryConfiguration
+        config: SummaryConfiguration,
+        hasOriginMismatch: Bool
     ) -> String? {
+        if let keychainFailure = store.keychainSaveFailure {
+            return keychainFailure
+        }
+        if hasOriginMismatch {
+            let destination = config.displayName
+            return "The saved API key belongs to another server and is not sent to \(destination). Confirm reuse or clear the key."
+        }
         if let failure = status.failureMessage {
             return failure
         }
@@ -333,12 +381,8 @@ struct SettingsAIPane: View {
         return store.isVerified(for: provider) ? .connected : .unchecked
     }
 
-    private func menuModels(for provider: SummaryProvider) -> [String] {
-        Array(store.selectableModels(for: provider).prefix(Self.maximumMenuModels))
-    }
-
     private func showsCustomModelField(for provider: SummaryProvider) -> Bool {
-        let menuModels = menuModels(for: provider)
+        let menuModels = store.selectableModels(for: provider)
         if menuModels.isEmpty { return true }
         if usingCustomModelForProvider.contains(provider) { return true }
         let current = store.model(for: provider).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -352,22 +396,28 @@ struct SettingsAIPane: View {
                     return .custom
                 }
                 let current = store.model(for: provider).trimmingCharacters(in: .whitespacesAndNewlines)
+                if current.isEmpty {
+                    return .empty
+                }
                 if menuModels.contains(current) {
                     return .model(current)
-                }
-                if current.isEmpty, let first = menuModels.first {
-                    return .model(first)
                 }
                 return .custom
             },
             set: { selection in
                 switch selection {
+                case .empty:
+                    usingCustomModelForProvider.remove(provider)
+                    store.setModel("", for: provider)
                 case .model(let name):
                     usingCustomModelForProvider.remove(provider)
                     store.setModel(name, for: provider)
                     store.lastFailure = nil
                 case .custom:
                     usingCustomModelForProvider.insert(provider)
+                    Task { @MainActor in
+                        focusedField = .customModel(provider)
+                    }
                 }
             }
         )
@@ -385,10 +435,11 @@ struct SettingsAIPane: View {
         Text(provider.requiresAPIKey ? "Paste API key" : "Optional")
     }
 
-    private func modelBinding(_ provider: SummaryProvider) -> Binding<String> {
+    private func customModelBinding(_ provider: SummaryProvider) -> Binding<String> {
         Binding(
             get: { store.model(for: provider) },
             set: {
+                usingCustomModelForProvider.insert(provider)
                 store.setModel($0, for: provider)
                 store.lastFailure = nil
             }
@@ -403,10 +454,7 @@ struct SettingsAIPane: View {
                 let next = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
                 store.setAPIKey(newValue, for: provider)
                 if next != previous {
-                    if verificationProvider == provider {
-                        verificationTask?.cancel()
-                    }
-                    transientStatusByProvider.removeValue(forKey: provider)
+                    cancelVerification(for: provider)
                     modelFetchError = nil
                     store.lastFailure = nil
                 }
@@ -418,34 +466,75 @@ struct SettingsAIPane: View {
         keyRevealed = false
         modelFetchError = nil
         manualRefreshTask?.cancel()
+        manualRefreshTask = nil
         modelRefreshGeneration += 1
         isRefreshingModels = false
-        if let provider, store.model(for: provider).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+        if let provider,
+           store.model(for: provider).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+           !usingCustomModelForProvider.contains(provider),
            let first = store.selectableModels(for: provider).first {
             store.setModel(first, for: provider)
         }
     }
 
+    private func cancelVerification(for provider: SummaryProvider) {
+        verificationTasks[provider]?.cancel()
+        verificationTasks.removeValue(forKey: provider)
+        verificationGenerationByProvider[provider, default: 0] += 1
+        transientStatusByProvider.removeValue(forKey: provider)
+    }
+
+    private func cancelPendingTasks() {
+        for task in verificationTasks.values {
+            task.cancel()
+        }
+        verificationTasks.removeAll()
+        for provider in transientStatusByProvider.keys {
+            if transientStatusByProvider[provider] == .checking {
+                transientStatusByProvider.removeValue(forKey: provider)
+            }
+        }
+        manualRefreshTask?.cancel()
+        manualRefreshTask = nil
+        modelRefreshGeneration += 1
+        isRefreshingModels = false
+    }
+
     private func verify(_ provider: SummaryProvider) {
+        if provider == .custom && store.customKeyOriginMismatch { return }
         let configuration = store.configuration(for: provider)
         guard configuration.isComplete else { return }
-        verificationTask?.cancel()
-        verificationProvider = provider
+        verificationTasks[provider]?.cancel()
+        let generation = verificationGenerationByProvider[provider, default: 0] + 1
+        verificationGenerationByProvider[provider] = generation
         transientStatusByProvider[provider] = .checking
-        verificationTask = Task {
+        verificationTasks[provider] = Task {
+            defer {
+                if verificationGenerationByProvider[provider] == generation {
+                    verificationTasks.removeValue(forKey: provider)
+                }
+            }
             do {
                 try await RecordingSummaryWriter.verify(configuration: configuration)
                 try Task.checkCancellation()
-                guard store.configuration(for: provider).credentialFingerprint == configuration.credentialFingerprint else { return }
+                guard verificationGenerationByProvider[provider] == generation,
+                      store.configuration(for: provider) == configuration else {
+                    return
+                }
                 store.markVerified(for: configuration)
                 transientStatusByProvider.removeValue(forKey: provider)
                 store.lastFailure = nil
             } catch is CancellationError {
                 return
             } catch {
-                guard !Task.isCancelled else { return }
-                guard store.configuration(for: provider).credentialFingerprint == configuration.credentialFingerprint else { return }
-                store.clearVerification(for: provider)
+                guard !Task.isCancelled,
+                      verificationGenerationByProvider[provider] == generation,
+                      store.configuration(for: provider) == configuration else {
+                    return
+                }
+                if case SummaryModelError.rejectedKey = error {
+                    store.clearVerification(for: provider)
+                }
                 transientStatusByProvider[provider] = .failed(error.localizedDescription)
             }
             AppLog.event("settings", "summary_provider_verified", fields: [
@@ -456,11 +545,8 @@ struct SettingsAIPane: View {
     }
 
     private func removeKey(for provider: SummaryProvider) {
-        if verificationProvider == provider {
-            verificationTask?.cancel()
-        }
+        cancelVerification(for: provider)
         store.removeAPIKey(for: provider)
-        transientStatusByProvider.removeValue(forKey: provider)
         if store.provider == provider {
             modelFetchError = nil
         }
@@ -472,7 +558,8 @@ struct SettingsAIPane: View {
         modelFetchError = nil
         guard !UpshotStorage.isRenderingStates,
               let configuration = store.configuration,
-              configuration.canListModels else {
+              configuration.canListModels,
+              !(configuration.provider == .custom && store.customKeyOriginMismatch) else {
             isRefreshingModels = false
             return
         }
@@ -493,22 +580,23 @@ struct SettingsAIPane: View {
                 return
             }
             if !names.isEmpty {
-                store.setCachedModels(names, for: configuration.provider)
+                store.setCachedModels(names, for: configuration)
                 if store.model(for: configuration.provider).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                    !usingCustomModelForProvider.contains(configuration.provider),
                    let first = names.first {
                     store.setModel(first, for: configuration.provider)
                 }
-            } else if force {
-                modelFetchError = "\(configuration.displayName) returned no text models."
+            } else {
+                store.clearCachedModels(for: configuration.provider)
+                let suffix = configuration.provider.curatedModels.isEmpty ? "" : " Showing default models."
+                modelFetchError = "\(configuration.displayName) returned no text models.\(suffix)"
             }
         } catch is CancellationError {
             return
         } catch {
             guard !Task.isCancelled, generation == modelRefreshGeneration else { return }
-            if force {
-                modelFetchError = "Could not load models from \(configuration.displayName). \(error.localizedDescription)"
-            }
+            let suffix = configuration.provider.curatedModels.isEmpty ? "" : " Showing default models."
+            modelFetchError = "Could not load models from \(configuration.displayName). \(error.localizedDescription)\(suffix)"
             AppLog.event("settings", "summary_models_not_listed", fields: [
                 "provider": configuration.provider.rawValue,
                 "error": AppLog.error(error)
@@ -520,7 +608,7 @@ struct SettingsAIPane: View {
         guard UpshotStorage.isRenderingStates else { return }
         if let provider = store.provider {
             if StateRenderer.scenario.contains("connected") {
-                transientStatusByProvider[provider] = .connected
+                transientStatusByProvider.removeValue(forKey: provider)
             } else if StateRenderer.scenario.contains("rejected") {
                 transientStatusByProvider[provider] = .failed("\(provider.title) rejected the API key.")
             } else {

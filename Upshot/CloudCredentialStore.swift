@@ -26,16 +26,21 @@ final class CloudCredentialStore {
     var uploadToken: String {
         get { _uploadToken }
         set {
-            _uploadToken = newValue
-            KeychainPasswordStore.setPassword(newValue, for: Keys.uploadToken)
+            let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard trimmed != _uploadToken else { return }
+            if KeychainPasswordStore.setPassword(trimmed, for: Keys.uploadToken) {
+                _uploadToken = trimmed
+            }
         }
     }
 
     var workerURL: String {
         get { _workerURL }
         set {
-            _workerURL = newValue
-            defaults.set(newValue, forKey: Keys.workerURL)
+            let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard trimmed != _workerURL else { return }
+            _workerURL = trimmed
+            defaults.set(trimmed, forKey: Keys.workerURL)
         }
     }
 

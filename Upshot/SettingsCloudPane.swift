@@ -8,6 +8,8 @@ struct CloudSettingsPane: View {
     @State private var uploadToken = ""
 
     @State private var workerStatus: SettingsConnectionStatus = .unchecked
+    @State private var verificationTask: Task<Void, Never>?
+    @State private var verificationGeneration = 0
     @State private var isLoading = true
     @State private var tokenRevealed = false
     @State private var tokenCopied = false
@@ -63,10 +65,13 @@ struct CloudSettingsPane: View {
             loadFromStore()
             Task { focusedCredentialField = nil }
         }
+        .onDisappear {
+            cancelVerification()
+        }
         .task {
             guard !UpshotStorage.isRenderingStates else { return }
             if isWorkerConfigured {
-                await testWorkerConnection()
+                startVerification()
             }
         }
     }
@@ -100,7 +105,7 @@ struct CloudSettingsPane: View {
             .interfaceFieldChrome()
             .focused($focusedCredentialField, equals: .uploadToken)
             .accessibilityLabel("Upload Token")
-            .onChange(of: uploadToken) { fieldDidChange() }
+            .onChange(of: uploadToken) { tokenDidChange() }
         }
         .padding(.bottom, Space.xs)
     }
@@ -111,7 +116,7 @@ struct CloudSettingsPane: View {
                 SettingsConnectionStatusLabel(status: workerStatus, isConfigured: isWorkerConfigured)
                     .motion(.morphQuick, value: workerStatus)
                 Button("Verify") {
-                    Task { await testWorkerConnection() }
+                    startVerification()
                 }
                 .disabled(!isWorkerConfigured || workerStatus == .checking)
             }
@@ -129,7 +134,7 @@ struct CloudSettingsPane: View {
                     if cleaned != newValue {
                         workerURL = cleaned
                     }
-                    fieldDidChange()
+                    workerURLDidChange()
                 }
         }
         .padding(.bottom, Space.xs)
@@ -140,9 +145,10 @@ struct CloudSettingsPane: View {
             let populated = StateRenderer.scenario.contains("configured")
                 || StateRenderer.scenario.contains("connected")
                 || StateRenderer.scenario.contains("failed")
+                || StateRenderer.scenario.contains("update")
             workerURL = populated ? "https://uploads.example.com" : ""
             uploadToken = populated ? String(repeating: "0", count: 64) : ""
-            workerStatus = StateRenderer.scenario.contains("connected")
+            workerStatus = StateRenderer.scenario.contains("connected") || StateRenderer.scenario.contains("update")
                 ? .connected
                 : StateRenderer.scenario.contains("failed")
                     ? .failed("Could not connect to the worker.")
@@ -173,30 +179,69 @@ struct CloudSettingsPane: View {
         }
     }
 
-    private func fieldDidChange() {
+    private func workerURLDidChange() {
         guard !UpshotStorage.isRenderingStates, !isLoading else { return }
+        let normalized = workerURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard normalized != store.workerURL else { return }
+        cancelVerification()
         workerStatus = .unchecked
         deployedWorkerVersion = nil
-        saveSettings()
+        store.workerURL = normalized
     }
 
-    private func saveSettings() {
-        store.workerURL = workerURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        store.uploadToken = uploadToken.trimmingCharacters(in: .whitespacesAndNewlines)
+    private func tokenDidChange() {
+        guard !UpshotStorage.isRenderingStates, !isLoading else { return }
+        let normalized = uploadToken.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard normalized != store.uploadToken else { return }
+        cancelVerification()
+        workerStatus = .unchecked
+        deployedWorkerVersion = nil
+        store.uploadToken = normalized
     }
 
-    private func testWorkerConnection() async {
-        saveSettings()
+    private func cancelVerification() {
+        verificationTask?.cancel()
+        verificationTask = nil
+        verificationGeneration += 1
+        if workerStatus == .checking {
+            workerStatus = .unchecked
+        }
+    }
+
+    private func startVerification() {
+        let normalizedURL = workerURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalizedToken = uploadToken.trimmingCharacters(in: .whitespacesAndNewlines)
+        if normalizedURL != store.workerURL {
+            store.workerURL = normalizedURL
+        }
+        if normalizedToken != store.uploadToken {
+            store.uploadToken = normalizedToken
+        }
+
+        verificationTask?.cancel()
+        verificationGeneration += 1
+        let generation = verificationGeneration
         workerStatus = .checking
 
-        let raw = workerURL
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        verificationTask = Task {
+            await testWorkerConnection(generation: generation, rawURL: normalizedURL, token: normalizedToken)
+        }
+    }
+
+    private func isCurrentVerification(_ generation: Int, rawURL: String, token: String) -> Bool {
+        !Task.isCancelled
+            && verificationGeneration == generation
+            && workerURL.trimmingCharacters(in: .whitespacesAndNewlines) == rawURL
+            && uploadToken.trimmingCharacters(in: .whitespacesAndNewlines) == token
+    }
+
+    private func testWorkerConnection(generation: Int, rawURL: String, token: String) async {
+        let raw = rawURL.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         let base = raw.lowercased().hasPrefix("http") ? raw : "https://\(raw)"
-        let token = uploadToken.trimmingCharacters(in: .whitespacesAndNewlines)
 
         guard let setupURL = URL(string: "\(base)/api/setup"),
               let pingURL = URL(string: "\(base)/api/ping") else {
+            guard isCurrentVerification(generation, rawURL: rawURL, token: token) else { return }
             workerStatus = .failed("Invalid URL")
             return
         }
@@ -208,6 +253,7 @@ struct CloudSettingsPane: View {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
 
             let (_, response) = try await URLSession.shared.data(for: request)
+            guard isCurrentVerification(generation, rawURL: rawURL, token: token) else { return }
             if let http = response as? HTTPURLResponse {
                 switch http.statusCode {
                 case 200, 404:
@@ -220,7 +266,10 @@ struct CloudSettingsPane: View {
                     return
                 }
             }
+        } catch is CancellationError {
+            return
         } catch {
+            guard isCurrentVerification(generation, rawURL: rawURL, token: token) else { return }
             workerStatus = .failed(error.localizedDescription)
             return
         }
@@ -232,6 +281,7 @@ struct CloudSettingsPane: View {
 
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
+            guard isCurrentVerification(generation, rawURL: rawURL, token: token) else { return }
             guard let http = response as? HTTPURLResponse else {
                 workerStatus = .failed("No response")
                 return
@@ -239,20 +289,27 @@ struct CloudSettingsPane: View {
 
             switch http.statusCode {
             case 200:
+                guard let ping = Self.decodePing(from: data), ping.ok == true else {
+                    workerStatus = .failed("Unexpected response from worker")
+                    return
+                }
                 workerStatus = .connected
-                deployedWorkerVersion = Self.decodeVersion(from: data)
-                await fetchLatestWorkerInfo()
+                deployedWorkerVersion = ping.version
+                await fetchLatestWorkerInfo(generation: generation, rawURL: rawURL, token: token)
             case 401, 403:
                 workerStatus = .failed("Invalid token")
             default:
                 workerStatus = .failed("HTTP \(http.statusCode)")
             }
+        } catch is CancellationError {
+            return
         } catch {
+            guard isCurrentVerification(generation, rawURL: rawURL, token: token) else { return }
             workerStatus = .failed(error.localizedDescription)
         }
     }
 
-    private func fetchLatestWorkerInfo() async {
+    private func fetchLatestWorkerInfo(generation: Int, rawURL: String, token: String) async {
         guard let url = URL(string: Self.versionManifestURL) else { return }
 
         var request = URLRequest(url: url)
@@ -261,6 +318,7 @@ struct CloudSettingsPane: View {
 
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
+            guard isCurrentVerification(generation, rawURL: rawURL, token: token) else { return }
             guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { return }
             let manifest = try JSONDecoder().decode(WorkerVersionManifest.self, from: data)
             latestWorkerVersion = manifest.version
@@ -269,9 +327,13 @@ struct CloudSettingsPane: View {
         }
     }
 
-    private static func decodeVersion(from data: Data) -> String? {
-        struct PingResponse: Decodable { let version: String? }
-        return (try? JSONDecoder().decode(PingResponse.self, from: data))?.version
+    private struct PingResponse: Decodable {
+        let ok: Bool?
+        let version: String?
+    }
+
+    private static func decodePing(from data: Data) -> PingResponse? {
+        try? JSONDecoder().decode(PingResponse.self, from: data)
     }
 
     private static func isVersion(_ lhs: String, olderThan rhs: String) -> Bool {

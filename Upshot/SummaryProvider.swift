@@ -88,16 +88,16 @@ nonisolated enum SummaryProvider: String, CaseIterable, Identifiable, Sendable {
                 "openai/gpt-6-luna",
                 "openai/gpt-6.1-terra",
                 "google/gemini-3.8-flash",
-                "anthropic/claude-haiku-5-5",
-                "anthropic/claude-sonnet-5-5",
+                "anthropic/claude-haiku-5.5",
+                "anthropic/claude-sonnet-5.5",
             ]
         case .openRouter:
             [
                 "openai/gpt-6-luna",
                 "google/gemini-3.8-flash",
-                "anthropic/claude-haiku-5-5",
+                "anthropic/claude-haiku-5.5",
                 "openai/gpt-6.1-terra",
-                "anthropic/claude-sonnet-5-5",
+                "anthropic/claude-sonnet-5.5",
             ]
         case .appleIntelligence, .ollama, .lmStudio, .custom:
             []
@@ -135,6 +135,10 @@ nonisolated struct SummaryConfiguration: Equatable, Sendable {
         provider.usesModelName && baseURL != nil && (provider.listsModelsWithoutAPIKey || !apiKey.isEmpty)
     }
 
+    var canAutoListModels: Bool {
+        canListModels && provider != .custom
+    }
+
     var displayName: String {
         provider == .custom ? baseURL?.host() ?? provider.title : provider.title
     }
@@ -146,11 +150,23 @@ nonisolated struct SummaryConfiguration: Equatable, Sendable {
     }
 
     var modelListIdentity: String {
-        [provider.rawValue, apiKey, accountID, baseURL?.absoluteString ?? ""].joined(separator: "\n")
+        credentialFingerprint
+    }
+
+    var normalizedServerOrigin: String? {
+        guard let baseURL, let scheme = baseURL.scheme?.lowercased(), let host = baseURL.host()?.lowercased() else {
+            return nil
+        }
+        if let port = baseURL.port {
+            return "\(scheme)://\(host):\(port)"
+        }
+        return "\(scheme)://\(host)"
     }
 
     var credentialFingerprint: String {
-        let material = [provider.rawValue, apiKey, accountID, baseURL?.absoluteString ?? ""].joined(separator: "\n")
+        let scopedAccount = provider == .cloudflare ? accountID : ""
+        let scopedBaseURL = baseURL?.absoluteString ?? ""
+        let material = [provider.rawValue, apiKey, scopedAccount, scopedBaseURL].joined(separator: "\n")
         let digest = SHA256.hash(data: Data(material.utf8))
         return digest.map { String(format: "%02x", $0) }.joined()
     }
@@ -183,6 +199,7 @@ nonisolated struct SummaryConfiguration: Equatable, Sendable {
               ["http", "https"].contains(components.scheme?.lowercased() ?? ""),
               components.host?.isEmpty == false else { return nil }
         var path = components.path
+        while path.hasSuffix("/") { path.removeLast() }
         if path.hasSuffix("/chat/completions") { path.removeLast("/chat/completions".count) }
         while path.hasSuffix("/") { path.removeLast() }
         components.path = path.isEmpty ? "/v1" : path

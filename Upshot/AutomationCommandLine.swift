@@ -303,7 +303,7 @@ nonisolated enum AutomationCommandLine {
     Selection: selection toggle-crosshair|toggle-magnifier
     Desktop:   desktop toggle-icons
     Library:   library open|screenshots|recordings|list|latest|search|filters|similar|metadata|sync-markdown|restore-last|folder|history|copy-text|detect-codes
-    Settings:  settings general|screenshots|video|overlay|mcp|cloud|about
+    Settings:  settings general|screenshots|video|overlay|cloud|ai|mcp|about
 
     Capture & Recording Options:
       --output FILE|-   Write a capture to a PNG file (UTF-8 for text), or "-" for stdout.

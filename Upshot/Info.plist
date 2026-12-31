@@ -45,7 +45,7 @@
 	<key>NSInputMonitoringUsageDescription</key>
 	<string>Upshot needs input monitoring permission to show key press captions while recording.</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>Upshot connects to the summary server entered in Cloud settings.</string>
+	<string>Upshot connects to the AI server entered in AI settings.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Upshot captures your microphone so recordings can include narration.</string>
 	<key>NSQuitAlwaysKeepsWindows</key>

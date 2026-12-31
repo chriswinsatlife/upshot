@@ -18,7 +18,7 @@ enum StateRenderSupplementalCatalog {
             SettingsNavigation.shared.prepareRenderState(selectedTab: .general, searchText: "record")
             return AnyView(SettingsView())
         }
-        for variant in ["configured", "connected", "failed"] {
+        for variant in ["configured", "connected", "failed", "update"] {
             add("settings-cloud-\(variant)", "SettingsCloudPane", "struct CloudSettingsPane", 1000, 1000) {
                 SettingsNavigation.shared.prepareRenderState(selectedTab: .cloud)
                 return AnyView(SettingsView())

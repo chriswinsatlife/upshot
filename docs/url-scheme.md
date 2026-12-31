@@ -65,6 +65,7 @@ Omitting `path` opens the latest matching capture from history. Paths may begin 
 - `upshot://settings/overlay`
 - `upshot://settings/mcp`
 - `upshot://settings/cloud`
+- `upshot://settings/ai`
 - `upshot://settings/about`
 
 ## Confirmation

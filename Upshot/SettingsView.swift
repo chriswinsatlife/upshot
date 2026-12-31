@@ -265,14 +265,44 @@ struct SettingsSearchEntry: Identifiable, Equatable {
     var id: String { "\(tab.rawValue).\(title)" }
 
     static func matching(_ query: String) -> [SettingsSearchEntry] {
-        let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let words = trimmed.split(whereSeparator: \.isWhitespace).map(String.init)
         guard !words.isEmpty else { return [] }
-        return allEntries.filter { entry in
+        let matched = allEntries.filter { entry in
             let searchable = "\(entry.title) \(entry.tab.title) \(entry.keywords)"
             return words.allSatisfy { word in
                 searchable.range(of: word, options: [.caseInsensitive, .diacriticInsensitive]) != nil
             }
         }
+        return matched.sorted { lhs, rhs in
+            let leftRank = matchRank(lhs, query: trimmed)
+            let rightRank = matchRank(rhs, query: trimmed)
+            if leftRank != rightRank {
+                return leftRank < rightRank
+            }
+            return false
+        }
+    }
+
+    private static func matchRank(_ entry: SettingsSearchEntry, query: String) -> Int {
+        let options: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
+        if entry.tab.title.compare(query, options: options) == .orderedSame
+            || entry.title.compare(query, options: options) == .orderedSame {
+            return 0
+        }
+        if entry.title.range(of: query, options: [options, .anchored]) != nil
+            || entry.tab.title.range(of: query, options: [options, .anchored]) != nil {
+            return 1
+        }
+        let tokens = "\(entry.title) \(entry.tab.title) \(entry.keywords)"
+            .split { !$0.isLetter && !$0.isNumber }
+        if tokens.contains(where: { $0.compare(query, options: options) == .orderedSame }) {
+            return 2
+        }
+        if tokens.contains(where: { $0.range(of: query, options: [options, .anchored]) != nil }) {
+            return 3
+        }
+        return 4
     }
 
     static let allEntries: [SettingsSearchEntry] = paneEntries + shortcutEntries
@@ -291,6 +321,7 @@ struct SettingsSearchEntry: Identifiable, Equatable {
         SettingsSearchEntry(title: "Microphone", tab: .general, keywords: "permission privacy access allow"),
         SettingsSearchEntry(title: "Camera", tab: .general, keywords: "permission privacy access allow"),
         SettingsSearchEntry(title: "Position", tab: .quickAccess, keywords: "overlay screen edge"),
+        SettingsSearchEntry(title: "Move to active screen", tab: .quickAccess, keywords: "overlay display monitor"),
         SettingsSearchEntry(title: "Overlay size", tab: .quickAccess, keywords: "overlay"),
         SettingsSearchEntry(title: "Auto-close", tab: .quickAccess, keywords: "overlay dismiss"),
         SettingsSearchEntry(title: "Close after dragging", tab: .quickAccess, keywords: "overlay"),
@@ -331,7 +362,8 @@ struct SettingsSearchEntry: Identifiable, Equatable {
         SettingsSearchEntry(title: "Detect links", tab: .textRecognition, keywords: "ocr url"),
         SettingsSearchEntry(title: "Detect QR codes and barcodes after capture", tab: .textRecognition, keywords: "ocr scan"),
         SettingsSearchEntry(title: "Cloudflare Worker", tab: .cloud, keywords: "share link worker url upload token"),
-        SettingsSearchEntry(title: "Summaries & Chapters", tab: .ai, keywords: "ai llm provider model api key openai anthropic google cloudflare vercel openrouter apple intelligence ollama lm studio custom"),
+        SettingsSearchEntry(title: "AI", tab: .ai, keywords: "summary summaries chapters llm provider model api key account id server url openai anthropic google cloudflare vercel openrouter apple intelligence ollama lm studio custom"),
+        SettingsSearchEntry(title: "Summaries & Chapters", tab: .ai, keywords: "ai summary llm provider model api key account id server url openai anthropic google cloudflare vercel openrouter apple intelligence ollama lm studio custom"),
         SettingsSearchEntry(title: "Saved API Keys", tab: .ai, keywords: "ai provider key openai anthropic google cloudflare vercel openrouter"),
         SettingsSearchEntry(title: "Allow CLI & AI agents", tab: .mcp, keywords: "cli mcp server agent client terminal"),
         SettingsSearchEntry(title: "Command-line tool", tab: .mcp, keywords: "cli install symlink upshot terminal path"),

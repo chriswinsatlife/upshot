@@ -348,16 +348,16 @@ The Worker's code is in [share_worker](share_worker).
 
 Upshot verifies the Worker URL and token before enabling uploads.
 
-### Summaries
+### AI Summaries and Chapters
 
-**Settings → Cloud → Summaries** chooses the AI model that summarizes shared recordings.
+**Settings → AI** chooses the AI provider and model that summarize and chapterize shared recordings.
 
-- **Cloud providers:** OpenAI, Anthropic, Google, Cloudflare, Vercel, and OpenRouter. Each needs an API key, and Cloudflare also needs an account ID. The Cloudflare token needs the **Workers AI Read** permission.
+- **Cloud providers:** OpenAI, Anthropic, Google, Cloudflare, Vercel, and OpenRouter. Each needs an API key, and Cloudflare also needs an account ID. The Cloudflare token needs the **Workers AI Read** permission. API keys and verification states are saved per provider.
 - **On this Mac:** Apple Intelligence, Ollama, and LM Studio. Upshot reaches Ollama at `localhost:11434` and LM Studio at `localhost:1234`.
 - **Custom:** any server with an OpenAI-compatible `/chat/completions` endpoint. Enter an address such as `localhost:8000` or `https://models.example.com/v1`. The API key is optional.
-- **Off:** no summaries.
+- **Off:** no summaries or chapters.
 
-OpenAI with GPT-6 Luna is selected first. Upshot writes no summaries until the settings are complete. Type in the Model field to search the provider's models. **Verify** sends one short request to the selected model.
+OpenAI with GPT-6 Luna is selected first. Choose a model from the **Model** menu (populated from curated defaults and live vendor `/models` listings), click the refresh button to reload live models, or pick **Custom Model…** to enter a specific model identifier. **Verify** sends one short request to the selected model.
 
 After a recording uploads, Upshot sends its transcript to the selected model and adds the summary to the share page. A recording that has no transcript is transcribed on the Mac first; that transcript is used only for the summary. Recordings without speech get no summary. When a summary fails, Upshot shows a notice, and the Summaries section shows the reason.
 
