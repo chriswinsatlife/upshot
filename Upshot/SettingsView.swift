@@ -202,7 +202,12 @@ private struct SettingsSidebar: View {
                 .padding(.horizontal, InterfaceMetrics.sidebarRowHorizontalPadding)
                 .frame(height: InterfaceMetrics.sidebarRowHeight)
         } else {
-            ForEach(SettingsTab.sidebarOrder) { tab in
+            let orderedTabs = results.reduce(into: [SettingsTab]()) { tabs, entry in
+                if !tabs.contains(entry.tab) {
+                    tabs.append(entry.tab)
+                }
+            }
+            ForEach(orderedTabs) { tab in
                 let entries = results.filter { $0.tab == tab }
                 if !entries.isEmpty {
                     InterfaceSidebarGroupHeader(tab.title)

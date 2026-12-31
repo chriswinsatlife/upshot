@@ -116,7 +116,7 @@ final class SummarySettingsStore {
 
     var customKeyOriginMismatch: Bool {
         guard hasAPIKey(for: .custom), let currentOrigin = currentCustomOrigin else { return false }
-        guard let savedOrigin = customAPIKeyOrigin, !savedOrigin.isEmpty else { return false }
+        guard let savedOrigin = customAPIKeyOrigin, !savedOrigin.isEmpty else { return true }
         return savedOrigin != currentOrigin
     }
 

@@ -348,14 +348,14 @@ The Worker's code is in [share_worker](share_worker).
 
 Upshot verifies the Worker URL and token before enabling uploads.
 
-### AI Summaries and Chapters
+### AI Summaries
 
-**Settings → AI** chooses the AI provider and model that summarize and chapterize shared recordings.
+**Settings → AI** chooses the AI provider and model that summarize shared recordings.
 
-- **Cloud providers:** OpenAI, Anthropic, Google, Cloudflare, Vercel, and OpenRouter. Each needs an API key, and Cloudflare also needs an account ID. The Cloudflare token needs the **Workers AI Read** permission. API keys and verification states are saved per provider.
-- **On this Mac:** Apple Intelligence, Ollama, and LM Studio. Upshot reaches Ollama at `localhost:11434` and LM Studio at `localhost:1234`.
-- **Custom:** any server with an OpenAI-compatible `/chat/completions` endpoint. Enter an address such as `localhost:8000` or `https://models.example.com/v1`. The API key is optional.
-- **Off:** no summaries or chapters.
+- Cloud providers (OpenAI, Anthropic, Google, Cloudflare, Vercel, and OpenRouter) each take a per-provider API key stored in Keychain, and Cloudflare also takes an account ID with the **Workers AI Read** permission.
+- On-device and local providers include Apple Intelligence, Ollama (`localhost:11434`), and LM Studio (`localhost:1234`).
+- Custom servers connect to any OpenAI-compatible `/chat/completions` endpoint such as `localhost:8000` or `https://models.example.com/v1`, with an optional API key.
+- Turning the provider off disables AI summaries while keeping transcripts.
 
 OpenAI with GPT-6 Luna is selected first. Choose a model from the **Model** menu (populated from curated defaults and live vendor `/models` listings), click the refresh button to reload live models, or pick **Custom Model…** to enter a specific model identifier. **Verify** sends one short request to the selected model.
 

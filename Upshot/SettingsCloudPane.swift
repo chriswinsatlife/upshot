@@ -194,9 +194,12 @@ struct CloudSettingsPane: View {
         let normalized = uploadToken.trimmingCharacters(in: .whitespacesAndNewlines)
         guard normalized != store.uploadToken else { return }
         cancelVerification()
-        workerStatus = .unchecked
         deployedWorkerVersion = nil
-        store.uploadToken = normalized
+        if store.setUploadToken(normalized) {
+            workerStatus = .unchecked
+        } else {
+            workerStatus = .failed("Could not save the upload token to Keychain.")
+        }
     }
 
     private func cancelVerification() {
@@ -214,8 +217,10 @@ struct CloudSettingsPane: View {
         if normalizedURL != store.workerURL {
             store.workerURL = normalizedURL
         }
-        if normalizedToken != store.uploadToken {
-            store.uploadToken = normalizedToken
+        if normalizedToken != store.uploadToken, !store.setUploadToken(normalizedToken) {
+            cancelVerification()
+            workerStatus = .failed("Could not save the upload token to Keychain.")
+            return
         }
 
         verificationTask?.cancel()

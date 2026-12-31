@@ -69,14 +69,23 @@ nonisolated enum SummaryModelClient {
             return try parseModelNames(in: data, provider: .ollama, displayName: configuration.displayName)
         case .lmStudio:
             let nativeURL = baseURL.deletingLastPathComponent().appending(path: "api/v1/models")
-            if let data = try? await send(modelListRequest(nativeURL, configuration), configuration: configuration),
-               let parsed = try? parseModelNames(in: data, provider: .lmStudio, displayName: configuration.displayName),
-               !parsed.isEmpty {
-                return parsed
+            do {
+                let data = try await send(modelListRequest(nativeURL, configuration), configuration: configuration)
+                return try parseModelNames(
+                    in: data,
+                    provider: .lmStudio,
+                    displayName: configuration.displayName,
+                    isNativeLMStudio: true
+                )
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch SummaryModelError.failed(_, let reason) where reason == "The model list could not be read." {
+                throw SummaryModelError.failed(configuration.displayName, reason)
+            } catch {
+                let request = modelListRequest(baseURL.appending(path: "models"), configuration)
+                let data = try await send(request, configuration: configuration)
+                return try parseModelNames(in: data, provider: .lmStudio, displayName: configuration.displayName)
             }
-            let request = modelListRequest(baseURL.appending(path: "models"), configuration)
-            let data = try await send(request, configuration: configuration)
-            return try parseModelNames(in: data, provider: .lmStudio, displayName: configuration.displayName)
         default:
             let request = modelListRequest(baseURL.appending(path: "models"), configuration)
             let data = try await send(request, configuration: configuration)
@@ -105,7 +114,7 @@ nonisolated enum SummaryModelClient {
             }
             afterID = nextCursor
         }
-        return sortAndFilterModelItems(collected, provider: .anthropic)
+        return try sortAndFilterModelItems(collected, provider: .anthropic, displayName: configuration.displayName)
     }
 
     @concurrent
@@ -130,7 +139,7 @@ nonisolated enum SummaryModelClient {
             }
             pageToken = nextToken
         }
-        return sortAndFilterModelItems(collected, provider: .google)
+        return try sortAndFilterModelItems(collected, provider: .google, displayName: configuration.displayName)
     }
 
     @concurrent
@@ -158,7 +167,7 @@ nonisolated enum SummaryModelClient {
                 break
             }
         }
-        return sortAndFilterModelItems(collected, provider: .cloudflare)
+        return try sortAndFilterModelItems(collected, provider: .cloudflare, displayName: configuration.displayName)
     }
 
     @concurrent
@@ -307,12 +316,28 @@ nonisolated enum SummaryModelClient {
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
             let reason = reason(in: data)
-            let namesTheKey = reason?.localizedCaseInsensitiveContains("API key") == true
-                || reason?.localizedCaseInsensitiveContains("authentication failed") == true
-            if status == 401 || (status == 400 && namesTheKey) { throw SummaryModelError.rejectedKey(name) }
+            if status == 401 || (status == 400 && Self.isExplicitAuthenticationRejection(reason)) {
+                throw SummaryModelError.rejectedKey(name)
+            }
             throw SummaryModelError.failed(name, reason ?? "HTTP \(status)")
         }
         return data
+    }
+
+    private static func isExplicitAuthenticationRejection(_ reason: String?) -> Bool {
+        guard let reason else { return false }
+        let lower = reason.lowercased()
+        let authPhrases = [
+            "api key not valid",
+            "invalid api key",
+            "please pass a valid api key",
+            "incorrect api key",
+            "authentication failed",
+            "invalid x-api-key",
+            "missing api key",
+            "api_key_invalid",
+        ]
+        return authPhrases.contains { lower.contains($0) }
     }
 
     private static func jsonObject(_ data: Data) -> Any? {
@@ -344,10 +369,20 @@ nonisolated enum SummaryModelClient {
         (try? parseModelNames(in: data, provider: provider, displayName: provider.title)) ?? []
     }
 
-    static func parseModelNames(in data: Data, provider: SummaryProvider, displayName: String) throws -> [String] {
+    static func parseModelNames(
+        in data: Data,
+        provider: SummaryProvider,
+        displayName: String,
+        isNativeLMStudio: Bool = false
+    ) throws -> [String] {
         let object = try parseModelListEnvelope(data, displayName: displayName)
         let items = try extractModelListItems(from: object, displayName: displayName)
-        return sortAndFilterModelItems(items, provider: provider)
+        return try sortAndFilterModelItems(
+            items,
+            provider: provider,
+            displayName: displayName,
+            isNativeLMStudio: isNativeLMStudio
+        )
     }
 
     private static func parseModelListEnvelope(_ data: Data, displayName: String) throws -> [String: Any] {
@@ -366,12 +401,21 @@ nonisolated enum SummaryModelClient {
         throw SummaryModelError.failed(displayName, "The model list could not be read.")
     }
 
-    private static func sortAndFilterModelItems(_ items: [[String: Any]], provider: SummaryProvider) -> [String] {
+    private static func sortAndFilterModelItems(
+        _ items: [[String: Any]],
+        provider: SummaryProvider,
+        displayName: String = "",
+        isNativeLMStudio: Bool = false
+    ) throws -> [String] {
         var bestByName: [String: ParsedModel] = [:]
+        var extractedIdentifierCount = 0
 
         for (index, item) in items.enumerated() {
-            guard let name = extractedModelName(from: item, provider: provider),
-                  isSelectableModel(name, item: item, provider: provider) else {
+            guard let name = extractedModelName(from: item, provider: provider) else {
+                continue
+            }
+            extractedIdentifierCount += 1
+            guard isSelectableModel(name, item: item, provider: provider, isNativeLMStudio: isNativeLMStudio) else {
                 continue
             }
             let timestamp = extractedTimestamp(from: item)
@@ -382,6 +426,10 @@ nonisolated enum SummaryModelClient {
             } else {
                 bestByName[name] = ParsedModel(name: name, timestamp: timestamp, apiOrder: index)
             }
+        }
+
+        if !items.isEmpty && extractedIdentifierCount == 0 {
+            throw SummaryModelError.failed(displayName.isEmpty ? provider.title : displayName, "The model list could not be read.")
         }
 
         let curatedRank = Dictionary(uniqueKeysWithValues: provider.curatedModels.enumerated().map { ($0.element, $0.offset) })
@@ -440,15 +488,26 @@ nonisolated enum SummaryModelClient {
         return trimmed
     }
 
-    private static func isSelectableModel(_ name: String, item: [String: Any], provider: SummaryProvider) -> Bool {
+    private static func isSelectableModel(
+        _ name: String,
+        item: [String: Any],
+        provider: SummaryProvider,
+        isNativeLMStudio: Bool = false
+    ) -> Bool {
         if (provider == .openAI || provider == .custom), isFineTunedModel(name) {
             return false
         }
         if provider == .vercel, let type = item["type"] as? String, type != "language" {
             return false
         }
-        if provider == .lmStudio, let type = item["type"] as? String, type != "llm" && type != "vlm" {
-            return false
+        if provider == .lmStudio {
+            if let type = item["type"] as? String {
+                if type != "llm" && type != "vlm" {
+                    return false
+                }
+            } else if isNativeLMStudio {
+                return false
+            }
         }
         if provider == .google,
            let methods = item["supportedGenerationMethods"] as? [String],

@@ -26,12 +26,19 @@ final class CloudCredentialStore {
     var uploadToken: String {
         get { _uploadToken }
         set {
-            let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard trimmed != _uploadToken else { return }
-            if KeychainPasswordStore.setPassword(trimmed, for: Keys.uploadToken) {
-                _uploadToken = trimmed
-            }
+            _ = setUploadToken(newValue)
         }
+    }
+
+    @discardableResult
+    func setUploadToken(_ newValue: String) -> Bool {
+        let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed != _uploadToken else { return true }
+        guard KeychainPasswordStore.setPassword(trimmed, for: Keys.uploadToken) else {
+            return false
+        }
+        _uploadToken = trimmed
+        return true
     }
 
     var workerURL: String {
@@ -68,8 +75,9 @@ final class CloudCredentialStore {
     private func migrateFromLegacyDefaults() {
         let oldTokenKey = "cloudUploadToken"
         if let oldToken = defaults.string(forKey: oldTokenKey), !oldToken.isEmpty, _uploadToken.isEmpty {
-            uploadToken = oldToken
-            defaults.removeObject(forKey: oldTokenKey)
+            if setUploadToken(oldToken) {
+                defaults.removeObject(forKey: oldTokenKey)
+            }
         }
     }
 

@@ -408,9 +408,13 @@ struct SettingsAIPane: View {
                 switch selection {
                 case .empty:
                     usingCustomModelForProvider.remove(provider)
+                    cancelVerification(for: provider)
                     store.setModel("", for: provider)
                 case .model(let name):
                     usingCustomModelForProvider.remove(provider)
+                    if store.model(for: provider).trimmingCharacters(in: .whitespacesAndNewlines) != name {
+                        cancelVerification(for: provider)
+                    }
                     store.setModel(name, for: provider)
                     store.lastFailure = nil
                 case .custom:
@@ -438,9 +442,14 @@ struct SettingsAIPane: View {
     private func customModelBinding(_ provider: SummaryProvider) -> Binding<String> {
         Binding(
             get: { store.model(for: provider) },
-            set: {
+            set: { newValue in
+                let previous = store.model(for: provider).trimmingCharacters(in: .whitespacesAndNewlines)
+                let next = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
                 usingCustomModelForProvider.insert(provider)
-                store.setModel($0, for: provider)
+                if next != previous {
+                    cancelVerification(for: provider)
+                }
+                store.setModel(newValue, for: provider)
                 store.lastFailure = nil
             }
         )
@@ -512,6 +521,9 @@ struct SettingsAIPane: View {
             defer {
                 if verificationGenerationByProvider[provider] == generation {
                     verificationTasks.removeValue(forKey: provider)
+                    if transientStatusByProvider[provider] == .checking {
+                        transientStatusByProvider.removeValue(forKey: provider)
+                    }
                 }
             }
             do {
@@ -523,7 +535,9 @@ struct SettingsAIPane: View {
                 }
                 store.markVerified(for: configuration)
                 transientStatusByProvider.removeValue(forKey: provider)
-                store.lastFailure = nil
+                if store.provider == provider {
+                    store.lastFailure = nil
+                }
             } catch is CancellationError {
                 return
             } catch {
@@ -559,6 +573,7 @@ struct SettingsAIPane: View {
         guard !UpshotStorage.isRenderingStates,
               let configuration = store.configuration,
               configuration.canListModels,
+              (force || configuration.canAutoListModels),
               !(configuration.provider == .custom && store.customKeyOriginMismatch) else {
             isRefreshingModels = false
             return
@@ -576,6 +591,7 @@ struct SettingsAIPane: View {
             let names = try await SummaryModelClient.models(configuration: configuration)
             try Task.checkCancellation()
             guard generation == modelRefreshGeneration,
+                  store.provider == configuration.provider,
                   store.configuration(for: configuration.provider).credentialFingerprint == configuration.credentialFingerprint else {
                 return
             }
@@ -594,8 +610,16 @@ struct SettingsAIPane: View {
         } catch is CancellationError {
             return
         } catch {
-            guard !Task.isCancelled, generation == modelRefreshGeneration else { return }
-            let suffix = configuration.provider.curatedModels.isEmpty ? "" : " Showing default models."
+            guard !Task.isCancelled,
+                  generation == modelRefreshGeneration,
+                  store.provider == configuration.provider,
+                  store.configuration(for: configuration.provider).credentialFingerprint == configuration.credentialFingerprint else {
+                return
+            }
+            let hasCached = store.cachedModels(for: configuration)?.isEmpty == false
+            let suffix = hasCached
+                ? " Showing previously loaded models."
+                : (configuration.provider.curatedModels.isEmpty ? "" : " Showing default models.")
             modelFetchError = "Could not load models from \(configuration.displayName). \(error.localizedDescription)\(suffix)"
             AppLog.event("settings", "summary_models_not_listed", fields: [
                 "provider": configuration.provider.rawValue,
