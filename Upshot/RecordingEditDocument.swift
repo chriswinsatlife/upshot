@@ -58,6 +58,7 @@ nonisolated struct RecordingEditDocument: Codable, Equatable {
 
     var audioExportFormat: String?
     var audioVolume: Double?
+    var voiceSettings: RecordingVoiceSettings?
 
     private enum CodingKeys: String, CodingKey {
         case formatVersion
@@ -103,6 +104,7 @@ nonisolated struct RecordingEditDocument: Codable, Equatable {
         case replacementAudioDisplayName
         case audioExportFormat
         case audioVolume
+        case voiceSettings
     }
 
     init(
@@ -137,6 +139,7 @@ nonisolated struct RecordingEditDocument: Codable, Equatable {
         replacementAudioDisplayName: String? = nil,
         audioExportFormat: RecordingAudioFormat? = nil,
         audioVolume: Double? = nil,
+        voiceSettings: RecordingVoiceSettings? = nil,
         cameraSource: RecordingCameraSource? = nil
     ) {
         self.style = StoredRecordingStudioStyle(style)
@@ -185,6 +188,7 @@ nonisolated struct RecordingEditDocument: Codable, Equatable {
         self.replacementAudioDisplayName = replacementAudioDisplayName
         self.audioExportFormat = audioExportFormat.map(\.rawValue)
         self.audioVolume = audioVolume
+        self.voiceSettings = voiceSettings
     }
 
     var audioExportFormatValue: RecordingAudioFormat {
@@ -294,6 +298,7 @@ nonisolated struct RecordingEditDocument: Codable, Equatable {
         )
         audioExportFormat = try container.decodeIfPresent(String.self, forKey: .audioExportFormat)
         audioVolume = try container.decodeIfPresent(Double.self, forKey: .audioVolume)
+        voiceSettings = try container.decodeIfPresent(RecordingVoiceSettings.self, forKey: .voiceSettings)
     }
 
     func encode(to encoder: any Encoder) throws {
@@ -342,6 +347,7 @@ nonisolated struct RecordingEditDocument: Codable, Equatable {
         )
         try container.encodeIfPresent(audioExportFormat, forKey: .audioExportFormat)
         try container.encodeIfPresent(audioVolume, forKey: .audioVolume)
+        try container.encodeIfPresent(voiceSettings, forKey: .voiceSettings)
     }
 }
 
@@ -390,6 +396,7 @@ nonisolated struct StoredRecordingStudioStyle: Codable, Equatable {
     var cameraPictureCrop: CGRect?
     var cameraPreviewFrame: RecordingCameraPreviewFrame?
     var cameraZoomResponse: RecordingCameraZoomResponse?
+    var cameraAvoidsCursor: Bool?
 
     init(_ style: RecordingStudioStyle) {
         switch style.background {
@@ -433,6 +440,7 @@ nonisolated struct StoredRecordingStudioStyle: Codable, Equatable {
             : Double(style.camera.zoomShrinkAmount)
         cameraPreviewFrame = style.camera.previewFrame
         cameraZoomResponse = style.camera.zoomResponse
+        cameraAvoidsCursor = style.camera.avoidsCursor
         cameraFaceLight = style.camera.beauty.faceLight > 0 ? Double(style.camera.beauty.faceLight) : nil
         cameraSkinSmoothing = style.camera.beauty.skinSmoothing > 0 ? Double(style.camera.beauty.skinSmoothing) : nil
         let crop = RecordingCameraCropGeometry.normalized(style.camera.pictureCrop)
@@ -487,7 +495,8 @@ nonisolated struct StoredRecordingStudioStyle: Codable, Equatable {
                 ),
                 pictureCrop: RecordingCameraCropGeometry.normalized(cameraPictureCrop ?? RecordingCameraCropGeometry.unit),
                 previewFrame: cameraPreviewFrame ?? .legacy,
-                zoomResponse: cameraZoomResponse ?? .progress
+                zoomResponse: cameraZoomResponse ?? .progress,
+                avoidsCursor: cameraAvoidsCursor ?? false
             )
         )
         style.paddingSides = paddingSides?.normalized

@@ -701,7 +701,7 @@ private struct StudioCanvasComposition: View {
         startMorph(from: from)
     }
 
-    private func screenCard(layout: RecordingStudioLayout, state: ViewportFrame) -> some View {
+    private func screenVideo(layout: RecordingStudioLayout, state: ViewportFrame) -> some View {
         StudioPlayerLayerView(player: model.screenPlayer, gravity: .resize)
             .frame(
                 width: layout.contentFillSize.width,
@@ -713,6 +713,26 @@ private struct StudioCanvasComposition: View {
                 y: (0.5 - state.anchor.y) * state.magnification * layout.contentFillSize.height
             )
             .frame(width: layout.cardRect.width, height: layout.cardRect.height)
+    }
+
+    @ViewBuilder
+    private func screenCursor(layout: RecordingStudioLayout, state: ViewportFrame) -> some View {
+        if let pointer = model.pointerFrame(at: model.displayTime) {
+            StudioCursorOverlay(
+                pointer: pointer,
+                artwork: model.artwork(id: pointer.artworkID),
+                state: state,
+                cardSize: layout.cardRect.size,
+                contentSize: layout.contentFillSize,
+                cursorScale: model.style.cursorScale,
+                showsClickEffect: model.showsPressEffects,
+                clickEffectSettings: model.clickEffectSettings
+            )
+        }
+    }
+
+    private func screenCard(layout: RecordingStudioLayout, state: ViewportFrame) -> some View {
+        screenVideo(layout: layout, state: state)
             .overlay {
                 StudioScreenMotionBlurPreview(
                     player: model.screenPlayer,
@@ -726,18 +746,17 @@ private struct StudioCanvasComposition: View {
                 )
                 .allowsHitTesting(false)
             }
+            .overlay { screenCursor(layout: layout, state: state) }
             .overlay {
-                if let pointer = model.pointerFrame(at: model.displayTime) {
-                    StudioCursorOverlay(
-                        pointer: pointer,
-                        artwork: model.artwork(id: pointer.artworkID),
-                        state: state,
-                        cardSize: layout.cardRect.size,
-                        contentSize: layout.contentFillSize,
-                        cursorScale: model.style.cursorScale,
-                        showsClickEffect: model.showsPressEffects,
-                        clickEffectSettings: model.clickEffectSettings
-                    )
+                if !isEditingVideoCrop, zoomTargetCue == nil,
+                   let loupe = model.motionTimeline.loupe(at: model.displayTime) {
+                    let magnified = loupe.viewport(from: state)
+                    let circle = loupe.circle(in: layout.cardRect, drawRect: layout.frameRect(for: state))
+                        .offsetBy(dx: -layout.cardRect.minX, dy: -layout.cardRect.minY)
+                    screenVideo(layout: layout, state: magnified)
+                        .overlay { screenCursor(layout: layout, state: magnified) }
+                        .clipShape(Path(ellipseIn: circle))
+                        .allowsHitTesting(false)
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: layout.cardCornerRadius, style: .continuous))

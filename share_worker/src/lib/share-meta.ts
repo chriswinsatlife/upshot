@@ -3,10 +3,11 @@ import { formatDuration } from "@/lib/format";
 
 export function shareMeta(share: ShareResult | undefined) {
   if (!share) return [{ title: "Upshot" }];
-  if (share.status !== "open") {
+  if (share.status !== "open" || share.item.access !== "link") {
     return [
       { title: share.status === "password" ? "Password needed" : "Private" },
       { property: "og:site_name", content: "Upshot" },
+      { name: "robots", content: "noindex, noarchive" },
     ];
   }
 

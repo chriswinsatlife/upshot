@@ -16,31 +16,37 @@ import AVFoundation
 import AppKit
 import Foundation
 
-/// Wire format for the worker's transcript sidecar
-/// (`parseTranscript` on the worker side).
-nonisolated private struct CloudTranscriptPayload: Encodable {
-    struct Cue: Encodable {
-        let start: Double
-        let end: Double
-        let text: String
-    }
-
-    struct Word: Encodable {
-        let text: String
-        let start: Double
-        let end: Double
-    }
-
-    let cues: [Cue]
-    let words: [Word]?
-}
-
 nonisolated enum CloudSidecarUploader {
+    // A provider must never re-transcribe captions that were removed or
+    // corrected, or revive narration the user silenced or replaced.
+    enum Narration {
+        case omitted
+        case transcribeMovie
+        case captions(RecordingHandoff)
+
+        init(document: RecordingEditDocument?, timeline: RecordingClipTimeline?, includesNarration: Bool) {
+            guard includesNarration, timeline?.segments.allSatisfy(\.muted) != true else {
+                self = .omitted
+                return
+            }
+            guard let cues = document?.subtitleCues else {
+                self = document?.subtitleWords?.isEmpty == false ? .omitted : .transcribeMovie
+                return
+            }
+            guard let timeline, let handoff = RecordingHandoff(
+                cues: cues, words: document?.subtitleWords ?? [], timeline: timeline
+            ) else {
+                self = .omitted
+                return
+            }
+            self = .captions(handoff)
+        }
+    }
+
     static func uploadVideoSidecars(
         uploadID: String,
         uploadedFileURL: URL,
-        session: RecordingSession?,
-        isEditedCut: Bool,
+        narration: Narration,
         createdAt: Date,
         customTitle: String? = nil,
         creds: CloudCredentials
@@ -49,7 +55,7 @@ nonisolated enum CloudSidecarUploader {
         var files: [(name: String, filename: String, contentType: String, data: Data)] = []
 
         let trimmedCustomTitle = customTitle?.trimmingCharacters(in: .whitespacesAndNewlines)
-        fields.append(("title", trimmedCustomTitle?.isEmpty == false ? trimmedCustomTitle! : defaultTitle(for: createdAt)))
+        var title = trimmedCustomTitle?.isEmpty == false ? trimmedCustomTitle : nil
 
         if let poster = await posterFrame(for: uploadedFileURL) {
             files.append(("poster", "poster.jpg", "image/jpeg", poster))
@@ -60,11 +66,16 @@ nonisolated enum CloudSidecarUploader {
             fields.append(("storyboard_meta", storyboard.metaJSON))
         }
 
-        if let session,
-           let transcript = transcriptPayload(session: session, isEditedCut: isEditedCut),
-           let encoded = try? JSONEncoder().encode(transcript) {
+        if case .captions(let handoff) = narration,
+           let encoded = try? JSONEncoder().encode(handoff.transcript) {
             fields.append(("transcript", String(decoding: encoded, as: UTF8.self)))
+            fields.append(("summary", handoff.summary))
+            if let chapters = try? JSONEncoder().encode(handoff.chapters) {
+                fields.append(("chapters", String(decoding: chapters, as: UTF8.self)))
+            }
+            title = title ?? handoff.title
         }
+        fields.append(("title", title ?? defaultTitle(for: createdAt)))
 
         do {
             try await postAssets(
@@ -253,64 +264,6 @@ nonisolated enum CloudSidecarUploader {
             imageData: imageData,
             metaJSON: String(decoding: metaData, as: UTF8.self)
         )
-    }
-
-    // MARK: - Transcript
-
-    static func transcriptText(session: RecordingSession, isEditedCut: Bool) -> String? {
-        transcriptPayload(session: session, isEditedCut: isEditedCut)?.cues.map(\.text).joined(separator: "\n")
-    }
-
-    private static func transcriptPayload(
-        session: RecordingSession,
-        isEditedCut: Bool
-    ) -> CloudTranscriptPayload? {
-        guard let document = session.effectiveEditDocument(),
-              let cues = document.subtitleCues, !cues.isEmpty else {
-            return nil
-        }
-        let words = document.subtitleWords
-
-        guard isEditedCut else {
-            return CloudTranscriptPayload(
-                cues: cues.map { .init(start: $0.start, end: $0.end, text: $0.text) },
-                words: words?.map { .init(text: $0.text, start: $0.start, end: $0.end) }
-            )
-        }
-
-        guard let clips = document.clips, !clips.isEmpty else { return nil }
-        let timeline = RecordingClipTimeline(segments: clips)
-
-        let mappedCues = cues.compactMap { cue -> CloudTranscriptPayload.Cue? in
-            guard let range = mapRange(cue.start, cue.end, through: timeline) else {
-                return nil
-            }
-            return .init(start: range.0, end: range.1, text: cue.text)
-        }
-        guard !mappedCues.isEmpty else { return nil }
-
-        let mappedWords = words?.compactMap { word -> CloudTranscriptPayload.Word? in
-            guard let range = mapRange(word.start, word.end, through: timeline) else {
-                return nil
-            }
-            return .init(text: word.text, start: range.0, end: range.1)
-        }
-
-        return CloudTranscriptPayload(cues: mappedCues, words: mappedWords)
-    }
-
-    /// Source range → surviving editor range; nil when fully cut out.
-    private static func mapRange(
-        _ start: TimeInterval,
-        _ end: TimeInterval,
-        through timeline: RecordingClipTimeline
-    ) -> (Double, Double)? {
-        let slices = timeline.slices(overlapping: start, sourceEnd: end)
-        guard let first = slices.first, let last = slices.last,
-              last.editorEnd > first.editorStart else {
-            return nil
-        }
-        return (first.editorStart, last.editorEnd)
     }
 
     // MARK: - Multipart POST

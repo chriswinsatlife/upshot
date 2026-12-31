@@ -36,6 +36,7 @@ nonisolated final class RecordingStudioExporter: @unchecked Sendable {
         var deliveryOptions = RecordingExportDeliveryOptions()
         var sourcePixelScale: Double = 1
         var recordedAudioTrackNames: [String] = []
+        var microphone: RecordingMicrophoneProcessing?
         var cameraLoops = false
         var growingUploadSource: GrowingCloudUploadSource?
         let audioReplacementURL: URL?
@@ -277,6 +278,7 @@ nonisolated final class RecordingStudioExporter: @unchecked Sendable {
                     timeRange: exportTimeRange,
                     volume: configuration.audioVolume,
                     clipTimeline: clipTimeline,
+                    microphone: configuration.microphone,
                     monoAudio: configuration.deliveryOptions.monoAudio
                 )
             if let mixed {
@@ -304,7 +306,8 @@ nonisolated final class RecordingStudioExporter: @unchecked Sendable {
                     audioSettings: RecordingAudioChannels.decodedSettings(mono: configuration.deliveryOptions.monoAudio)
                 )
                 output.audioMix = RecordingAudioGain.makeMix(
-                    tracks: audioTracks, volume: configuration.audioVolume, clipTimeline: clipTimeline
+                    tracks: audioTracks, volume: configuration.audioVolume, clipTimeline: clipTimeline,
+                    microphone: configuration.microphone
                 )
                 output.alwaysCopiesSampleData = false
                 screenReader.add(output)
@@ -390,7 +393,8 @@ nonisolated final class RecordingStudioExporter: @unchecked Sendable {
                 return try RecordingAudioTrackExport(
                     asset: screenAsset, track: track, timeRange: exportTimeRange,
                     volume: configuration.audioVolume, mono: configuration.deliveryOptions.monoAudio,
-                    title: title, writer: writer, clipTimeline: clipTimeline
+                    title: title, writer: writer, clipTimeline: clipTimeline,
+                    microphone: configuration.microphone?.isolatedTrack(index, count: audioTracks.count)
                 )
             }
         } else {
@@ -642,6 +646,7 @@ nonisolated final class RecordingStudioExporter: @unchecked Sendable {
         timeRange: CMTimeRange,
         volume: Double,
         clipTimeline: RecordingClipTimeline,
+        microphone: RecordingMicrophoneProcessing?,
         monoAudio: Bool = false
     ) async throws -> (reader: AVAssetReader, output: AVAssetReaderAudioMixOutput)? {
         let composition = AVMutableComposition()
@@ -676,7 +681,8 @@ nonisolated final class RecordingStudioExporter: @unchecked Sendable {
             recordingVolume: volume,
             clips: clips.map(\.clip),
             trackIDs: clipTrackIDs,
-            clipTimeline: replacementURL == nil ? clipTimeline : nil
+            clipTimeline: replacementURL == nil ? clipTimeline : nil,
+            microphone: replacementURL == nil ? microphone : nil
         )
         output.alwaysCopiesSampleData = false
         reader.add(output)
@@ -1166,7 +1172,7 @@ nonisolated final class StudioFrameCompositor: @unchecked Sendable {
         layout: RecordingStudioLayout, settled: SettledLayout?, sampleRects: [CGRect],
         editorTime: TimeInterval, sourceTime: TimeInterval
     ) -> ComposedFrameState? {
-        guard wallpaperVideo == nil else { return nil }
+        guard wallpaperVideo == nil, motionTimeline.loupe(at: editorTime) == nil else { return nil }
         guard shot != .orbit, !bypassFrameCache, settled != nil, sampleRects.count <= 1 else { return nil }
         if subtitleStyle.preset != .upshot, captionTimeline?.cue(at: sourceTime) != nil { return nil }
         guard !arrowOverlays.contains(where: { $0.isActive(atSourceTime: sourceTime) }), !textOverlays.contains(where: { $0.isActive(atSourceTime: sourceTime) }),
@@ -1394,7 +1400,22 @@ nonisolated final class StudioFrameCompositor: @unchecked Sendable {
 
         overlayOpacity = screenOpacity
         if screenOpacity > 0.001 {
-            drawPointer(editorTime: editorTime, in: context)
+            let viewport = viewportFrame(at: editorTime)
+            drawPointer(editorTime: editorTime, viewport: viewport, in: context)
+            if let loupe = motionTimeline.loupe(at: editorTime),
+               let image = Self.makeImage(from: screenFrame, colorSpace: colorSpace) {
+                let magnified = loupe.viewport(from: viewport)
+                let circle = loupe.circle(in: layout.cardRect, drawRect: layout.frameRect(for: viewport))
+                context.saveGState()
+                context.addPath(roundedPath(for: layout.cardRect, radius: layout.cardCornerRadius))
+                context.clip()
+                context.addEllipse(in: flipped(circle))
+                context.clip()
+                context.setAlpha(screenOpacity)
+                context.draw(image, in: flipped(layout.frameRect(for: magnified)))
+                drawPointer(editorTime: editorTime, viewport: magnified, in: context)
+                context.restoreGState()
+            }
 
             drawKeystrokeCaption(at: sourceTime, in: context)
 
@@ -1963,13 +1984,13 @@ nonisolated final class StudioFrameCompositor: @unchecked Sendable {
         return context.makeImage()
     }
 
-    private func drawPointer(editorTime: TimeInterval, in context: CGContext) {
+    private func drawPointer(editorTime: TimeInterval, viewport: ViewportFrame, in context: CGContext) {
         guard let pointerTimeline,
               let pointer = pointerTimeline.frame(at: editorTime) else {
             return
         }
 
-        let drawRect = layout.frameRect(for: viewportFrame(at: editorTime))
+        let drawRect = layout.frameRect(for: viewport)
         let tip = CGPoint(
             x: drawRect.minX + pointer.location.x * drawRect.width,
             y: canvasSize.height - (drawRect.minY + pointer.location.y * drawRect.height)

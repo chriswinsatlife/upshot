@@ -6,7 +6,7 @@ import { db } from "@/db";
 import { uploads } from "@/db/schema";
 import { hashPassword, settingsFor, withOwner } from "@/lib/access.server";
 import { json, optionsResponse } from "@/lib/api.server";
-import { chaptersSchema } from "@/lib/chapters";
+import { chaptersSchema, parseChapters } from "@/lib/chapters";
 import { ACCESS_LEVELS, shareSettingsSchema } from "@/lib/share-settings";
 import {
   deleteUpload,
@@ -84,7 +84,30 @@ export const Route = createFileRoute("/api/shares/$id")({
               .set(changes)
               .where(eq(uploads.id, upload.id));
           }
-          return json({ saved: true });
+          // Enabling a section must also hydrate a page loaded while it was off.
+          const visible = {
+            ...(settings?.summary !== undefined && {
+              summary: settings.summary
+                ? summary === undefined
+                  ? upload.summary
+                  : summary || null
+                : null,
+            }),
+            ...(settings?.chapters !== undefined && {
+              chapters: settings.chapters
+                ? parseChapters(
+                    changes.chapters ?? upload.chapters,
+                    upload.duration,
+                  )
+                : [],
+            }),
+            ...(settings?.transcript !== undefined && {
+              transcript: settings.transcript
+                ? await getTranscript(upload)
+                : null,
+            }),
+          };
+          return json({ saved: true, visible });
         }),
 
       DELETE: ({ params, request }) =>

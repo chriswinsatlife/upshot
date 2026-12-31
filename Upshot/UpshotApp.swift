@@ -24,7 +24,7 @@ enum UpshotMain {
 struct UpshotApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @Environment(\.openWindow) var openWindow
-    @AppStorage(UpshotPreferences.showMenuBarIconKey) private var showMenuBarIcon = true
+    @AppStorage(UpshotPreferences.showMenuBarIconKey, store: UpshotStorage.defaults) private var showMenuBarIcon = true
 
     var body: some Scene {
         let _ = configurePreviewPresentation()
@@ -137,9 +137,9 @@ struct UpshotApp: App {
 @ViewBuilder
 func macOSHotReloadContent<Content: View>(@ViewBuilder _ content: @escaping () -> Content) -> some View {
     #if HOT_RELOAD
-    MacOSHotReloadRoot(content: content)
+    MacOSHotReloadRoot(content: content).defaultAppStorage(UpshotStorage.defaults)
     #else
-    content()
+    content().defaultAppStorage(UpshotStorage.defaults)
     #endif
 }
 

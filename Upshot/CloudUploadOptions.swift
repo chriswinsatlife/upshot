@@ -7,6 +7,7 @@ struct CloudUploadOptions: Sendable {
     var title: String
     var socialEnabled: Bool
     var notes: String = ""
+    var password: String? = nil
 
     var trimmedTitleOrNil: String? {
         let trimmed = String(title.prefix(200)).trimmingCharacters(in: .whitespacesAndNewlines)
@@ -43,6 +44,7 @@ struct CloudUploadOptionsPopover: View {
     @State private var title: String
     @State private var notes = ""
     @State private var copiedLink = false
+    @State private var requiresCode = false
     @State private var socialEnabled = CloudUploadPreferences.lastSocialEnabled
     @Environment(\.dismiss) private var dismiss
 
@@ -57,13 +59,24 @@ struct CloudUploadOptionsPopover: View {
 
     var body: some View {
         ExportAndShareOptionsPopoverLayout(
-            confirmTitle: "Upload and Copy Link",
+            confirmTitle: requiresCode ? "Upload Private Link" : "Upload and Copy Link",
             onCancel: { dismiss() },
             onConfirm: {
                 CloudUploadPreferences.lastSocialEnabled = socialEnabled
-                let options = CloudUploadOptions(title: title, socialEnabled: socialEnabled, notes: notes)
+                let options = CloudUploadOptions(
+                    title: title, socialEnabled: socialEnabled, notes: notes,
+                    password: requiresCode ? UUID().uuidString.replacingOccurrences(of: "-", with: "").lowercased() : nil
+                )
                 dismiss()
-                onConfirm(options)
+                if let code = options.password {
+                    // A popover disappears as soon as the author switches apps to
+                    // save the code. Confirm in a separate modal before uploading.
+                    DispatchQueue.main.async {
+                        if Self.confirmCodeSaved(code) { onConfirm(options) }
+                    }
+                } else {
+                    onConfirm(options)
+                }
             }
         ) {
             if let publishedPreviewURL {
@@ -86,11 +99,34 @@ struct CloudUploadOptionsPopover: View {
                     InterfaceTextFieldRow("Notes", prompt: "Add context, instructions, or a short summary for viewers…", fieldWidth: 180, text: $notes)
                 }
                 InterfaceToggleRow("Allow comments and likes", isOn: $socialEnabled)
+                InterfaceToggleRow("Require access code", isOn: $requiresCode)
+                if requiresCode {
+                    Text("Only the new link requires a code. Earlier links keep their original access.")
+                }
             }
         }
         .onChange(of: title) { _, value in title = String(value.prefix(200)) }
         .onChange(of: notes) { _, value in notes = String(value.prefix(2000)) }
         .background(CloudUploadOptionsInitialFocusClearance())
+    }
+
+    private static func confirmCodeSaved(_ code: String) -> Bool {
+        let clipboard = NSPasteboard.general
+        clipboard.clearContents()
+        let alert = NSAlert()
+        guard clipboard.setString(code, forType: .string) else {
+            alert.messageText = "Couldn’t copy the access code. Nothing was uploaded."
+            alert.runModal()
+            return false
+        }
+        let revision = clipboard.changeCount
+        alert.messageText = "Access code copied"
+        alert.informativeText = "Paste it into your password manager now, then return here. Uploading replaces the code on your clipboard with the link. Upshot can’t recover this code. Send it separately from the link."
+        alert.addButton(withTitle: "I Saved the Code — Upload")
+        alert.addButton(withTitle: "Cancel")
+        let confirmed = alert.runModal() == .alertFirstButtonReturn
+        if clipboard.changeCount == revision { clipboard.clearContents() }
+        return confirmed
     }
 }
 

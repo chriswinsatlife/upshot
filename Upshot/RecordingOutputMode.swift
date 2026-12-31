@@ -86,6 +86,7 @@ final class RecordingOutputModeCoordinator {
         case .video:
             break
         case .studio:
+            guard RecordingStudioFinalization.shared.state(for: session.directoryURL) == nil else { return }
             RecordingProjectOpener.shared.open(session)
             AppLog.event("recording", "recording_studio_mode_opened", fields: ["session": session.directoryURL.lastPathComponent])
         case .gif:

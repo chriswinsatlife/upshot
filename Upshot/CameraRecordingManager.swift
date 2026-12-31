@@ -53,11 +53,45 @@ final class CameraRecordingManager {
     private(set) var isWriting = false
     private var activeDeviceID: String?
 
+    private var previewTask: Task<Void, Never>?
+    private var isStartingRecording = false
+
     private init() {}
 
-    @discardableResult
-    func startPreview(deviceID: String, displayID: CGDirectDisplayID?) async -> Bool {
+    // Wait for any in-flight session start before shutting it down or switching
+    // devices. AVFoundation can finish starting even after task cancellation.
+    func updatePickerPreview(deviceID: String?) {
+        guard !isWriting, !isStartingRecording else { return }
+        let previous = previewTask
+        previous?.cancel()
+        previewTask = Task {
+            await previous?.value
+            guard !Task.isCancelled else { return }
+            guard let deviceID, !deviceID.isEmpty,
+                  RecordingBarPresenter.shared.isPickerVisible else {
+                await stopPreview()
+                return
+            }
+            let displayID = ActiveDisplayResolver.activeDisplayID(preferPointer: false)
+            _ = await startPreview(deviceID: deviceID, displayID: displayID)
+        }
+    }
+
+    private func startPreview(deviceID: String, displayID: CGDirectDisplayID?) async -> Bool {
         guard !isWriting else { return true }
+        guard RecordingDeviceCatalog.camera(withID: deviceID) != nil else {
+            AppLog.event("recording", "camera_preview_device_unavailable")
+            await stopPreview()
+            return false
+        }
+
+        // Only explicit device selection or recording startup requests permission.
+        guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized else {
+            AppLog.event("recording", "camera_preview_access_denied")
+            await stopPreview()
+            return false
+        }
+
         if isRunning {
             if activeDeviceID == deviceID {
                 showPreview(displayID: displayID)
@@ -65,16 +99,7 @@ final class CameraRecordingManager {
             }
             await stopPreview()
         }
-        guard RecordingDeviceCatalog.camera(withID: deviceID) != nil else {
-            AppLog.event("recording", "camera_preview_device_unavailable")
-            return false
-        }
-
-        let authorized = await AVCaptureDevice.requestAccess(for: .video)
-        guard authorized else {
-            AppLog.event("recording", "camera_preview_access_denied")
-            return false
-        }
+        guard !Task.isCancelled else { return false }
 
         do {
             try await engine.startSession(deviceID: deviceID)
@@ -85,11 +110,15 @@ final class CameraRecordingManager {
 
         isRunning = true
         activeDeviceID = deviceID
+        guard !Task.isCancelled else {
+            await stopPreview()
+            return false
+        }
         showPreview(displayID: displayID)
         return true
     }
 
-    func stopPreview() async {
+    private func stopPreview() async {
         guard isRunning, !isWriting else { return }
         isRunning = false
         activeDeviceID = nil
@@ -99,12 +128,11 @@ final class CameraRecordingManager {
 
     func start(outputURL: URL, deviceID: String, displayID: CGDirectDisplayID?) async -> Bool {
         guard !isWriting else { return true }
+        isStartingRecording = true
+        defer { isStartingRecording = false }
+        await previewTask?.value
 
-        if !isRunning || activeDeviceID != deviceID {
-            guard await startPreview(deviceID: deviceID, displayID: displayID) else { return false }
-        } else {
-            showPreview(displayID: displayID)
-        }
+        guard await startPreview(deviceID: deviceID, displayID: displayID) else { return false }
 
         do {
             try await engine.beginWriting(outputURL: outputURL)
@@ -132,7 +160,10 @@ final class CameraRecordingManager {
     }
 
     func stop() async -> CameraRecordingResult? {
-        guard isWriting else { return nil }
+        guard isWriting else {
+            await cancel()
+            return nil
+        }
         isRunning = false
         isWriting = false
         activeDeviceID = nil
@@ -141,6 +172,8 @@ final class CameraRecordingManager {
     }
 
     func cancel() async {
+        previewTask?.cancel()
+        await previewTask?.value
         guard isRunning else { return }
         isRunning = false
         isWriting = false
@@ -244,6 +277,7 @@ nonisolated private final class CameraCaptureEngine: NSObject, AVCaptureVideoDat
                     try configureSession(device: device)
                     activeDevice = device
                     session.startRunning()
+                    guard session.isRunning else { throw CocoaError(.fileReadUnknown) }
                     continuation.resume()
                 } catch {
                     teardownSession()
@@ -256,7 +290,7 @@ nonisolated private final class CameraCaptureEngine: NSObject, AVCaptureVideoDat
     func beginWriting(outputURL: URL) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             sessionQueue.async { [self] in
-                guard let activeDevice else {
+                guard let activeDevice, session.isRunning else {
                     continuation.resume(throwing: CocoaError(.fileWriteUnknown))
                     return
                 }
@@ -432,8 +466,7 @@ nonisolated private final class CameraMovieWriter: @unchecked Sendable {
     private var isPaused = false
     private var pauseStartTime: CMTime?
     private var totalPauseDuration: CMTime = .zero
-    private var needsPauseDurationUpdate = false
-    private var latestSampleTime: CMTime?
+    private var latestResumeTime: CMTime?
     private var latestAppendedTime: CMTime?
     private var pixelWidth = 0
     private var pixelHeight = 0
@@ -471,8 +504,7 @@ nonisolated private final class CameraMovieWriter: @unchecked Sendable {
             isPaused = false
             pauseStartTime = nil
             totalPauseDuration = .zero
-            needsPauseDurationUpdate = false
-            latestSampleTime = nil
+            latestResumeTime = nil
             latestAppendedTime = nil
             pixelWidth = width
             pixelHeight = height
@@ -480,18 +512,25 @@ nonisolated private final class CameraMovieWriter: @unchecked Sendable {
     }
 
     func pause() {
+        let requestedTime = CMClockGetTime(CMClockGetHostTimeClock())
         writingQueue.async { [weak self] in
             guard let self, !isPaused else { return }
             isPaused = true
-            pauseStartTime = latestSampleTime
+            pauseStartTime = requestedTime
         }
     }
 
     func resume() {
+        let requestedTime = CMClockGetTime(CMClockGetHostTimeClock())
         writingQueue.async { [weak self] in
             guard let self, isPaused else { return }
             isPaused = false
-            needsPauseDurationUpdate = true
+            // Measuring between camera frames also removes an active frame on each resume.
+            if isSessionStarted, let pauseStartTime {
+                totalPauseDuration = CMTimeAdd(totalPauseDuration, CMTimeSubtract(requestedTime, pauseStartTime))
+            }
+            latestResumeTime = requestedTime
+            pauseStartTime = nil
         }
     }
 
@@ -509,31 +548,14 @@ nonisolated private final class CameraMovieWriter: @unchecked Sendable {
                 let sampleBuffer = sendable.sampleBuffer
                 let time = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
 
-                if self.isPaused {
-                    if self.pauseStartTime == nil {
-                        self.pauseStartTime = time
-                    }
-                    return
-                }
-
-                if self.needsPauseDurationUpdate {
-                    if let pauseStartTime = self.pauseStartTime {
-                        self.totalPauseDuration = CMTimeAdd(
-                            self.totalPauseDuration,
-                            CMTimeSubtract(time, pauseStartTime)
-                        )
-                        self.pauseStartTime = nil
-                    }
-                    self.needsPauseDurationUpdate = false
-                }
+                guard !self.isPaused else { return }
+                if let latestResumeTime = self.latestResumeTime, time < latestResumeTime { return }
 
                 if !self.isSessionStarted {
                     self.sessionStartTime = time
                     assetWriter.startSession(atSourceTime: .zero)
                     self.isSessionStarted = true
                 }
-
-                self.latestSampleTime = time
 
                 var adjusted = time
                 if let sessionStartTime = self.sessionStartTime {
@@ -576,9 +598,10 @@ nonisolated private final class CameraMovieWriter: @unchecked Sendable {
                     )
                 }
 
+                let appendedFrame = self.latestAppendedTime != nil
                 self.videoInput?.markAsFinished()
                 assetWriter.finishWriting {
-                    let succeeded = assetWriter.status == .completed
+                    let succeeded = appendedFrame && assetWriter.status == .completed
                     if !succeeded, let outputURL = self.outputURL, FileManager.default.fileExists(atPath: outputURL.path) {
                         let destination = try? UpshotStorage.trashItem(at: outputURL)
                         AppLog.event("recording", "camera_recording_finish_failed", fields: [
@@ -620,8 +643,7 @@ nonisolated private final class CameraMovieWriter: @unchecked Sendable {
         isPaused = false
         pauseStartTime = nil
         totalPauseDuration = .zero
-        needsPauseDurationUpdate = false
-        latestSampleTime = nil
+        latestResumeTime = nil
         latestAppendedTime = nil
     }
 

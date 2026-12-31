@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { env } from "cloudflare:workers";
 import { asc, count, eq } from "drizzle-orm";
 import type { Insights, Viewer } from "@/lib/insights";
 import type { ViewEvent } from "@/db/schema";
@@ -6,8 +7,11 @@ import { db } from "@/db";
 import { comments, reactions, viewEvents } from "@/db/schema";
 import { withOwner } from "@/lib/access.server";
 import { json, optionsResponse } from "@/lib/api.server";
+import { playbackInsights } from "@/lib/engagement.server";
 import { ensureSchema, getUploadById } from "@/lib/uploads.server";
+import { videoActionSchema } from "@/lib/video-action";
 
+const action = videoActionSchema.nullable();
 const DAYS = 14;
 const DAY_MS = 86_400_000;
 const FINISHED = 0.9;
@@ -109,6 +113,8 @@ export const Route = createFileRoute("/api/insights/$id")({
           const share = (position: number) =>
             watchers.filter((event) => (event.furthest ?? 0) >= position)
               .length / watchers.length;
+          // Seeking near the end increases reach, not completion.
+          const finishAt = (upload.duration ?? 0) * FINISHED;
           const insights: Insights = {
             views: upload.views,
             comments: commentTotal.total,
@@ -120,7 +126,11 @@ export const Route = createFileRoute("/api/insights/$id")({
                     0,
                   ) / watchers.length
                 : null,
-            finishedShare: watchers.length > 0 ? share(FINISHED) : null,
+            finishedShare:
+              watchers.length > 0 && finishAt > 0
+                ? watchers.filter((event) => (event.watched ?? 0) >= finishAt)
+                    .length / watchers.length
+                : null,
             viewers: viewersOf(events),
             daily: dailyViews(events),
             retention:
@@ -138,7 +148,35 @@ export const Route = createFileRoute("/api/insights/$id")({
             ),
             devices: ranked(events.map((event) => event.device ?? "Other")),
           };
-          return json(insights);
+          return json(
+            upload.mediaType === "video"
+              ? { ...insights, ...(await playbackInsights(params.id)) }
+              : insights,
+          );
+        }),
+      PUT: ({ request, params: { id } }) =>
+        withOwner(request, async () => {
+          const upload = await getUploadById(id);
+          if (upload?.mediaType !== "video") return json(null, 404);
+          const result = action.safeParse(
+            await request.json().catch(() => undefined),
+          );
+          if (!result.success)
+            return json({ error: "Enter a label and HTTPS URL" }, 400);
+          if (result.data) {
+            await env.DB.prepare(
+              "INSERT OR REPLACE INTO video_actions (upload_id,label,url) VALUES (?,?,?)",
+            )
+              .bind(id, result.data.label, result.data.url)
+              .run();
+          } else {
+            await env.DB.prepare(
+              "DELETE FROM video_actions WHERE upload_id = ?",
+            )
+              .bind(id)
+              .run();
+          }
+          return json({ ok: true });
         }),
       OPTIONS: () => optionsResponse(),
     },

@@ -138,10 +138,11 @@ nonisolated enum RecordingAudioClipMixer {
         recordingVolume: Double,
         clips: [RecordingAudioClip],
         trackIDs: [UUID: CMPersistentTrackID],
-        clipTimeline: RecordingClipTimeline? = nil
+        clipTimeline: RecordingClipTimeline? = nil,
+        microphone: RecordingMicrophoneProcessing? = nil
     ) -> AVAudioMix? {
         var parameters = RecordingAudioGain.inputParameters(
-            tracks: recordingTracks, volume: recordingVolume, clipTimeline: clipTimeline
+            tracks: recordingTracks, volume: recordingVolume, clipTimeline: clipTimeline, microphone: microphone
         )
         for clip in clips {
             guard let trackID = trackIDs[clip.id] else { continue }

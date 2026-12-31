@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import type { ReactNode } from "react";
@@ -36,6 +37,7 @@ interface ShareChanges {
 
 function applyChanges(item: SharedItem, changes: ShareChanges): SharedItem {
   const { title, summary, chapters, access, password, cue } = changes;
+  const edited = cue && item.transcript?.cues.at(cue.index);
   return {
     ...item,
     title: title ?? item.title,
@@ -46,8 +48,11 @@ function applyChanges(item: SharedItem, changes: ShareChanges): SharedItem {
     access: access ?? item.access,
     hasPassword: item.hasPassword || password !== undefined,
     transcript:
-      cue && item.transcript
+      cue && edited && item.transcript
         ? {
+            words: item.transcript.words?.filter(
+              (word) => word.end <= edited.start || word.start >= edited.end,
+            ),
             cues: item.transcript.cues.map((line, index) =>
               index === cue.index ? { ...line, text: cue.text } : line,
             ),
@@ -191,15 +196,29 @@ function useShareState(initial: OpenShare) {
     }));
   }, []);
 
+  const saveQueue = useRef(Promise.resolve(true));
   const save = useCallback(
-    async (changes: ShareChanges) => {
-      const result = await send(`/api/shares/${id}`, "PATCH", changes);
-      if (!report(result)) return false;
-      setItem((current) => applyChanges(current, changes));
-      if (changes.settings) {
-        setSettings((current) => ({ ...current, ...changes.settings }));
-      }
-      return true;
+    (changes: ShareChanges) => {
+      // Settings patches read and merge the previously saved settings. Send
+      // them in click order so fast toggles cannot overwrite one another.
+      const persist = async () => {
+        const result = await send<{
+          visible: Partial<
+            Pick<SharedItem, "summary" | "chapters" | "transcript">
+          >;
+        }>(`/api/shares/${id}`, "PATCH", changes);
+        if (!report(result)) return false;
+        setItem((current) => ({
+          ...applyChanges(current, changes),
+          ...result.data.visible,
+        }));
+        if (changes.settings) {
+          setSettings((current) => ({ ...current, ...changes.settings }));
+        }
+        return true;
+      };
+      saveQueue.current = saveQueue.current.then(persist, persist);
+      return saveQueue.current;
     },
     [id, report],
   );

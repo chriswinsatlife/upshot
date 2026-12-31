@@ -2,12 +2,97 @@
 import CoreGraphics
 import Foundation
 
+/// A lens uses the already cropped, redacted screen and never samples beyond
+/// the card. Keeping its center on the source point avoids jumps near edges.
+nonisolated struct StudioLoupe: Sendable {
+    let focus: CGPoint
+    let scale: CGFloat
+
+    func circle(in card: CGRect, drawRect: CGRect) -> CGRect {
+        let radius = min(card.width, card.height) * 0.18
+        let point = CGPoint(x: drawRect.minX + focus.x * drawRect.width,
+                            y: drawRect.minY + focus.y * drawRect.height)
+        return CGRect(x: point.x - radius, y: point.y - radius, width: 2 * radius, height: 2 * radius)
+    }
+
+    func viewport(from base: ViewportFrame) -> ViewportFrame {
+        ViewportFrame(
+            magnification: base.magnification * scale,
+            anchor: CGPoint(x: focus.x + (base.anchor.x - focus.x) / scale,
+                            y: focus.y + (base.anchor.y - focus.y) / scale)
+        )
+    }
+}
+
+/// Plan the camera's position in edited time so seeking and exporting use the
+/// same path. Hold a free corner until the focus approaches it or zoom ends.
+nonisolated private struct CameraClearance {
+    private var alternate: CGPoint?
+    private var offsetX = DampedSpring(position: 0)
+    private var offsetY = DampedSpring(position: 0)
+
+    mutating func apply(
+        to frame: inout RecordingCameraLayoutFrame, canvas: CGSize, cursor: CGRect?, lens: CGRect?, dt: Double
+    ) -> Bool {
+        guard frame.cameraBubble > 0.999, frame.cameraOpacity > 0.001 else {
+            self = CameraClearance()
+            return false
+        }
+        guard cursor != nil || lens != nil || alternate != nil || offsetX.position != 0 || offsetY.position != 0 else {
+            return false
+        }
+        let original = frame.cameraRect
+        let margin = min(canvas.width, canvas.height) * 0.04
+        func obstructs(_ rect: CGRect) -> Bool {
+            let padded = rect.insetBy(dx: -margin, dy: -margin)
+            return cursor.map { padded.intersects($0) } == true || lens.map { padded.intersects($0) } == true
+        }
+        let maxX = max(0, canvas.width - original.width)
+        let maxY = max(0, canvas.height - original.height)
+        func placed(_ corner: CGPoint) -> CGRect {
+            let inset = min(margin, maxX / 2, maxY / 2)
+            return CGRect(x: inset + corner.x * (maxX - 2 * inset), y: inset + corner.y * (maxY - 2 * inset),
+                          width: original.width, height: original.height)
+        }
+        if cursor != nil || lens != nil {
+            let current = alternate.map(placed) ?? original
+            if obstructs(current) {
+                let corners = [CGPoint(x: 0, y: 0), CGPoint(x: 1, y: 0), CGPoint(x: 0, y: 1), CGPoint(x: 1, y: 1)]
+                func distance(_ corner: CGPoint) -> CGFloat {
+                    let rect = placed(corner)
+                    return hypot(rect.midX - current.midX, rect.midY - current.midY)
+                }
+                alternate = corners.filter { !obstructs(placed($0)) }.min { distance($0) < distance($1) }
+            }
+        } else {
+            alternate = nil
+        }
+        let target = alternate.map(placed) ?? original
+        offsetX.motionStep(toward: target.minX - original.minX, dt: dt)
+        offsetY.motionStep(toward: target.minY - original.minY, dt: dt)
+        frame.cameraRect.origin.x = min(max(original.minX + offsetX.position, 0), maxX)
+        frame.cameraRect.origin.y = min(max(original.minY + offsetY.position, 0), maxY)
+        // A rapid pointer jump can beat the moving camera. Fade it while it
+        // crosses the target, including when no corner has enough free space.
+        let box = frame.cameraRect
+        func visibility(near focus: CGRect?) -> CGFloat {
+            guard let focus else { return 1 }
+            let gap = max(box.minX - focus.maxX, focus.minX - box.maxX,
+                          box.minY - focus.maxY, focus.minY - box.maxY)
+            return min(max(gap / max(0.001, margin), 0), 1)
+        }
+        frame.cameraOpacity *= min(visibility(near: cursor), visibility(near: lens))
+        return frame.cameraRect != original || frame.cameraOpacity < 0.9999
+    }
+}
+
 nonisolated struct RecordingStudioMotionTimeline: Sendable {
     private struct Sample: Sendable {
         let frame: RecordingCameraLayoutFrame
         let drawRect: CGRect
         let isLayoutSettled: Bool
         let isZoomed: Bool
+        let loupe: StudioLoupe?
     }
 
     private let base: RecordingStudioLayout?
@@ -26,6 +111,7 @@ nonisolated struct RecordingStudioMotionTimeline: Sendable {
         showsCamera: Bool,
         cameraAspect: CGFloat = RecordingCameraLayoutResolver.defaultCameraAspect,
         layoutTimeline: RecordingCameraLayoutTimeline,
+        pointer: (TimeInterval) -> CGPoint? = { _ in nil },
         cues: [ZoomCue],
         capture: PointerCaptureFile,
         clipTimeline: RecordingClipTimeline,
@@ -77,6 +163,8 @@ nonisolated struct RecordingStudioMotionTimeline: Sendable {
         var samples: [Sample] = []
         samples.reserveCapacity(count)
 
+        let lensCues = cues.filter { $0.usesLoupe && $0.isEnabled && $0.zoom.isFinite && $0.zoom > 1 }
+        var clearance = CameraClearance()
         for index in 0..<count {
             let time = min(Double(index) * dt, duration)
             let reframed = reframe?.frame(at: time)
@@ -155,14 +243,45 @@ nonisolated struct RecordingStudioMotionTimeline: Sendable {
                 frame.cameraRect.size.height *= scale
                 frame.cameraCornerRadius *= scale
             }
+            var loupe: StudioLoupe?
+            if !lensCues.isEmpty {
+                let sourceTime = clipTimeline.sourceTime(at: time)
+                if let cue = ViewportTimeline.activeCue(at: sourceTime, cues: lensCues) {
+                    let focus = cue.anchorMode == .pinnedAnchor ? cue.pinnedPoint : pointer(time) ?? cue.pinnedPoint
+                    let ramp = min(0.16, cue.duration / 2)
+                    let edge = min(sourceTime - cue.start, cue.end - sourceTime)
+                    let progress = cue.skipsEasing || ramp <= 0 ? 1 : min(max(edge / ramp, 0), 1)
+                    let scale = 1 + (min(cue.zoom, RecordingZoomAmount.maximum) - 1) * progress * progress * (3 - 2 * progress)
+                    if scale > 1.0001, focus.x >= crop.minX, focus.x <= crop.maxX,
+                       focus.y >= crop.minY, focus.y <= crop.maxY {
+                        loupe = StudioLoupe(focus: focus, scale: scale)
+                    }
+                }
+            }
+            var cameraMoved = false
+            if showsCamera, style.camera.avoidsCursor {
+                var cursorRegion: CGRect?
+                let lens = loupe?.circle(in: frame.screenRect, drawRect: appliedDrawRect)
+                if zoomed || loupe != nil, !style.hidesCursor, let point = pointer(time) {
+                    let tip = CGPoint(x: appliedDrawRect.minX + point.x * appliedDrawRect.width,
+                                      y: appliedDrawRect.minY + point.y * appliedDrawRect.height)
+                    let extent = min(canvasSize.width, canvasSize.height) * 0.035 * style.cursorScale
+                    let cursor = CGRect(x: tip.x - extent, y: tip.y - extent, width: 2 * extent, height: 2 * extent)
+                    if frame.screenRect.intersects(cursor) {
+                        cursorRegion = cursor
+                    }
+                }
+                cameraMoved = clearance.apply(to: &frame, canvas: canvasSize, cursor: cursorRegion, lens: lens, dt: dt)
+            }
             samples.append(Sample(
                 frame: frame,
                 drawRect: appliedDrawRect,
-                isLayoutSettled: layoutSpring.isSettled(on: destination)
+                isLayoutSettled: !cameraMoved && layoutSpring.isSettled(on: destination)
                     && (style.camera.zoomResponse != .magnification || cameraLayout.kind != .pictureInPicture
                         || (drawSpring.isSettled(on: drawnCrop)
                             && (targets.zoomProgress(at: time) < 0.0001 || targets.zoomProgress(at: time) > 0.9999))),
-                isZoomed: zoomed
+                isZoomed: zoomed,
+                loupe: loupe
             ))
         }
         return RecordingStudioMotionTimeline(base: base, samples: samples, duration: duration)
@@ -194,6 +313,7 @@ nonisolated struct RecordingStudioMotionTimeline: Sendable {
         )
     }
 
+    func loupe(at time: TimeInterval) -> StudioLoupe? { sample(at: time)?.loupe }
     func isLayoutSettled(at time: TimeInterval) -> Bool { sample(at: time)?.isLayoutSettled ?? false }
     func isZoomed(at time: TimeInterval) -> Bool { sample(at: time)?.isZoomed ?? false }
 
@@ -217,7 +337,8 @@ nonisolated struct RecordingStudioMotionTimeline: Sendable {
             ),
             drawRect: a.drawRect.motionLerp(b.drawRect, t),
             isLayoutSettled: a.isLayoutSettled && b.isLayoutSettled,
-            isZoomed: a.isZoomed
+            isZoomed: a.isZoomed,
+            loupe: t < 0.5 ? a.loupe : b.loupe
         )
     }
 

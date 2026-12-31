@@ -67,7 +67,7 @@ nonisolated enum MultipartCloudUpload {
         var errorDescription: String? {
             switch self {
             case .workerNeedsUpdate:
-                "Update the Upshot Cloud Worker to upload large recordings."
+                "Update the Upshot Cloud Worker to support private links and large recordings."
             case .rejected(let status):
                 "Cloud upload failed (HTTP \(status))."
             }
@@ -82,7 +82,11 @@ nonisolated enum MultipartCloudUpload {
     ) async throws -> (Data, URLResponse) {
         guard let uploadURL = template.url else { throw URLError(.badURL) }
         var start = template
-        start.url = uploadURL.appendingPathComponent("multipart")
+        // A distinct initiation endpoint prevents older workers from silently
+        // accepting a protected upload as public. Never fall back on failure.
+        let isPrivate = template.value(forHTTPHeaderField: "X-Access-Hash") != nil
+        let multipartURL = uploadURL.appendingPathComponent("multipart")
+        start.url = isPrivate ? uploadURL.deletingLastPathComponent().appendingPathComponent("private-upload") : multipartURL
         start.httpMethod = "POST"
         let session: Session
         do {
@@ -91,7 +95,11 @@ nonisolated enum MultipartCloudUpload {
             throw UploadError.workerNeedsUpdate
         }
         var request = template
-        request.url = start.url!.appendingPathComponent(session.id)
+        if isPrivate && session.id.wholeMatch(of: /[a-f0-9]{32}/) == nil {
+            throw UploadError.workerNeedsUpdate
+        }
+        request.setValue(nil, forHTTPHeaderField: "X-Access-Hash")
+        request.url = multipartURL.appendingPathComponent(session.id)
         var query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!
         query.queryItems = [
             URLQueryItem(name: "key", value: session.key),

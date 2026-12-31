@@ -15,6 +15,7 @@
 import AppKit
 import AVFoundation
 @preconcurrency import CoreMedia
+import CryptoKit
 import ImageIO
 import UniformTypeIdentifiers
 
@@ -67,6 +68,7 @@ final class CloudUploader: NSObject {
         fileURL: URL,
         title: String? = nil,
         socialEnabled: Bool = true,
+        password: String? = nil,
         notes: String? = nil,
         exportConfiguration: RecordingStudioExporter.Configuration? = nil,
         renderedDocument: RecordingEditDocument? = nil,
@@ -85,6 +87,8 @@ final class CloudUploader: NSObject {
             let directory = fileURL.deletingLastPathComponent()
             let session = RecordingSession.isSessionDirectory(directory)
                 ? RecordingSession(directoryURL: directory) : nil
+            var pinnedMovie: URL?
+            defer { if let pinnedMovie { try? FileManager.default.removeItem(at: pinnedMovie) } }
             var configuration = exportConfiguration
             let document = renderedDocument ?? session?.effectiveEditDocument()
             if configuration == nil, let session {
@@ -97,7 +101,9 @@ final class CloudUploader: NSObject {
                 } else if exportOptions == nil, exportAppearance == nil,
                           document?.exportSettings?.playsInBrowsers == true,
                           let existing = session.freshFinalURL(matching: document),
-                          existing.pathExtension == VideoExportContainer.mp4.fileExtension {
+                          existing.pathExtension == VideoExportContainer.mp4.fileExtension,
+                          let pinned = Self.pinMovie(existing) {
+                    pinnedMovie = pinned
                     destination = existing
                 } else {
                     configuration = try await RecordingSessionRenderer.makeConfiguration(for: session)
@@ -129,7 +135,7 @@ final class CloudUploader: NSObject {
                 async let uploading = Self.streamUpload(
                     fileURL: pendingDestination, filename: filename, contentType: contentType,
                     mediaType: "video", width: dimensions.width, height: dimensions.height,
-                    duration: duration, title: title, socialEnabled: socialEnabled,
+                    duration: duration, title: title, socialEnabled: socialEnabled, password: password,
                     creds: creds, progress: report, growingSource: source
                 )
                 var temporaryURL: URL?
@@ -148,30 +154,36 @@ final class CloudUploader: NSObject {
                     try Task.checkCancellation()
                     source.finished(rendered)
                     result = try await uploading
-                    if let session, matchesProjectSettings {
-                        destination = try session.installFinalVideo(movingFrom: rendered, renderedFrom: document)
-                    } else {
-                        destination = rendered
+                    if let session, matchesProjectSettings, let pinned = Self.pinMovie(rendered) {
+                        pinnedMovie = pinned
+                        try session.installFinalVideo(movingFrom: rendered, renderedFrom: document)
                     }
                     scheduleSidecarUpload(
-                        uploadID: result.id, fileURL: destination, session: session, isEditedCut: true,
-                        title: title, creds: creds, removeFileAfterUpload: destination == rendered
+                        uploadID: result.id, fileURL: pinnedMovie ?? rendered, session: session,
+                        document: document, timeline: configuration.clipTimeline,
+                        includesNarration: RecordingHandoff.includesNarration(
+                            replaced: configuration.audioReplacementURL != nil,
+                            volume: configuration.audioVolume, removeAudio: configuration.exportSettings.removeAudio
+                        ),
+                        title: title, creds: creds, removeFileAfterUpload: true
                     )
+                    pinnedMovie = nil
                     temporaryURL = nil
                 } catch {
                     source.failed(error)
                     throw error
                 }
             } else {
+                let movieSource = pinnedMovie ?? destination
                 let mimeType = mimeTypeForFile(destination)
                 let isVideo = mimeType.hasPrefix("video/")
-                let metadata = isVideo ? await videoDimensions(at: destination) : (dimensions: nil, duration: nil)
+                let metadata = isVideo ? await videoDimensions(at: movieSource) : (dimensions: nil, duration: nil)
                 let dimensions = isVideo ? metadata.dimensions : imageDimensions(at: destination)
                 let strippedUploadURL = isVideo ? nil : ScreenshotMetadataWriter.stripPrivateMetadataCopy(of: destination)
                 if !isVideo, strippedUploadURL == nil {
                     throw CloudUploadError.metadataRemovalFailed
                 }
-                let convertedVideoURL = isVideo ? try await BrowserPlayableVideoFile.temporaryConversion(of: destination) : nil
+                let convertedVideoURL = isVideo ? try await BrowserPlayableVideoFile.temporaryConversion(of: movieSource) : nil
                 defer {
                     for temporaryURL in [strippedUploadURL, convertedVideoURL].compactMap(\.self) {
                         try? FileManager.default.removeItem(at: temporaryURL)
@@ -181,17 +193,23 @@ final class CloudUploader: NSObject {
                     ? destination.lastPathComponent
                     : destination.deletingPathExtension().lastPathComponent + "." + VideoExportContainer.mp4.fileExtension
                 result = try await Self.streamUpload(
-                    fileURL: strippedUploadURL ?? convertedVideoURL ?? destination, filename: filename,
+                    fileURL: strippedUploadURL ?? convertedVideoURL ?? movieSource, filename: filename,
                     contentType: convertedVideoURL == nil ? mimeType : "video/mp4",
                     mediaType: isVideo ? "video" : "image", width: dimensions?.width, height: dimensions?.height,
-                    duration: metadata.duration, title: title, socialEnabled: socialEnabled,
+                    duration: metadata.duration, title: title, socialEnabled: socialEnabled, password: password,
                     creds: creds, progress: report
                 )
                 if isVideo {
                     scheduleSidecarUpload(
-                        uploadID: result.id, fileURL: destination, session: session,
-                        isEditedCut: session.map { destination != $0.screenURL } ?? false, title: title, creds: creds
+                        uploadID: result.id, fileURL: movieSource, session: session,
+                        document: document, timeline: document?.clips.map(RecordingClipTimeline.init(segments:)),
+                        includesNarration: RecordingHandoff.includesNarration(
+                            replaced: document?.replacementAudioFileName != nil,
+                            volume: document?.audioVolume ?? 1, removeAudio: document?.exportSettings?.removeAudio ?? false
+                        ),
+                        title: title, creds: creds, removeFileAfterUpload: pinnedMovie != nil
                     )
+                    pinnedMovie = nil
                 }
             }
             try Task.checkCancellation()
@@ -268,8 +286,24 @@ final class CloudUploader: NSObject {
         AppLog.event("recording", "cloud_share_notes_uploaded")
     }
 
+    // A later export replaces the cached movie by name. Hold the uploaded
+    // version until its poster, sound and optional summary have all finished.
+    private static func pinMovie(_ movie: URL) -> URL? {
+        let pin = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString)
+            .appendingPathExtension(movie.pathExtension)
+        do {
+            try FileManager.default.linkItem(at: movie, to: pin)
+            return pin
+        } catch {
+            AppLog.event("capture", "cloud_video_cache_skipped", fields: ["error": AppLog.error(error)])
+            return nil
+        }
+    }
+
     private func scheduleSidecarUpload(
-        uploadID: String, fileURL: URL, session: RecordingSession?, isEditedCut: Bool,
+        uploadID: String, fileURL: URL, session: RecordingSession?,
+        document: RecordingEditDocument?, timeline: RecordingClipTimeline?, includesNarration: Bool,
         title: String?, creds: CloudCredentials, removeFileAfterUpload: Bool = false
     ) {
         let createdAt = session?.loadCaptureManifest()?.createdAt
@@ -280,11 +314,13 @@ final class CloudUploader: NSObject {
         let summaryConfiguration = SummarySettingsStore.shared.configuration.flatMap { $0.isComplete ? $0 : nil }
         Task.detached(priority: .utility) {
             defer { if removeFileAfterUpload { try? FileManager.default.removeItem(at: fileURL) } }
+            let narration = CloudSidecarUploader.Narration(
+                document: document, timeline: timeline, includesNarration: includesNarration
+            )
             await CloudSidecarUploader.uploadVideoSidecars(
                 uploadID: uploadID,
                 uploadedFileURL: fileURL,
-                session: session,
-                isEditedCut: isEditedCut,
+                narration: narration,
                 createdAt: createdAt,
                 customTitle: title,
                 creds: creds
@@ -293,8 +329,7 @@ final class CloudUploader: NSObject {
                 await RecordingSummaryUploader.uploadSummary(
                     uploadID: uploadID,
                     uploadedFileURL: fileURL,
-                    session: session,
-                    isEditedCut: isEditedCut,
+                    narration: narration,
                     configuration: summaryConfiguration,
                     creds: creds
                 )
@@ -397,6 +432,7 @@ final class CloudUploader: NSObject {
         duration: Double?,
         title: String?,
         socialEnabled: Bool,
+        password: String?,
         creds: CloudCredentials,
         progress: (@Sendable (Double) -> Void)?,
         growingSource: GrowingCloudUploadSource? = nil
@@ -425,6 +461,15 @@ final class CloudUploader: NSObject {
         }
         request.setValue(socialEnabled ? "true" : "false", forHTTPHeaderField: "X-Social-Enabled")
 
+        if let password {
+            guard url.scheme?.lowercased() == "https" || ["localhost", "127.0.0.1", "[::1]"].contains(url.host?.lowercased() ?? "") else {
+                throw CloudUploadError.privateShareRequiresHTTPS
+            }
+            // This is a generated per-upload secret, never a user-chosen password.
+            let verifier = SHA256.hash(data: Data(password.utf8)).map { String(format: "%02x", $0) }.joined()
+            request.setValue(verifier, forHTTPHeaderField: "X-Access-Hash")
+        }
+
         let progressDelegate = UploadProgressDelegate { sent, expected in
             guard expected > 0 else { return }
             progress?(min(1, Double(sent) / Double(expected)))
@@ -433,7 +478,7 @@ final class CloudUploader: NSObject {
         let responseData: Data
         let response: URLResponse
         let size = growingSource == nil ? (try fileURL.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) : 0
-        if growingSource != nil || size >= 90 * 1024 * 1024 {
+        if password != nil || growingSource != nil || size >= 90 * 1024 * 1024 {
             (responseData, response) = try await MultipartCloudUpload.upload(
                 fileURL: fileURL, request: request, progress: progress, growingSource: growingSource
             )
@@ -550,6 +595,7 @@ private final class UploadProgressDelegate: NSObject, URLSessionTaskDelegate, Se
 // MARK: - Errors
 
 enum CloudUploadError: LocalizedError {
+    case privateShareRequiresHTTPS
     case notesUnsupported
     case alreadyUploading
     case notConfigured
@@ -561,6 +607,8 @@ enum CloudUploadError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
+        case .privateShareRequiresHTTPS:
+            "Private sharing requires a secure HTTPS worker URL."
         case .metadataRemovalFailed:
             "Upshot could not remove the capture's app, website, and repository metadata, so the image was not uploaded."
         case .notesUnsupported:

@@ -16,6 +16,7 @@ import { Route as ApiVersionRouteImport } from './routes/api/version'
 import { Route as ApiUploadRouteImport } from './routes/api/upload'
 import { Route as ApiSetupRouteImport } from './routes/api/setup'
 import { Route as ApiRegisterRouteImport } from './routes/api/register'
+import { Route as ApiPrivateUploadRouteImport } from './routes/api/private-upload'
 import { Route as ApiPingRouteImport } from './routes/api/ping'
 import { Route as ApiOwnerRouteImport } from './routes/api/owner'
 import { Route as ApiViewIdRouteImport } from './routes/api/view.$id'
@@ -31,6 +32,7 @@ import { Route as ApiMediaIdRouteImport } from './routes/api/media.$id'
 import { Route as ApiLikesIdRouteImport } from './routes/api/likes.$id'
 import { Route as ApiInsightsIdRouteImport } from './routes/api/insights.$id'
 import { Route as ApiImageIdRouteImport } from './routes/api/image.$id'
+import { Route as ApiEngagementIdRouteImport } from './routes/api/engagement.$id'
 import { Route as ApiCommentsIdRouteImport } from './routes/api/comments.$id'
 import { Route as ApiCaptionsIdRouteImport } from './routes/api/captions.$id'
 import { Route as ApiAuthMeRouteImport } from './routes/api/auth/me'
@@ -75,6 +77,11 @@ const ApiSetupRoute = ApiSetupRouteImport.update({
 const ApiRegisterRoute = ApiRegisterRouteImport.update({
   id: '/api/register',
   path: '/api/register',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPrivateUploadRoute = ApiPrivateUploadRouteImport.update({
+  id: '/api/private-upload',
+  path: '/api/private-upload',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPingRoute = ApiPingRouteImport.update({
@@ -152,6 +159,11 @@ const ApiImageIdRoute = ApiImageIdRouteImport.update({
   path: '/api/image/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiEngagementIdRoute = ApiEngagementIdRouteImport.update({
+  id: '/api/engagement/$id',
+  path: '/api/engagement/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCommentsIdRoute = ApiCommentsIdRouteImport.update({
   id: '/api/comments/$id',
   path: '/api/comments/$id',
@@ -209,6 +221,7 @@ export interface FileRoutesByFullPath {
   '/$id': typeof IdRoute
   '/api/owner': typeof ApiOwnerRoute
   '/api/ping': typeof ApiPingRoute
+  '/api/private-upload': typeof ApiPrivateUploadRoute
   '/api/register': typeof ApiRegisterRoute
   '/api/setup': typeof ApiSetupRoute
   '/api/upload': typeof ApiUploadRouteWithChildren
@@ -220,6 +233,7 @@ export interface FileRoutesByFullPath {
   '/api/auth/me': typeof ApiAuthMeRoute
   '/api/captions/$id': typeof ApiCaptionsIdRoute
   '/api/comments/$id': typeof ApiCommentsIdRoute
+  '/api/engagement/$id': typeof ApiEngagementIdRoute
   '/api/image/$id': typeof ApiImageIdRoute
   '/api/insights/$id': typeof ApiInsightsIdRoute
   '/api/likes/$id': typeof ApiLikesIdRoute
@@ -243,6 +257,7 @@ export interface FileRoutesByTo {
   '/$id': typeof IdRoute
   '/api/owner': typeof ApiOwnerRoute
   '/api/ping': typeof ApiPingRoute
+  '/api/private-upload': typeof ApiPrivateUploadRoute
   '/api/register': typeof ApiRegisterRoute
   '/api/setup': typeof ApiSetupRoute
   '/api/upload': typeof ApiUploadRouteWithChildren
@@ -254,6 +269,7 @@ export interface FileRoutesByTo {
   '/api/auth/me': typeof ApiAuthMeRoute
   '/api/captions/$id': typeof ApiCaptionsIdRoute
   '/api/comments/$id': typeof ApiCommentsIdRoute
+  '/api/engagement/$id': typeof ApiEngagementIdRoute
   '/api/image/$id': typeof ApiImageIdRoute
   '/api/insights/$id': typeof ApiInsightsIdRoute
   '/api/likes/$id': typeof ApiLikesIdRoute
@@ -278,6 +294,7 @@ export interface FileRoutesById {
   '/$id': typeof IdRoute
   '/api/owner': typeof ApiOwnerRoute
   '/api/ping': typeof ApiPingRoute
+  '/api/private-upload': typeof ApiPrivateUploadRoute
   '/api/register': typeof ApiRegisterRoute
   '/api/setup': typeof ApiSetupRoute
   '/api/upload': typeof ApiUploadRouteWithChildren
@@ -289,6 +306,7 @@ export interface FileRoutesById {
   '/api/auth/me': typeof ApiAuthMeRoute
   '/api/captions/$id': typeof ApiCaptionsIdRoute
   '/api/comments/$id': typeof ApiCommentsIdRoute
+  '/api/engagement/$id': typeof ApiEngagementIdRoute
   '/api/image/$id': typeof ApiImageIdRoute
   '/api/insights/$id': typeof ApiInsightsIdRoute
   '/api/likes/$id': typeof ApiLikesIdRoute
@@ -314,6 +332,7 @@ export interface FileRouteTypes {
     | '/$id'
     | '/api/owner'
     | '/api/ping'
+    | '/api/private-upload'
     | '/api/register'
     | '/api/setup'
     | '/api/upload'
@@ -325,6 +344,7 @@ export interface FileRouteTypes {
     | '/api/auth/me'
     | '/api/captions/$id'
     | '/api/comments/$id'
+    | '/api/engagement/$id'
     | '/api/image/$id'
     | '/api/insights/$id'
     | '/api/likes/$id'
@@ -348,6 +368,7 @@ export interface FileRouteTypes {
     | '/$id'
     | '/api/owner'
     | '/api/ping'
+    | '/api/private-upload'
     | '/api/register'
     | '/api/setup'
     | '/api/upload'
@@ -359,6 +380,7 @@ export interface FileRouteTypes {
     | '/api/auth/me'
     | '/api/captions/$id'
     | '/api/comments/$id'
+    | '/api/engagement/$id'
     | '/api/image/$id'
     | '/api/insights/$id'
     | '/api/likes/$id'
@@ -382,6 +404,7 @@ export interface FileRouteTypes {
     | '/$id'
     | '/api/owner'
     | '/api/ping'
+    | '/api/private-upload'
     | '/api/register'
     | '/api/setup'
     | '/api/upload'
@@ -393,6 +416,7 @@ export interface FileRouteTypes {
     | '/api/auth/me'
     | '/api/captions/$id'
     | '/api/comments/$id'
+    | '/api/engagement/$id'
     | '/api/image/$id'
     | '/api/insights/$id'
     | '/api/likes/$id'
@@ -417,6 +441,7 @@ export interface RootRouteChildren {
   IdRoute: typeof IdRoute
   ApiOwnerRoute: typeof ApiOwnerRoute
   ApiPingRoute: typeof ApiPingRoute
+  ApiPrivateUploadRoute: typeof ApiPrivateUploadRoute
   ApiRegisterRoute: typeof ApiRegisterRoute
   ApiSetupRoute: typeof ApiSetupRoute
   ApiUploadRoute: typeof ApiUploadRouteWithChildren
@@ -428,6 +453,7 @@ export interface RootRouteChildren {
   ApiAuthMeRoute: typeof ApiAuthMeRoute
   ApiCaptionsIdRoute: typeof ApiCaptionsIdRoute
   ApiCommentsIdRoute: typeof ApiCommentsIdRoute
+  ApiEngagementIdRoute: typeof ApiEngagementIdRoute
   ApiImageIdRoute: typeof ApiImageIdRoute
   ApiInsightsIdRoute: typeof ApiInsightsIdRoute
   ApiLikesIdRoute: typeof ApiLikesIdRoute
@@ -493,6 +519,13 @@ declare module '@tanstack/react-router' {
       path: '/api/register'
       fullPath: '/api/register'
       preLoaderRoute: typeof ApiRegisterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/private-upload': {
+      id: '/api/private-upload'
+      path: '/api/private-upload'
+      fullPath: '/api/private-upload'
+      preLoaderRoute: typeof ApiPrivateUploadRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/ping': {
@@ -600,6 +633,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiImageIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/engagement/$id': {
+      id: '/api/engagement/$id'
+      path: '/api/engagement/$id'
+      fullPath: '/api/engagement/$id'
+      preLoaderRoute: typeof ApiEngagementIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/comments/$id': {
       id: '/api/comments/$id'
       path: '/api/comments/$id'
@@ -703,6 +743,7 @@ const rootRouteChildren: RootRouteChildren = {
   IdRoute: IdRoute,
   ApiOwnerRoute: ApiOwnerRoute,
   ApiPingRoute: ApiPingRoute,
+  ApiPrivateUploadRoute: ApiPrivateUploadRoute,
   ApiRegisterRoute: ApiRegisterRoute,
   ApiSetupRoute: ApiSetupRoute,
   ApiUploadRoute: ApiUploadRouteWithChildren,
@@ -714,6 +755,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthMeRoute: ApiAuthMeRoute,
   ApiCaptionsIdRoute: ApiCaptionsIdRoute,
   ApiCommentsIdRoute: ApiCommentsIdRoute,
+  ApiEngagementIdRoute: ApiEngagementIdRoute,
   ApiImageIdRoute: ApiImageIdRoute,
   ApiInsightsIdRoute: ApiInsightsIdRoute,
   ApiLikesIdRoute: ApiLikesIdRoute,

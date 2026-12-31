@@ -300,6 +300,10 @@ enum AppAlerts {
         AppAlert(title: "Recording Ended Early", message: message, actions: [.ok])
     }
 
+    static func recordingSavedWithWarnings(message: String) -> AppAlert {
+        AppAlert(title: "Recording Saved With Warnings", message: message, actions: [.ok])
+    }
+
     static func recordingNotSaved(message: String) -> AppAlert {
         AppAlert(title: "Couldn\u{2019}t Save Recording", message: message, actions: [.ok])
     }

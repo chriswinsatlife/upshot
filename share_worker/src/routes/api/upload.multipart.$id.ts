@@ -78,7 +78,9 @@ async function handle(request: Request, id: string) {
     }
     const metadata = object.customMetadata?.uploadMetadata;
     if (!metadata) return json({ error: "Upload metadata is missing" }, 400);
-    const fields = JSON.parse(metadata) as Pick<
+    const { accessHash, ...fields } = JSON.parse(metadata) as {
+      accessHash?: string | null;
+    } & Pick<
       typeof uploads.$inferInsert,
       | "filename"
       | "contentType"
@@ -89,9 +91,25 @@ async function handle(request: Request, id: string) {
       | "title"
       | "socialEnabled"
     >;
+    // Accept multipart uploads begun by older workers as well as new IDs.
+    const isPrivate = /^[a-f0-9]{32}$/.test(id);
+    const isPublic = /^(?:[a-f0-9]{8}|[a-z0-9]{16})$/.test(id);
+    if (
+      !(isPublic && accessHash == null) &&
+      !(isPrivate && /^[a-f0-9]{64}$/.test(accessHash ?? ""))
+    ) {
+      return json({ error: "Invalid upload access settings" }, 400);
+    }
     await db
       .insert(uploads)
-      .values({ ...fields, id, r2Key: key, size: object.size })
+      .values({
+        ...fields,
+        id,
+        r2Key: key,
+        size: object.size,
+        access: isPrivate ? "password" : "link",
+        passwordHash: isPrivate ? `code:${accessHash}` : null,
+      })
       .onConflictDoNothing({ target: uploads.id });
     return json(
       {

@@ -15,13 +15,16 @@ nonisolated final class RecordingAudioTrackExport: @unchecked Sendable {
         mono: Bool,
         title: String,
         writer: AVAssetWriter,
-        clipTimeline: RecordingClipTimeline? = nil
+        clipTimeline: RecordingClipTimeline? = nil,
+        microphone: RecordingMicrophoneProcessing? = nil
     ) throws {
         self.title = title
         reader = try AVAssetReader(asset: asset)
         reader.timeRange = timeRange
         output = AVAssetReaderAudioMixOutput(audioTracks: [track], audioSettings: RecordingAudioChannels.decodedSettings(mono: mono))
-        output.audioMix = RecordingAudioGain.makeMix(tracks: [track], volume: volume, clipTimeline: clipTimeline)
+        output.audioMix = RecordingAudioGain.makeMix(
+            tracks: [track], volume: volume, clipTimeline: clipTimeline, microphone: microphone
+        )
         output.alwaysCopiesSampleData = false
         guard reader.canAdd(output) else { throw RecordingStudioExporter.ExportError.writerFailed(nil) }
         reader.add(output)

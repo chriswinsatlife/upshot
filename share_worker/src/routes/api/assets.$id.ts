@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { uploads } from "@/db/schema";
 import { json, optionsResponse, protectedApi } from "@/lib/api.server";
+import { chaptersSchema } from "@/lib/chapters";
 import { parseStoryboardMeta } from "@/lib/storyboard";
 import { parseTranscript } from "@/lib/transcript";
 import { ensureSchema, getUploadById } from "@/lib/uploads.server";
@@ -127,24 +128,29 @@ export const Route = createFileRoute("/api/assets/$id")({
           const chapters = formData.get("chapters");
           if (typeof chapters === "string" && chapters.length > 0) {
             try {
-              const parsed = JSON.parse(chapters);
-              if (Array.isArray(parsed)) {
-                updates.chapters = JSON.stringify(
-                  parsed
-                    .filter(
-                      (chapter) =>
-                        typeof chapter === "object" &&
-                        chapter !== null &&
-                        typeof chapter.title === "string" &&
-                        Number.isFinite(chapter.start),
-                    )
-                    .map((chapter) => ({
-                      title: String(chapter.title).slice(0, 200),
-                      start: Number(chapter.start),
-                    })),
-                );
-                stored.push("chapters");
-              }
+              const parsed: unknown = JSON.parse(chapters);
+              if (!Array.isArray(parsed))
+                return json({ error: "Chapters must be a list" }, 400);
+              // The page accepts at most 100 markers. Ignore malformed marks
+              // individually instead of leaving an unreadable list in storage.
+              const marks = parsed
+                .flatMap((entry: unknown) => {
+                  const result = chaptersSchema.element.safeParse(
+                    typeof entry === "object" &&
+                      entry &&
+                      "title" in entry &&
+                      typeof entry.title === "string"
+                      ? { ...entry, title: entry.title.trim().slice(0, 200) }
+                      : entry,
+                  );
+                  return result.success ? [result.data] : [];
+                })
+                .sort((a, b) => a.start - b.start)
+                .slice(0, 100);
+              if (parsed.length && !marks.length)
+                return json({ error: "No usable chapters" }, 400);
+              updates.chapters = JSON.stringify(marks);
+              stored.push("chapters");
             } catch {
               return json({ error: "Chapters is not valid JSON" }, 400);
             }

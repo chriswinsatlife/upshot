@@ -21,7 +21,7 @@ final class RecordingPenPresenter {
     private init() {}
 
     static func toggleLivePen() {
-        guard ScreenRecordingManager.shared.state == .recording else { return }
+        guard ScreenRecordingManager.shared.state == .recording, !ScreenRecordingManager.shared.recordsDeviceScreen else { return }
         shared.setEnabled(!shared.isEnabled)
     }
 

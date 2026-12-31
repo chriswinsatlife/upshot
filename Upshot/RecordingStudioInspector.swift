@@ -587,10 +587,19 @@ struct StudioInspector: View {
 
     private func selectedZoomControls(for selected: ZoomCue) -> some View {
         controls {
+            InterfaceToggleRow("Loupe zoom", isOn: Binding(
+                get: { selected.usesLoupe },
+                set: { enabled in
+                    var updated = selected
+                    updated.usesLoupe = enabled
+                    model.updateZoomCue(updated)
+                }
+            ))
+            .help("Magnify only the area under the cursor or a pinned point. The rest of the recording stays visible.")
             modeSwitchRow(
                 "Focus",
                 selection: Binding(
-                    get: { selected.anchorMode },
+                    get: { selected.usesLoupe && selected.anchorMode != .pinnedAnchor ? .pointerAnchor : selected.anchorMode },
                     set: { anchorMode in
                         var updated = selected
                         updated.anchorMode = anchorMode
@@ -601,7 +610,8 @@ struct StudioInspector: View {
                         AppLog.event("recording", "zoom_tracking_changed", fields: ["mode": anchorMode.rawValue])
                     }
                 ),
-                options: ZoomAnchorMode.allCases.map { InterfaceModeSwitchOption(value: $0, title: $0.inspectorTitle) }
+                options: (selected.usesLoupe ? [.pointerAnchor, .pinnedAnchor] : ZoomAnchorMode.allCases)
+                    .map { InterfaceModeSwitchOption(value: $0, title: $0.inspectorTitle) }
             )
 
             if selected.anchorMode == .pinnedAnchor {
@@ -636,6 +646,8 @@ struct StudioInspector: View {
                     Label("Target Pointer", systemImage: "scope")
                 }
                 .help("Aim the zoom at the pointer's position under the playhead")
+            } else if selected.usesLoupe {
+                InspectorHalfField { zoomAmountSlider(for: selected) }
             } else {
                 InspectorFieldPair {
                     zoomAmountSlider(for: selected)
@@ -979,6 +991,12 @@ struct StudioInspector: View {
                 if model.hasAudio {
                     InspectorHalfField {
                         InspectorSlider("Volume", value: $model.audioVolume, range: 0...2, format: .percent())
+                    }
+                    if model.canEnhanceMicrophone {
+                        InterfaceToggleRow("Reduce microphone noise", isOn: $model.voiceSettings.reduceNoise)
+                            .help("Reduce low rumble and background noise between words on this Mac.")
+                        InterfaceToggleRow("Level voice", isOn: $model.voiceSettings.levelVoice)
+                            .help("Even out quiet and loud speech on the microphone track.")
                     }
                     InterfaceToggleRow("Mono export", isOn: $model.exportDeliveryOptions.monoAudio)
                 }

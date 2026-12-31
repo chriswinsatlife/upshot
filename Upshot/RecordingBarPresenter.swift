@@ -31,6 +31,12 @@ final class RecordingBarPresenter {
 
     @ObservationIgnored private var panel: NSPanel?
 
+    @ObservationIgnored private(set) var pickerSession = UUID()
+
+    var isPickerVisible: Bool {
+        mode == .picker && panel?.isVisible == true && !ScreenRecordingManager.shared.isActive
+    }
+
     var recordingWindowIDs: Set<CGWindowID> {
         guard mode == .recording, let panel, panel.isVisible, panel.windowNumber > 0 else { return [] }
         return [CGWindowID(panel.windowNumber)]
@@ -68,10 +74,13 @@ final class RecordingBarPresenter {
         position(panel, displayID: ActiveDisplayResolver.activeDisplayID(preferPointer: false))
         panel.orderFrontRegardless()
         panel.makeKey()
-        warmCameraPreviewIfEnabled()
+        if isPickerVisible {
+            CameraRecordingManager.shared.updatePickerPreview(deviceID: UpshotPreferences.recordingCameraDeviceID)
+        }
     }
 
     func showRecording(displayID: CGDirectDisplayID?) {
+        pickerSession = UUID()
         let panel = panel ?? makePanel()
         PreviewWindowCaptureExclusion.shared.register(window: panel)
         panel.level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue + 2)
@@ -100,7 +109,9 @@ final class RecordingBarPresenter {
         if mode == .picker { CaptureCountdownPresenter.shared.cancel() }
         RecordingSourceTargetPresenter.shared.cancel()
         RecordingAreaSelectionPresenter.shared.cancel()
+        pickerSession = UUID()
         panel?.orderOut(nil)
+        CameraRecordingManager.shared.updatePickerPreview(deviceID: nil)
         mode = .picker
         isTeleprompterOpen = false
     }
@@ -158,15 +169,6 @@ final class RecordingBarPresenter {
         return CGRect(origin: origin, size: size)
     }
 
-    private func warmCameraPreviewIfEnabled() {
-        let cameraID = UpshotPreferences.recordingCameraDeviceID
-        guard !cameraID.isEmpty else { return }
-        let displayID = ActiveDisplayResolver.activeDisplayID(preferPointer: false)
-        Task {
-            await CameraRecordingManager.shared.startPreview(deviceID: cameraID, displayID: displayID)
-        }
-    }
-
     private func makePanel() -> NSPanel {
         let size = CGSize(width: BarMetrics.panelWidth, height: BarMetrics.panelHeight)
         let panel = RecordingBarPanel(
@@ -190,7 +192,11 @@ final class RecordingBarPresenter {
         panel.titlebarAppearsTransparent = true
         PreviewWindowCaptureExclusion.shared.register(window: panel)
 
-        let hostingView = RecordingBarHostingView(rootView: RecordingBarView())
+        // This panel has its own SwiftUI tree. Its device choices must reach
+        // the same defaults suite the capture engine reads at start.
+        let hostingView = RecordingBarHostingView(
+            rootView: RecordingBarView().defaultAppStorage(UpshotStorage.defaults)
+        )
         hostingView.frame = CGRect(origin: .zero, size: size)
         hostingView.sizingOptions = []
         hostingView.translatesAutoresizingMaskIntoConstraints = true
@@ -232,7 +238,6 @@ private final class RecordingBarPanel: NSPanel {
             return
         }
         RecordingBarPresenter.shared.hide()
-        Task { await CameraRecordingManager.shared.stopPreview() }
     }
 }
 

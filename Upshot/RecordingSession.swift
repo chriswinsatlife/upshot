@@ -277,9 +277,11 @@ nonisolated enum RecordingSessionStore {
         formatter.dateFormat = "yyyy-MM-dd-HH-mm-ss"
         formatter.locale = Locale(identifier: "en_US_POSIX")
         let name = "Upshot_\(formatter.string(from: Date()))_\(UUID().uuidString.prefix(6))"
-        let directory = recordingsDirectory
-            .appendingPathComponent(name)
-            .appendingPathExtension(RecordingSession.directoryExtension)
+        // Match the directory URL used by history. SwiftUI keys Studio windows by
+        // URL value, so a missing trailing slash would create a second window.
+        let directory = recordingsDirectory.appendingPathComponent(
+            "\(name).\(RecordingSession.directoryExtension)", isDirectory: true
+        )
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         DevelopmentCaptureMarker.mark(directory)
         return RecordingSession(directoryURL: directory)

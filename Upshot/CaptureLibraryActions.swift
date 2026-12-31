@@ -129,7 +129,7 @@ extension CaptureLibraryModel {
             self.uploadingItemID = id
             defer { self.uploadingItemID = nil }
             let result = try await CloudUploader.shared.upload(itemID: id, fileURL: item.fileURL,
-                title: options.trimmedTitleOrNil, socialEnabled: options.socialEnabled)
+                title: options.trimmedTitleOrNil, socialEnabled: options.socialEnabled, password: options.password)
             ScreenshotHistoryStore.shared.setLibraryCloudURL(id: id, cloudURL: result.url)
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(result.url, forType: .string)

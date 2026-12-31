@@ -2,6 +2,22 @@ import CoreGraphics
 import CoreMedia
 import Foundation
 
+nonisolated enum RecordingMotionBlurLevel: String, Codable, CaseIterable, Sendable {
+    case off = "Off"
+    case low = "Low"
+    case medium = "Medium"
+    case high = "High"
+
+    var shutterFraction: Double {
+        switch self {
+        case .off: 0
+        case .low: 0.25
+        case .medium: 0.5
+        case .high: 1
+        }
+    }
+}
+
 nonisolated struct RecordingExportTiming: Sendable {
     let framesPerSecond: Double
     let motionBlurLevel: RecordingMotionBlurLevel

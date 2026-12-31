@@ -130,10 +130,22 @@ export function TranscriptPanel() {
   }, [active, term, editing]);
 
   if (!transcript) return null;
-  const wordsIn = (cue: TranscriptCue) =>
-    transcript.words?.filter(
-      (word) => word.start >= cue.start - 0.05 && word.start < cue.end,
-    ) ?? [];
+  const current = cues.at(active);
+  const words =
+    active >= 0 && current && !term
+      ? transcript.words?.filter(
+          (word) =>
+            word.start >= current.start - 0.001 &&
+            word.start < current.end - 0.001,
+        )
+      : undefined;
+  // Never replace an edited line with stale or neighboring word timings.
+  const normalized = (text: string) => text.trim().replace(/\s+/g, " ");
+  const highlight =
+    current &&
+    words?.length &&
+    normalized(words.map((word) => word.text).join("")) ===
+      normalized(current.text);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -211,8 +223,8 @@ export function TranscriptPanel() {
                     {formatDuration(cue.start)}
                   </span>
                   <span className="text-sm leading-relaxed text-pretty">
-                    {index === active && !term && wordsIn(cue).length > 0 ? (
-                      <SpokenWords words={wordsIn(cue)} />
+                    {index === active && highlight ? (
+                      <SpokenWords words={words} />
                     ) : (
                       <Highlighted text={cue.text} query={term} />
                     )}

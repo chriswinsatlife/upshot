@@ -74,7 +74,7 @@ function SharePageContent() {
   const shown = hasRail && !hidden;
 
   useStartingTime();
-  useViewTracking(item.id, item.duration, !isOwner, participant?.sub ?? null);
+  useViewTracking(item.id, !isOwner, participant?.sub ?? null);
 
   const openComments = useCallback(() => {
     setMode("viewer");

@@ -24,6 +24,8 @@ struct RecordingPickerControls: View {
     @State private var target = RecordingSourceTargetPresenter.shared
     @State private var area = RecordingAreaSelectionPresenter.shared
     @State private var countdown = CaptureCountdownPresenter.shared
+    @State private var cameraRequest = UUID()
+    @State private var microphoneRequest = UUID()
     @State private var cameras = UpshotStorage.isRenderingStates ? [] : RecordingDeviceCatalog.cameras()
     @AppStorage(UpshotPreferences.recordingCameraDeviceIDKey) private var cameraID = ""
     @AppStorage(UpshotPreferences.recordingMicrophoneDeviceIDKey) private var microphoneID = ""
@@ -35,7 +37,11 @@ struct RecordingPickerControls: View {
 
     var body: some View {
         HStack(spacing: Space.xxs) {
-            displaySource.disabled(countdown.isRunning)
+            displaySource
+                .disabled(countdown.isRunning)
+                .contextMenu {
+                    Button("Record iPhone or iPad…") { selectDeviceScreen() }
+                }
             windowSource.disabled(countdown.isRunning || sources.isLoading)
             InterfaceToolbarButton("Area", systemImage: "rectangle.dashed", isSelected: area.isActive) {
                 area.toggle()
@@ -83,18 +89,17 @@ struct RecordingPickerControls: View {
         .task {
             guard !UpshotStorage.isRenderingStates else { return }
             refreshCameras()
-            await warmCameraPreview()
             await sources.refresh()
         }
         .onReceive(NotificationCenter.default.publisher(for: AVCaptureDevice.wasConnectedNotification)
             .receive(on: RunLoop.main)) { _ in
             refreshCameras()
-            Task { await warmCameraPreview() }
+            updateCameraPreview()
         }
         .onReceive(NotificationCenter.default.publisher(for: AVCaptureDevice.wasDisconnectedNotification)
             .receive(on: RunLoop.main)) { _ in
             refreshCameras()
-            Task { await warmCameraPreview() }
+            updateCameraPreview()
         }
     }
 
@@ -164,6 +169,37 @@ struct RecordingPickerControls: View {
         }
     }
 
+    private func selectDeviceScreen() {
+        Task {
+            guard await RecordingInputAuthorization.ensureAccess(for: .camera) else { return }
+            var devices = RecordingDeviceScreen.devices()
+            // Enabling CMIO discovery can precede the device connection event.
+            while devices.isEmpty {
+                let retry = NSAlert()
+                retry.messageText = "No iPhone or iPad found"
+                retry.informativeText = DeviceScreenError.unavailable.localizedDescription
+                retry.addButton(withTitle: "Try Again")
+                retry.addButton(withTitle: "Cancel")
+                guard retry.runModal() == .alertFirstButtonReturn else { return }
+                devices = RecordingDeviceScreen.devices()
+            }
+            let alert = NSAlert()
+            alert.messageText = "Record iPhone or iPad"
+            alert.informativeText = "Keep the device in one orientation. The selected Mac microphone and webcam are available. System audio, device audio, drawing and keystrokes are off."
+            for device in devices { alert.addButton(withTitle: device.localizedName) }
+            alert.addButton(withTitle: "Cancel")
+            let index = alert.runModal().rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+            guard devices.indices.contains(index) else { return }
+            target.cancel()
+            startRecording {
+                ScreenRecordingManager.shared.startRecording(
+                    source: ScreenRecordingSource(kind: .device(devices[index].uniqueID)),
+                    countdownSeconds: UpshotPreferences.recordingStartDelaySeconds
+                )
+            }
+        }
+    }
+
     private func startRecording(_ start: () -> Void) {
         RecordingBarPresenter.shared.closeTeleprompter()
         start()
@@ -171,7 +207,6 @@ struct RecordingPickerControls: View {
 
     private func dismissPicker() {
         RecordingBarPresenter.shared.hide()
-        Task { await CameraRecordingManager.shared.stopPreview() }
     }
 
     private var cameraAccessibilityLabel: String {
@@ -202,9 +237,10 @@ struct RecordingPickerControls: View {
             accessibility: cameraAccessibilityLabel
         ) {
             Button {
+                cameraRequest = UUID()
                 cameraID = ""
                 AppLog.event("recording", "camera_device_disabled")
-                Task { await CameraRecordingManager.shared.stopPreview() }
+                updateCameraPreview()
             } label: {
                 menuSelectionLabel("Off", isSelected: cameraID.isEmpty)
             }
@@ -233,6 +269,7 @@ struct RecordingPickerControls: View {
             accessibility: microphoneAccessibilityLabel
         ) {
             Button {
+                microphoneRequest = UUID()
                 microphoneID = ""
             } label: {
                 menuSelectionLabel("Off", isSelected: microphoneID.isEmpty)
@@ -291,13 +328,16 @@ struct RecordingPickerControls: View {
 
     private func selectCamera(_ deviceID: String?) {
         guard let deviceID else { return }
+        let session = RecordingBarPresenter.shared.pickerSession
+        let request = UUID()
+        cameraRequest = request
         Task { @MainActor in
             let authorized = await RecordingInputAuthorization.ensureAccess(for: .camera)
+            guard request == cameraRequest, session == RecordingBarPresenter.shared.pickerSession,
+                  RecordingBarPresenter.shared.isPickerVisible else { return }
             cameraID = authorized ? deviceID : ""
-            if authorized {
-                AppLog.event("recording", "camera_device_selected")
-                await warmCameraPreview()
-            }
+            if authorized { AppLog.event("recording", "camera_device_selected") }
+            updateCameraPreview()
         }
     }
 
@@ -307,26 +347,23 @@ struct RecordingPickerControls: View {
 
     private func refreshCameras() {
         cameras = RecordingDeviceCatalog.cameras()
-        guard !cameraID.isEmpty, !cameras.contains(where: { $0.uniqueID == cameraID }) else { return }
-        if let fallback = cameras.first {
-            cameraID = fallback.uniqueID
-            AppLog.event("recording", "camera_device_fallback_selected")
-        } else {
-            AppLog.event("recording", "camera_device_unavailable")
-            Task { await CameraRecordingManager.shared.stopPreview() }
-        }
     }
 
-    private func warmCameraPreview() async {
-        guard !cameraID.isEmpty, cameras.contains(where: { $0.uniqueID == cameraID }) else { return }
-        let displayID = ActiveDisplayResolver.activeDisplayID(preferPointer: false)
-        await CameraRecordingManager.shared.startPreview(deviceID: cameraID, displayID: displayID)
+    private func updateCameraPreview() {
+        guard RecordingBarPresenter.shared.isPickerVisible else { return }
+        CameraRecordingManager.shared.updatePickerPreview(deviceID: cameraID)
     }
 
     private func selectMicrophone(_ deviceID: String?) {
         guard let deviceID else { return }
+        let session = RecordingBarPresenter.shared.pickerSession
+        let request = UUID()
+        microphoneRequest = request
         Task { @MainActor in
-            microphoneID = await RecordingInputAuthorization.ensureAccess(for: .microphone) ? deviceID : ""
+            let authorized = await RecordingInputAuthorization.ensureAccess(for: .microphone)
+            guard request == microphoneRequest, session == RecordingBarPresenter.shared.pickerSession,
+                  RecordingBarPresenter.shared.isPickerVisible else { return }
+            microphoneID = authorized ? deviceID : ""
         }
     }
 }

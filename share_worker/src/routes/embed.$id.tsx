@@ -9,6 +9,7 @@ import { loadShare } from "@/lib/load-share";
 import { shareMeta } from "@/lib/share-meta";
 
 export const Route = createFileRoute("/embed/$id")({
+  headers: () => ({ "Cache-Control": "private, no-store" }),
   loader: async ({ params }) => {
     const share = await loadShare({ data: params.id });
     if (!share) throw notFound();
@@ -21,7 +22,9 @@ export const Route = createFileRoute("/embed/$id")({
 
 function EmbeddedItemPage() {
   const share = Route.useLoaderData();
-  if (share.status === "open") return <EmbedPage share={share} />;
-  if (share.status === "password") return <PasswordPage id={share.id} />;
+  if (share.status === "open")
+    return <EmbedPage key={share.item.id} share={share} />;
+  if (share.status === "password")
+    return <PasswordPage key={share.id} id={share.id} />;
   return <PrivatePage />;
 }

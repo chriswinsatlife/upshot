@@ -772,7 +772,11 @@ final class CaptureShelf {
         case .recording:
             if AfterCaptureActions.isEnabled(.openVideoEditor, for: type) {
                 if let itemID { engage(itemID) }
-                CaptureShelfPresenter.shared.onEditVideo?(url)
+                // The finishing window observes the history import and loads this project itself.
+                let editorURL = ScreenshotHistoryStore.shared.editorURL(for: url)
+                if RecordingStudioFinalization.shared.state(for: editorURL) == nil {
+                    CaptureShelfPresenter.shared.onEditVideo?(url)
+                }
             }
         }
     }

@@ -18,6 +18,7 @@ nonisolated struct RecordingCameraBubbleSettings: Equatable {
 
     var previewFrame = RecordingCameraPreviewFrame.softBlur
     var zoomResponse = RecordingCameraZoomResponse.magnification
+    var avoidsCursor = true
 
     static let defaultZoomShrinkAmount: CGFloat = 0.7
     static let zoomShrinkAmountRange: ClosedRange<CGFloat> = 0.05...0.7

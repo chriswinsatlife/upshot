@@ -44,6 +44,7 @@ enum ScreenRecordingSourceMode: String, CaseIterable, Identifiable {
 
 struct ScreenRecordingSource {
     enum Kind {
+        case device(String)
         case fullscreen(SCDisplay)
         case window(SCWindow)
         case area(display: SCDisplay, rect: CGRect)
@@ -51,8 +52,14 @@ struct ScreenRecordingSource {
 
     let kind: Kind
 
+    var deviceID: String? {
+        if case .device(let id) = kind { return id }
+        return nil
+    }
+
     var captureSource: CaptureSource? {
         switch kind {
+        case .device: return nil
         case .window(let window):
             guard let app = window.owningApplication else { return nil }
             let title = window.title?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -71,7 +78,7 @@ struct ScreenRecordingSource {
         switch kind {
         case .fullscreen(let display):
             display.displayID
-        case .window:
+        case .window, .device:
             nil
         case .area(let display, _):
             display.displayID
@@ -103,6 +110,31 @@ nonisolated struct ScreenRecordingCaptureOptions: Sendable {
     }
 }
 
+// The writers discard paused time independently. If one source first delivers
+// video after Resume, only the active gap between first frames belongs in Studio.
+nonisolated private struct RecordingInputTiming {
+    private var pauseStart: TimeInterval?
+    private var pauses: [Range<TimeInterval>] = []
+
+    mutating func pause(at uptime: TimeInterval) {
+        pauseStart = uptime
+    }
+
+    mutating func resume(at uptime: TimeInterval) {
+        if let pauseStart, uptime > pauseStart { pauses.append(pauseStart..<uptime) }
+        pauseStart = nil
+    }
+
+    func cameraLeadIn(camera: TimeInterval, screen: TimeInterval) -> TimeInterval {
+        let gap = min(camera, screen)..<max(camera, screen)
+        let active = pauses.reduce(gap.upperBound - gap.lowerBound) { duration, pause in
+            let overlap = pause.clamped(to: gap)
+            return duration - (overlap.upperBound - overlap.lowerBound)
+        }
+        return camera < screen ? -active : active
+    }
+}
+
 @MainActor
 @Observable
 final class ScreenRecordingManager {
@@ -123,6 +155,8 @@ final class ScreenRecordingManager {
     private var session: RecordingSession?
     var activeSessionDirectoryURL: URL? { isActive ? session?.directoryURL : nil }
     private var manifest = CaptureManifest()
+    private var expectsCameraTrack = false
+    private var inputTiming = RecordingInputTiming()
     private var startedAt: Date?
     private var pausedAt: Date?
     private var accumulatedPauseDuration: TimeInterval = 0
@@ -130,6 +164,8 @@ final class ScreenRecordingManager {
     private var finishAction: ScreenRecordingFinishAction = .preview
     private var isStopping = false
     private var currentSource: ScreenRecordingSource?
+    private var deviceScreen: RecordingDeviceScreen?
+    var recordsDeviceScreen: Bool { currentSource?.deviceID != nil }
     private var activityToken: NSObjectProtocol?
     private var terminationCompletion: ((RecordingSession?) -> Void)?
     private var stopWaiters: [UUID: CheckedContinuation<RecordingSession, Error>] = [:]
@@ -161,7 +197,7 @@ final class ScreenRecordingManager {
     func startRecording(source: ScreenRecordingSource, countdownSeconds: Int = 0) {
         guard state == .idle else { return }
         guard !CaptureCountdownPresenter.shared.isRunning else { return }
-        guard Self.ensureScreenCapturePermission() else { return }
+        guard source.deviceID != nil || Self.ensureScreenCapturePermission() else { return }
 
         let targetDisplayID = source.displayID ?? ActiveDisplayResolver.activeDisplayID(preferPointer: true) ?? CGMainDisplayID()
         state = .starting
@@ -175,8 +211,10 @@ final class ScreenRecordingManager {
         CaptureShelfPresenter.shared.setTargetDisplay(targetDisplayID)
         RecordingControlPresenter.shared.show(displayID: targetDisplayID)
         RecordingAreaHighlightPresenter.shared.show(source: source)
-        RecordingPenPresenter.shared.prepare(source: source)
-        RecordingPenPresenter.shared.onChange = { [writer] in writer.refreshPenFrame() }
+        if source.deviceID == nil {
+            RecordingPenPresenter.shared.prepare(source: source)
+            RecordingPenPresenter.shared.onChange = { [writer] in writer.refreshPenFrame() }
+        }
 
         startupTask = Task { [self] in
             defer {
@@ -185,7 +223,14 @@ final class ScreenRecordingManager {
                 }
             }
             do {
-                let requestedOptions = ScreenRecordingCaptureOptions.fromPreferences()
+                var requestedOptions = ScreenRecordingCaptureOptions.fromPreferences()
+                if source.deviceID != nil {
+                    guard await RecordingInputAuthorization.ensureAccess(for: .camera) else {
+                        deleteRecording()
+                        return
+                    }
+                    requestedOptions.capturesSystemAudio = false
+                }
                 let (options, inputWarnings) = await Self.resolveCaptureOptions(requestedOptions)
                 guard state == .starting, !isStopping else { return }
 
@@ -203,16 +248,32 @@ final class ScreenRecordingManager {
                 let focusWarning = await RecordingFocusController.shared.begin()
                 guard isStarting(session: session) else { return }
                 if focusWarning != nil { AppLog.event("recording", "recording_focus_not_enabled") }
-                let content = try await ScreenRecordingCapture.availableContent()
-                guard isStarting(session: session) else { return }
-                let target = try Self.captureTarget(for: source, content: content, options: options)
-                displayID = target.displayID ?? targetDisplayID
+                let target: ScreenRecordingCaptureTarget?
+                let width: Int
+                let height: Int
+                if let id = source.deviceID {
+                    let device = RecordingDeviceScreen(deviceID: id, microphoneID: options.microphoneDeviceID)
+                    deviceScreen = device
+                    let dimensions = try await device.prepare()
+                    guard isStarting(session: session) else { return }
+                    target = nil
+                    width = Int(dimensions.width)
+                    height = Int(dimensions.height)
+                } else {
+                    let content = try await ScreenRecordingCapture.availableContent()
+                    guard isStarting(session: session) else { return }
+                    let screen = try Self.captureTarget(for: source, content: content, options: options)
+                    target = screen
+                    width = screen.width
+                    height = screen.height
+                    displayID = screen.displayID ?? targetDisplayID
+                }
 
                 try writer.setupWriter(
                     outputURL: session.screenURL,
-                    videoWidth: target.width,
-                    videoHeight: target.height,
-                    mapsPenToWindowContent: target.tracksDynamicGeometry,
+                    videoWidth: width,
+                    videoHeight: height,
+                    mapsPenToWindowContent: target?.tracksDynamicGeometry ?? false,
                     includesSystemAudio: options.capturesSystemAudio,
                     includesMicrophone: options.microphoneDeviceID != nil
                 )
@@ -222,9 +283,10 @@ final class ScreenRecordingManager {
                     TeleprompterController.shared.setPaused(true)
                 }
 
+                let tracksPointer = target != nil
                 capture.onVideoFrame = { [writer, pointerActivityRecorder] sampleBuffer in
-                    pointerActivityRecorder.recordFrameGeometry(sampleBuffer)
-                    writer.writeVideoSample(sampleBuffer)
+                    if tracksPointer { pointerActivityRecorder.recordFrameGeometry(sampleBuffer) }
+                    return writer.writeVideoSample(sampleBuffer)
                 }
                 let teleprompterEngine = TeleprompterController.shared.activeEngine
                 capture.onAudioSample = { [writer] sampleBuffer, kind in
@@ -247,9 +309,11 @@ final class ScreenRecordingManager {
                 }
 
                 if warmsCapture {
-                    try await capture.startCapture(filter: target.filter, configuration: target.configuration)
-                    guard isStarting(session: session) else { return }
-                    startWindowTracking(source: source, target: target, options: options, session: session)
+                    if let target {
+                        try await capture.startCapture(filter: target.filter, configuration: target.configuration)
+                        guard isStarting(session: session) else { return }
+                        startWindowTracking(source: source, target: target, options: options, session: session)
+                    }
                     AppLog.event("recording", "recording_capture_warmed", fields: ["countdown_seconds": String(countdownSeconds)])
                     let completed = await CaptureCountdownPresenter.shared.runIfNeeded(
                         seconds: countdownSeconds,
@@ -276,39 +340,51 @@ final class ScreenRecordingManager {
                             "The selected camera could not start. The screen and selected audio will still be recorded."
                         ])
                     }
+                } else {
+                    await CameraRecordingManager.shared.cancel()
+                    guard isStarting(session: session) else { return }
                 }
 
-                pointerActivityRecorder.start(
-                    mapping: target.inputMapping,
-                    tracksDynamicGeometry: target.tracksDynamicGeometry
-                )
-                keystrokeRecorder.start()
+                if let target {
+                    pointerActivityRecorder.start(mapping: target.inputMapping, tracksDynamicGeometry: target.tracksDynamicGeometry)
+                    keystrokeRecorder.start()
+                }
 
                 if warmsCapture {
                     writer.resume()
                     TeleprompterController.shared.setPaused(false)
-                } else {
+                } else if let target {
                     try await capture.startCapture(filter: target.filter, configuration: target.configuration)
                     guard isStarting(session: session) else { return }
                     startWindowTracking(source: source, target: target, options: options, session: session)
                 }
+                var recordingStart = Date()
+                if let deviceScreen {
+                    let firstFrame = try await deviceScreen.begin(capture)
+                    let elapsed = CMTimeSubtract(CMClockGetTime(CMClockGetHostTimeClock()), firstFrame)
+                    recordingStart = Date().addingTimeInterval(-max(0, elapsed.seconds))
+                    guard isStarting(session: session) else { return }
+                }
 
                 manifest = CaptureManifest()
-                manifest.pixelWidth = target.width
-                manifest.pixelHeight = target.height
-                manifest.pixelScale = target.pointPixelScale
-                manifest.sourceDisplayID = target.displayID
-                manifest.pointerSynthesized = true
+                manifest.pixelWidth = width
+                manifest.pixelHeight = height
+                manifest.pixelScale = target?.pointPixelScale ?? 1
+                manifest.sourceDisplayID = target?.displayID
+                manifest.pointerSynthesized = target != nil
                 manifest.pressEffectsBaked = false
                 manifest.pressEffectsEnabled = true
                 manifest.includesSystemAudio = options.capturesSystemAudio
                 manifest.includesMicrophone = options.microphoneDeviceID != nil
                 manifest.source = source.captureSource
-                if !cameraStarted {
-                    manifest.cameraLeadIn = nil
-                }
+                expectsCameraTrack = cameraStarted
+                AppLog.event("recording", "recording_inputs_started", fields: [
+                    "camera": String(cameraStarted),
+                    "microphone": String(manifest.includesMicrophone),
+                    "system_audio": String(manifest.includesSystemAudio)
+                ])
 
-                startedAt = Date()
+                startedAt = recordingStart
                 pausedAt = nil
                 accumulatedPauseDuration = 0
                 elapsedTime = 0
@@ -377,6 +453,7 @@ final class ScreenRecordingManager {
         guard state == .recording else { return }
 
         RecordingPenPresenter.shared.setPaused(true)
+        inputTiming.pause(at: CMClockGetTime(CMClockGetHostTimeClock()).seconds)
         writer.pause()
         pointerActivityRecorder.pause()
         keystrokeRecorder.pause()
@@ -397,6 +474,7 @@ final class ScreenRecordingManager {
 
         self.pausedAt = nil
         RecordingPenPresenter.shared.setPaused(false)
+        inputTiming.resume(at: CMClockGetTime(CMClockGetHostTimeClock()).seconds)
         writer.resume()
         pointerActivityRecorder.resume()
         keystrokeRecorder.resume()
@@ -461,6 +539,8 @@ final class ScreenRecordingManager {
         isStopping = true
         state = .finishing
         writer.pause()
+        CameraRecordingManager.shared.pause()
+        TeleprompterController.shared.setPaused(true)
         RecordingAreaHighlightPresenter.shared.hide()
         if finishAction == .preview, startedAt != nil, let session {
             onBeginFinishingRecording?(session)
@@ -478,6 +558,8 @@ final class ScreenRecordingManager {
         Task {
             await startupTask?.value
             await windowTrackingTask?.value
+            await deviceScreen?.stop()
+            deviceScreen = nil
             do {
                 try await capture.stopCapture()
             } catch {
@@ -512,38 +594,55 @@ final class ScreenRecordingManager {
                     "error": result.error.map(AppLog.error) ?? "none",
                     "playable_duration": playableDuration.map { String(format: "%.2f", $0) } ?? "unplayable"
                 ])
-                result = ScreenRecordingWriterResult(
-                    url: url,
-                    error: result.error,
-                    sessionStartUptime: result.sessionStartUptime,
-                    duration: playableDuration ?? 0
-                )
+                result.duration = playableDuration ?? 0
             }
             RecordingPenPresenter.shared.finish()
-            if let warning = await RecordingFocusController.shared.restore() {
-                errorMessage = [errorMessage, warning].compactMap { $0 }.joined(separator: "\n\n")
-            }
-            finalizeSession(result: result, cameraResult: cameraResult)
+            let focusWarning = await RecordingFocusController.shared.restore()
+            finalizeSession(result: result, cameraResult: cameraResult, focusWarning: focusWarning)
         }
     }
 
-    private func finalizeSession(result: ScreenRecordingWriterResult, cameraResult: CameraRecordingResult?) {
+    private func finalizeSession(
+        result: ScreenRecordingWriterResult,
+        cameraResult: CameraRecordingResult?,
+        focusWarning: String?
+    ) {
+        let endedEarly = errorMessage != nil || result.error != nil
         let action = finishAction
         let restartSource = currentSource
         let restartDisplayID = displayID
         let session = session
         let terminationCompletion = terminationCompletion
         self.terminationCompletion = nil
-        var metadataWarnings: [String] = []
+        var saveWarnings = [focusWarning].compactMap { $0 }
 
         if let session, result.fileIsUsable {
             manifest.duration = result.duration
+            if expectsCameraTrack && cameraResult == nil {
+                saveWarnings.append("The camera started but no usable webcam video was saved.")
+            }
+            if manifest.includesMicrophone && !result.writtenAudio.contains(.microphone) {
+                manifest.includesMicrophone = false
+                saveWarnings.append("The microphone was enabled but no microphone audio was saved.")
+            }
+            if manifest.includesSystemAudio && !result.writtenAudio.contains(.system) {
+                manifest.includesSystemAudio = false
+                saveWarnings.append("System audio was enabled but no system audio was saved.")
+            }
+            AppLog.event("recording", "recording_inputs_saved", fields: [
+                "camera": String(cameraResult != nil),
+                "microphone": String(manifest.includesMicrophone),
+                "system_audio": String(manifest.includesSystemAudio)
+            ])
             if let cameraResult, let sessionStart = result.sessionStartUptime {
-                manifest.cameraLeadIn = cameraResult.firstFrameUptime - sessionStart
+                manifest.cameraLeadIn = inputTiming.cameraLeadIn(camera: cameraResult.firstFrameUptime, screen: sessionStart)
                 manifest.cameraWidth = cameraResult.pixelWidth
                 manifest.cameraHeight = cameraResult.pixelHeight
             }
-            if let sessionStart = result.sessionStartUptime {
+            if recordsDeviceScreen {
+                do { try session.writePointerCapture(PointerCaptureFile()) }
+                catch { saveWarnings.append("Could not save the empty device input timeline.") }
+            } else if let sessionStart = result.sessionStartUptime {
                 var capture = pointerActivityRecorder.finish(sessionStartUptime: sessionStart, duration: result.duration)
                 capture.keystrokes = keystrokeRecorder.finish(
                     sessionStartUptime: sessionStart,
@@ -553,12 +652,12 @@ final class ScreenRecordingManager {
                     try session.writePointerCapture(capture)
                 } catch {
                     AppLog.event("recording", "failed_to_save_recording_input_timeline", fields: ["error": AppLog.error(error)])
-                    metadataWarnings.append(
+                    saveWarnings.append(
                         "The screen footage was saved, but its cursor and click data could not be saved."
                     )
                 }
             } else {
-                metadataWarnings.append(
+                saveWarnings.append(
                     "The screen footage was saved, but its cursor timeline could not be aligned to the video."
                 )
             }
@@ -566,7 +665,7 @@ final class ScreenRecordingManager {
                 try session.writeCaptureManifest(manifest)
             } catch {
                 AppLog.event("recording", "failed_to_save_recording_manifest", fields: ["error": AppLog.error(error)])
-                metadataWarnings.append(
+                saveWarnings.append(
                     "The screen footage was saved, but some Studio metadata could not be saved."
                 )
             }
@@ -596,14 +695,14 @@ final class ScreenRecordingManager {
             if let terminationCompletion {
                 terminationCompletion(nil)
             } else if action != .discard, let errorMessage {
-                Self.presentRecordingResultAlert(message: errorMessage, footageWasSaved: false)
+                AppAlerts.recordingNotSaved(message: errorMessage).runModal()
             }
             resolveStopWaiters(.failure(AutomationError.message(errorMessage ?? "The recording file couldn’t be finished.")))
             return
         }
 
-        if !metadataWarnings.isEmpty {
-            let warning = metadataWarnings.joined(separator: "\n\n")
+        if !saveWarnings.isEmpty {
+            let warning = saveWarnings.joined(separator: "\n\n")
             errorMessage = [errorMessage, warning]
                 .compactMap { $0 }
                 .joined(separator: "\n\n")
@@ -621,7 +720,10 @@ final class ScreenRecordingManager {
             RecordingControlPresenter.shared.hide()
             RecordingAreaHighlightPresenter.shared.hide()
             if let errorMessage, terminationCompletion == nil {
-                Self.presentRecordingResultAlert(message: errorMessage, footageWasSaved: true)
+                let alert = endedEarly
+                    ? AppAlerts.recordingEndedEarly(message: errorMessage)
+                    : AppAlerts.recordingSavedWithWarnings(message: errorMessage)
+                alert.runModal()
             }
             resolveStopWaiters(.success(session))
             onFinishRecording?(session, restartDisplayID)
@@ -680,6 +782,8 @@ final class ScreenRecordingManager {
     private func finishFailedStart(error: Error) async {
         guard !isStopping else { return }
         isStopping = true
+        await deviceScreen?.stop()
+        deviceScreen = nil
         try? await capture.stopCapture()
         await writer.cancel()
         await CameraRecordingManager.shared.cancel()
@@ -739,12 +843,6 @@ final class ScreenRecordingManager {
     private static func presentInputWarnings(_ warnings: [String]) {
         guard !warnings.isEmpty else { return }
         AppAlerts.recordingInputsUnavailable(warnings: warnings).runModal()
-    }
-
-    private static func presentRecordingResultAlert(message: String, footageWasSaved: Bool) {
-        (footageWasSaved
-            ? AppAlerts.recordingEndedEarly(message: message)
-            : AppAlerts.recordingNotSaved(message: message)).runModal()
     }
 
     private static func ensureScreenCapturePermission() -> Bool {
@@ -828,6 +926,8 @@ final class ScreenRecordingManager {
         session = nil
         displayID = nil
         currentSource = nil
+        expectsCameraTrack = false
+        inputTiming = RecordingInputTiming()
         startedAt = nil
         pausedAt = nil
         accumulatedPauseDuration = 0
@@ -909,6 +1009,7 @@ final class ScreenRecordingManager {
         let includesAppWindows = PreviewWindowCaptureExclusion.includesAppWindowsInCaptures
 
         switch source.kind {
+        case .device: throw DeviceScreenError.unavailable
         case .fullscreen(let display):
             let freshDisplay = content.displays.first(where: { $0.displayID == display.displayID }) ?? display
             filter = ScreenRecordingCapture.displayFilter(
@@ -1083,7 +1184,7 @@ nonisolated final class ScreenRecordingCapture: NSObject, SCStreamOutput, SCStre
     private let videoQueue = DispatchQueue(label: "com.upshot.screen-recording.video", qos: .userInteractive)
     private let audioQueue = DispatchQueue(label: "com.upshot.screen-recording.audio", qos: .userInteractive)
 
-    var onVideoFrame: ((CMSampleBuffer) -> Void)?
+    var onVideoFrame: ((CMSampleBuffer) -> Bool)?
     var onAudioSample: ((CMSampleBuffer, ScreenRecordingAudioKind) -> Void)?
     var onError: ((Error) -> Void)?
 
@@ -1198,7 +1299,7 @@ nonisolated final class ScreenRecordingCapture: NSObject, SCStreamOutput, SCStre
                status == .blank || status == .suspended || status == .stopped {
                 return
             }
-            onVideoFrame?(sampleBuffer)
+            _ = onVideoFrame?(sampleBuffer)
         case .audio:
             onAudioSample?(sampleBuffer, .system)
         case .microphone:
@@ -1229,7 +1330,8 @@ nonisolated struct ScreenRecordingWriterResult: Sendable {
     let url: URL?
     let error: Error?
     let sessionStartUptime: TimeInterval?
-    let duration: TimeInterval
+    var duration: TimeInterval
+    let writtenAudio: Set<ScreenRecordingAudioKind>
 
     var fileIsUsable: Bool {
         url != nil && sessionStartUptime != nil && duration > 0.1
@@ -1370,8 +1472,8 @@ nonisolated private final class ScreenRecordingWriter: @unchecked Sendable {
             isPaused = false
             if self.isSessionStarted, let pauseStartTime {
                 totalPauseDuration = CMTimeAdd(totalPauseDuration, CMTimeSubtract(requestedTime, pauseStartTime))
-                latestResumeTime = requestedTime
             }
+            latestResumeTime = requestedTime
             pauseStartTime = nil
         }
     }
@@ -1395,23 +1497,26 @@ nonisolated private final class ScreenRecordingWriter: @unchecked Sendable {
         writeVideoSample(refreshed)
     }
 
-    func writeVideoSample(_ sampleBuffer: CMSampleBuffer) {
+    @discardableResult
+    func writeVideoSample(_ sampleBuffer: CMSampleBuffer) -> Bool {
         let sendableSampleBuffer = SendableSampleBuffer(sampleBuffer)
-        writingQueue.sync { [weak self, sendableSampleBuffer] in
+        return writingQueue.sync { [weak self, sendableSampleBuffer] in
             autoreleasepool {
                 guard let self = self,
                       let videoInput = self.videoInput,
                       let pixelBufferAdaptor = self.pixelBufferAdaptor else {
-                    return
+                    return false
                 }
 
                 let sampleBuffer = sendableSampleBuffer.sampleBuffer
-                guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
-                self.latestScreenSample = sendableSampleBuffer
+                guard let pixelBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return false }
                 let time = CMSampleBufferGetPresentationTimeStamp(sampleBuffer)
 
-                guard !self.isPaused else { return }
-                if let latestResumeTime = self.latestResumeTime, time < latestResumeTime { return }
+                guard !self.isPaused else { return false }
+                if let latestResumeTime = self.latestResumeTime, time < latestResumeTime { return false }
+
+                // Pen refreshes must never reuse a frame captured while paused.
+                self.latestScreenSample = sendableSampleBuffer
 
                 if !self.isSessionStarted {
                     self.sessionStartTime = time
@@ -1420,8 +1525,8 @@ nonisolated private final class ScreenRecordingWriter: @unchecked Sendable {
                 }
 
                 let adjustedPTS = self.adjustedTime(time)
-                guard adjustedPTS >= .zero, !self.hasWrittenVideo || adjustedPTS > self.latestAdjustedTime, self.checkWriterHealth() else { return }
-                guard videoInput.isReadyForMoreMediaData else { return }
+                guard adjustedPTS >= .zero, !self.hasWrittenVideo || adjustedPTS > self.latestAdjustedTime, self.checkWriterHealth() else { return false }
+                guard videoInput.isReadyForMoreMediaData else { return false }
 
                 let strokes = RecordingPenStrokeStore.shared.snapshot
                 let composited: CVPixelBuffer
@@ -1446,7 +1551,7 @@ nonisolated private final class ScreenRecordingWriter: @unchecked Sendable {
                         self.onFailure?(error)
                     }
                     AppLog.event("recording", "recording_live_pen_compositing_failed", fields: ["error": AppLog.error(error)])
-                    return
+                    return false
                 }
                 if pixelBufferAdaptor.append(composited, withPresentationTime: adjustedPTS) {
                     if !strokes.isEmpty, !self.hasWrittenPen {
@@ -1456,8 +1561,10 @@ nonisolated private final class ScreenRecordingWriter: @unchecked Sendable {
                     self.latestAdjustedTime = adjustedPTS
                     self.hasWrittenVideo = true
                     self.latestWrittenPixelBuffer = composited
+                    return true
                 } else {
                     _ = self.checkWriterHealth()
+                    return false
                 }
             }
         }
@@ -1520,7 +1627,7 @@ nonisolated private final class ScreenRecordingWriter: @unchecked Sendable {
                         url: self?.outputURL,
                         error: nil,
                         sessionStartUptime: nil,
-                        duration: 0
+                        duration: 0, writtenAudio: []
                     ))
                     return
                 }
@@ -1530,6 +1637,7 @@ nonisolated private final class ScreenRecordingWriter: @unchecked Sendable {
                 let endTime = self.sessionEndTime()
                 let duration = endTime.seconds
                 let priorError = self.failureError
+                let writtenAudio = Set(self.latestAudioTimes.keys)
 
                 guard assetWriter.status == .writing else {
                     self.cleanup()
@@ -1537,7 +1645,7 @@ nonisolated private final class ScreenRecordingWriter: @unchecked Sendable {
                         url: url,
                         error: priorError ?? assetWriter.error,
                         sessionStartUptime: sessionStartUptime,
-                        duration: duration
+                        duration: duration, writtenAudio: writtenAudio
                     ))
                     return
                 }
@@ -1556,7 +1664,7 @@ nonisolated private final class ScreenRecordingWriter: @unchecked Sendable {
                         url: url,
                         error: error,
                         sessionStartUptime: sessionStartUptime,
-                        duration: duration
+                        duration: duration, writtenAudio: writtenAudio
                     ))
                 }
             }

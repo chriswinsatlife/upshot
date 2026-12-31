@@ -417,6 +417,11 @@ private struct CaptureLibraryInspectorActions: View {
                     if let url = URL(string: link) {
                         Button("Open Shared Capture", systemImage: "arrow.up.right") { model.openShared(url) }
                     }
+                    if item.isVideo {
+                        Button("Recording Insights…", systemImage: "chart.bar") {
+                            RecordingInsights.show(link: link)
+                        }
+                    }
                     Button("Delete from Cloud…", systemImage: "icloud.slash", role: .destructive) {
                         pendingCloudDelete = item
                     }
