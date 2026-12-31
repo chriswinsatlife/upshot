@@ -121,34 +121,16 @@ struct SummaryProviderChecks {
                 ["gpt-6-luna", "gpt-4.1", "o4-mini", "gpt-4.1-2025-04-14"]
             ),
             (
-                .anthropic,
-                "https://api.anthropic.com/v1/models?limit=1000",
-                #"{"data":[{"type":"model","id":"claude-sonnet-5-6","created_at":"2026-12-01T00:00:00Z"},{"type":"model","id":"claude-haiku-5-5","created_at":"2026-10-01T00:00:00Z"}]}"#,
-                ["claude-haiku-5-5", "claude-sonnet-5-6"]
-            ),
-            (
-                .google,
-                "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000",
-                #"{"models":[{"name":"models/gemini-2.5-flash","supportedGenerationMethods":["generateContent"]},{"name":"models/gemini-3.8-flash","supportedGenerationMethods":["generateContent"]},{"name":"models/text-embedding-004","supportedGenerationMethods":["embedContent"]},{"name":"models/gemini-2.5-flash-preview-tts","supportedGenerationMethods":["generateContent"]}]}"#,
-                ["gemini-3.8-flash", "gemini-2.5-flash"]
-            ),
-            (
-                .cloudflare,
-                "https://api.cloudflare.com/client/v4/accounts/0a1b2c/ai/models/search?task=Text%20Generation&per_page=1000",
-                #"{"result":[{"id":"fd81","name":"@cf/openai/gpt-oss-120b"},{"id":"fd82","name":"@cf/qwen/qwen3-32b"}]}"#,
-                ["@cf/openai/gpt-oss-120b", "@cf/qwen/qwen3-32b"]
-            ),
-            (
                 .vercel,
                 "https://ai-gateway.vercel.sh/v1/models",
-                #"{"data":[{"id":"openai/gpt-6-luna","type":"language","released":1798000000},{"id":"moonshotai/kimi-k3.2-flash","type":"language","released":1798156800},{"id":"openai/clip","type":"video","released":1799000000},{"id":"meta/muse-ember","type":"language","released":1798000000}]}"#,
-                ["openai/gpt-6-luna", "moonshotai/kimi-k3.2-flash"]
+                #"{"data":[{"id":"openai/gpt-6-luna","type":"language","released":1798000000},{"id":"anthropic/claude-haiku-5.5","type":"language","released":1797900000},{"id":"moonshotai/kimi-k3.2-flash","type":"language","released":1798156800},{"id":"openai/clip","type":"video","released":1799000000},{"id":"meta/muse-ember","type":"language","released":1798100000}]}"#,
+                ["openai/gpt-6-luna", "anthropic/claude-haiku-5.5", "moonshotai/kimi-k3.2-flash", "meta/muse-ember"]
             ),
             (
                 .openRouter,
                 "https://openrouter.ai/api/v1/models",
-                #"{"data":[{"id":"openai/gpt-6-luna","created":1798000000,"architecture":{"input_modalities":["text"],"output_modalities":["text"]}},{"id":"moonshotai/kimi-k3.2-flash","created":1798207066,"architecture":{"input_modalities":["text"],"output_modalities":["text"]}},{"id":"a/draws","created":1799000000,"architecture":{"input_modalities":["text"],"output_modalities":["image"]}}]}"#,
-                ["openai/gpt-6-luna", "moonshotai/kimi-k3.2-flash"]
+                #"{"data":[{"id":"openai/gpt-6-luna","created":1798000000,"architecture":{"input_modalities":["text"],"output_modalities":["text"]}},{"id":"anthropic/claude-sonnet-5.5","created":1797900000,"architecture":{"input_modalities":["text"],"output_modalities":["text"]}},{"id":"moonshotai/kimi-k3.2-flash","created":1798207066,"architecture":{"input_modalities":["text"],"output_modalities":["text"]}},{"id":"a/draws","created":1799000000,"architecture":{"input_modalities":["text"],"output_modalities":["image"]}}]}"#,
+                ["openai/gpt-6-luna", "anthropic/claude-sonnet-5.5", "moonshotai/kimi-k3.2-flash"]
             ),
             (
                 .ollama,
@@ -159,8 +141,14 @@ struct SummaryProviderChecks {
             (
                 .lmStudio,
                 "http://localhost:1234/api/v1/models",
-                #"{"models":[{"key":"qwen4-35b","type":"llm"},{"key":"nomic-embed","type":"embeddings"}]}"#,
-                ["qwen4-35b"]
+                #"{"models":[{"key":"qwen4-35b","type":"llm"},{"key":"vision-7b","type":"vlm"},{"key":"judge-1","type":"decision"},{"key":"nomic-embed","type":"embeddings"}]}"#,
+                ["qwen4-35b", "vision-7b"]
+            ),
+            (
+                .custom,
+                "http://192.168.1.20:8000/v1/models",
+                #"{"data":[{"id":"models/custom-llm"},{"id":"ft:custom:123"}]}"#,
+                ["models/custom-llm"]
             ),
         ]
         for (provider, address, body, names) in lists {
@@ -169,10 +157,33 @@ struct SummaryProviderChecks {
             check(listed == names, "\(provider) models: \(listed) != \(names)")
             let exchange = ScriptedServer.takeExchanges().first
             check(exchange?.url == address, "\(provider) model list address: \(exchange?.url ?? "nil")")
-            if provider == .google {
-                check(exchange?.headers["x-goog-api-key"] == "test-key" && exchange?.headers["Authorization"] == nil, "Google model list header")
-            }
         }
+
+        ScriptedServer.expect(200, #"{"data":[{"type":"model","id":"claude-sonnet-5-6","created_at":"2026-12-01T00:00:00Z"}],"has_more":true,"last_id":"claude-sonnet-5-6"}"#)
+        ScriptedServer.expect(200, #"{"data":[{"type":"model","id":"claude-haiku-5-5","created_at":"2026-10-01T00:00:00Z"}],"has_more":false}"#)
+        let anthropicModels = try await SummaryModelClient.models(configuration: configuration(.anthropic))
+        check(anthropicModels == ["claude-haiku-5-5", "claude-sonnet-5-6"], "Anthropic paginated models: \(anthropicModels)")
+        let anthropicExchanges = ScriptedServer.takeExchanges()
+        check(anthropicExchanges.count == 2 && anthropicExchanges[1].url.contains("after_id=claude-sonnet-5-6"), "Anthropic pagination cursor")
+
+        ScriptedServer.expect(200, #"{"models":[{"name":"models/gemini-2.5-flash","supportedGenerationMethods":["generateContent"]},{"name":"models/text-embedding-004","supportedGenerationMethods":["embedContent"]}],"nextPageToken":"page-2"}"#)
+        ScriptedServer.expect(200, #"{"models":[{"name":"models/gemini-3.8-flash","supportedGenerationMethods":["generateContent"]},{"name":"models/gemini-2.5-flash-preview-tts","supportedGenerationMethods":["generateContent"]}]}"#)
+        let googleModels = try await SummaryModelClient.models(configuration: configuration(.google))
+        check(googleModels == ["gemini-3.8-flash", "gemini-2.5-flash"], "Google paginated models: \(googleModels)")
+        let googleExchanges = ScriptedServer.takeExchanges()
+        check(googleExchanges.count == 2 && googleExchanges[0].headers["x-goog-api-key"] == "test-key" && googleExchanges[0].headers["Authorization"] == nil && googleExchanges[1].url.contains("pageToken=page-2"), "Google pagination & header")
+
+        ScriptedServer.expect(200, #"{"result":[{"id":"fd81","name":"@cf/openai/gpt-oss-120b"}],"result_info":{"page":1,"total_pages":2}}"#)
+        ScriptedServer.expect(200, #"{"result":[{"id":"fd82","name":"@cf/qwen/qwen3-32b"}],"result_info":{"page":2,"total_pages":2}}"#)
+        let cloudflareModels = try await SummaryModelClient.models(configuration: configuration(.cloudflare))
+        check(cloudflareModels == ["@cf/openai/gpt-oss-120b", "@cf/qwen/qwen3-32b"], "Cloudflare paginated models: \(cloudflareModels)")
+        let cfExchanges = ScriptedServer.takeExchanges()
+        check(cfExchanges.count == 2 && cfExchanges[1].url.contains("page=2"), "Cloudflare pagination")
+
+        ScriptedServer.expect(200, #"{"unexpected":true}"#)
+        let malformedError = await failure { _ = try await SummaryModelClient.models(configuration: configuration(.openAI)) }
+        check(malformedError == "OpenAI: The model list could not be read.", "Malformed model list error: \(malformedError)")
+        _ = ScriptedServer.takeExchanges()
     }
 
     static func checkLongTranscripts() async throws {
@@ -204,10 +215,13 @@ struct SummaryProviderChecks {
         let addresses = [
             "localhost:8000": "http://localhost:8000/v1", "192.168.1.20:1234/": "http://192.168.1.20:1234/v1",
             "https://models.example.com": "https://models.example.com/v1", "http://localhost:8000/v1/": "http://localhost:8000/v1",
-            "http://localhost:8000/v1/chat/completions": "http://localhost:8000/v1", "https://example.com/openai/v1": "https://example.com/openai/v1",
+            "http://localhost:8000/v1/chat/completions": "http://localhost:8000/v1", "http://localhost:8000/v1/chat/completions/": "http://localhost:8000/v1",
+            "https://example.com/openai/v1": "https://example.com/openai/v1",
         ]
         for (typed, address) in addresses { check(SummaryConfiguration.customBaseURL(typed)?.absoluteString == address, "Address \(typed)") }
         for typed in ["", "   ", "ftp://example.com", "two words"] { check(SummaryConfiguration.customBaseURL(typed) == nil, "Rejected address \(typed)") }
+        check(configuration(.openAI, account: "acc-1").credentialFingerprint == configuration(.openAI, account: "acc-2").credentialFingerprint, "OpenAI fingerprint ignores Cloudflare accountID")
+        check(configuration(.cloudflare, account: "acc-1").credentialFingerprint != configuration(.cloudflare, account: "acc-2").credentialFingerprint, "Cloudflare fingerprint tracks accountID")
         check(!configuration(.openAI, key: "").isComplete && !configuration(.cloudflare, account: "").isComplete && configuration(.custom, key: "").isComplete, "Complete settings")
         check(configuration(.custom, server: "localhost:8000").remoteDestination == nil && configuration(.custom).remoteDestination == "192.168.1.20" && configuration(.vercel).remoteDestination == "Vercel" && configuration(.ollama).remoteDestination == nil, "Transcript destination")
     }
