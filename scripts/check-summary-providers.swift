@@ -114,20 +114,64 @@ struct SummaryProviderChecks {
 
     static func checkModelLists() async throws {
         let lists: [(SummaryProvider, String, String, [String])] = [
-            (.openAI, "https://api.openai.com/v1/models", #"{"data":[{"id":"gpt-6-luna"},{"id":"text-embedding-3-small"},{"id":"gpt-live-1.2"},{"id":"gpt-4.1"}]}"#, ["gpt-4.1", "gpt-6-luna"]),
-            (.anthropic, "https://api.anthropic.com/v1/models?limit=1000", #"{"data":[{"type":"model","id":"claude-opus-5-6"}]}"#, ["claude-opus-5-6"]),
-            (.google, "https://generativelanguage.googleapis.com/v1beta/openai/models", #"{"data":[{"id":"models/gemini-3.8-flash"},{"id":"models/gemini-2.5-flash-preview-tts"}]}"#, ["gemini-3.8-flash"]),
-            (.cloudflare, "https://api.cloudflare.com/client/v4/accounts/0a1b2c/ai/models/search?task=Text%20Generation&per_page=1000", #"{"result":[{"id":"fd81","name":"@cf/openai/gpt-oss-120b"}]}"#, ["@cf/openai/gpt-oss-120b", "openai/gpt-6-luna"]),
-            (.vercel, "https://ai-gateway.vercel.sh/v1/models", #"{"data":[{"id":"openai/gpt-6-luna","type":"language"},{"id":"openai/clip","type":"video"},{"id":"meta/muse-ember","type":"language"}]}"#, ["openai/gpt-6-luna"]),
-            (.openRouter, "https://openrouter.ai/api/v1/models", #"{"data":[{"id":"openai/gpt-6-luna","architecture":{"output_modalities":["text"]}},{"id":"a/draws","architecture":{"output_modalities":["image"]}}]}"#, ["openai/gpt-6-luna"]),
-            (.ollama, "http://localhost:11434/api/tags", #"{"models":[{"name":"gemma4:latest"},{"name":"nomic-embed-text:latest"}]}"#, ["gemma4:latest"]),
-            (.lmStudio, "http://localhost:1234/v1/models", #"{"data":[{"id":"qwen4-35b"}]}"#, ["qwen4-35b"]),
+            (
+                .openAI,
+                "https://api.openai.com/v1/models",
+                #"{"data":[{"id":"ft:gpt-4o-2024-08-06:athena:exp:123","created":1799000000},{"id":"gpt-4.1-2025-04-14","created":1744000000},{"id":"gpt-6-luna","created":1798000000},{"id":"gpt-6-luna-healthcare","created":1798500000},{"id":"text-embedding-3-small","created":1700000000},{"id":"gpt-live-1.2","created":1790000000},{"id":"gpt-4.1","created":1744000000},{"id":"o4-mini","created":1750000000}]}"#,
+                ["gpt-6-luna", "gpt-4.1", "o4-mini", "gpt-4.1-2025-04-14"]
+            ),
+            (
+                .anthropic,
+                "https://api.anthropic.com/v1/models?limit=1000",
+                #"{"data":[{"type":"model","id":"claude-sonnet-5-6","created_at":"2026-12-01T00:00:00Z"},{"type":"model","id":"claude-haiku-5-5","created_at":"2026-10-01T00:00:00Z"}]}"#,
+                ["claude-haiku-5-5", "claude-sonnet-5-6"]
+            ),
+            (
+                .google,
+                "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000",
+                #"{"models":[{"name":"models/gemini-2.5-flash","supportedGenerationMethods":["generateContent"]},{"name":"models/gemini-3.8-flash","supportedGenerationMethods":["generateContent"]},{"name":"models/text-embedding-004","supportedGenerationMethods":["embedContent"]},{"name":"models/gemini-2.5-flash-preview-tts","supportedGenerationMethods":["generateContent"]}]}"#,
+                ["gemini-3.8-flash", "gemini-2.5-flash"]
+            ),
+            (
+                .cloudflare,
+                "https://api.cloudflare.com/client/v4/accounts/0a1b2c/ai/models/search?task=Text%20Generation&per_page=1000",
+                #"{"result":[{"id":"fd81","name":"@cf/openai/gpt-oss-120b"},{"id":"fd82","name":"@cf/qwen/qwen3-32b"}]}"#,
+                ["@cf/openai/gpt-oss-120b", "@cf/qwen/qwen3-32b"]
+            ),
+            (
+                .vercel,
+                "https://ai-gateway.vercel.sh/v1/models",
+                #"{"data":[{"id":"openai/gpt-6-luna","type":"language","released":1798000000},{"id":"moonshotai/kimi-k3.2-flash","type":"language","released":1798156800},{"id":"openai/clip","type":"video","released":1799000000},{"id":"meta/muse-ember","type":"language","released":1798000000}]}"#,
+                ["openai/gpt-6-luna", "moonshotai/kimi-k3.2-flash"]
+            ),
+            (
+                .openRouter,
+                "https://openrouter.ai/api/v1/models",
+                #"{"data":[{"id":"openai/gpt-6-luna","created":1798000000,"architecture":{"input_modalities":["text"],"output_modalities":["text"]}},{"id":"moonshotai/kimi-k3.2-flash","created":1798207066,"architecture":{"input_modalities":["text"],"output_modalities":["text"]}},{"id":"a/draws","created":1799000000,"architecture":{"input_modalities":["text"],"output_modalities":["image"]}}]}"#,
+                ["openai/gpt-6-luna", "moonshotai/kimi-k3.2-flash"]
+            ),
+            (
+                .ollama,
+                "http://localhost:11434/api/tags",
+                #"{"models":[{"name":"llama3:latest","modified_at":"2026-10-01T00:00:00Z"},{"name":"gemma4:latest","modified_at":"2026-12-01T00:00:00Z"},{"name":"nomic-embed-text:latest","modified_at":"2026-12-02T00:00:00Z"}]}"#,
+                ["gemma4:latest", "llama3:latest"]
+            ),
+            (
+                .lmStudio,
+                "http://localhost:1234/api/v1/models",
+                #"{"models":[{"key":"qwen4-35b","type":"llm"},{"key":"nomic-embed","type":"embeddings"}]}"#,
+                ["qwen4-35b"]
+            ),
         ]
         for (provider, address, body, names) in lists {
             ScriptedServer.expect(200, body)
             let listed = try await SummaryModelClient.models(configuration: configuration(provider))
-            check(listed == names, "\(provider) models: \(listed)")
-            check(ScriptedServer.takeExchanges().first?.url == address, "\(provider) model list address")
+            check(listed == names, "\(provider) models: \(listed) != \(names)")
+            let exchange = ScriptedServer.takeExchanges().first
+            check(exchange?.url == address, "\(provider) model list address: \(exchange?.url ?? "nil")")
+            if provider == .google {
+                check(exchange?.headers["x-goog-api-key"] == "test-key" && exchange?.headers["Authorization"] == nil, "Google model list header")
+            }
         }
     }
 
