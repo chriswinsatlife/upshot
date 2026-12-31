@@ -25,7 +25,6 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
                 .titled,
                 .closable,
                 .resizable,
-                .miniaturizable,
                 .fullSizeContentView,
             ],
             backing: .buffered,
@@ -44,12 +43,15 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private func configureWindow() {
         guard let window else { return }
 
-        window.title = "Settings"
+        window.title = SettingsNavigation.shared.selectedTab.title
         window.titleVisibility = .visible
         window.titlebarAppearsTransparent = false
         window.toolbarStyle = .automatic
         window.animationBehavior = .none
         window.isMovableByWindowBackground = false
+        window.collectionBehavior.insert(.fullScreenNone)
+        window.standardWindowButton(.miniaturizeButton)?.isEnabled = false
+        window.standardWindowButton(.zoomButton)?.isEnabled = false
         window.setFrameAutosaveName("SettingsWindow")
         window.minSize = NSSize(width: 620, height: 460)
         window.center()

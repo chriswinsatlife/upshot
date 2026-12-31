@@ -230,6 +230,8 @@ struct RecordingExportResolutionControls: View {
             }
             if !settings.hasValidCustomResolution {
                 Text("Enter even dimensions between 2 and 8192 pixels.")
+                    .font(.dsCaption)
+                    .foregroundStyle(Palette.destructiveLabel)
             }
         }
     }

@@ -54,20 +54,40 @@ nonisolated enum SummaryModelClient {
     @concurrent
     static func models(configuration: SummaryConfiguration) async throws -> [String] {
         guard configuration.canListModels, let baseURL = configuration.baseURL else { return [] }
-        let request = switch configuration.provider {
+        switch configuration.provider {
         case .anthropic:
-            modelListRequest(baseURL.appending(path: "models").appending(queryItems: [.init(name: "limit", value: "1000")]), configuration)
+            let request = modelListRequest(baseURL.appending(path: "models").appending(queryItems: [.init(name: "limit", value: "1000")]), configuration)
+            let data = try await send(request, configuration: configuration)
+            return modelNames(in: data, provider: .anthropic)
+        case .google:
+            let url = URL(string: "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000")!
+            let request = modelListRequest(url, configuration)
+            let data = try await send(request, configuration: configuration, useGoogleAPIKeyHeader: true)
+            return modelNames(in: data, provider: .google)
         case .cloudflare:
-            modelListRequest(baseURL.deletingLastPathComponent().appending(path: "models/search").appending(queryItems: [
+            let request = modelListRequest(baseURL.deletingLastPathComponent().appending(path: "models/search").appending(queryItems: [
                 .init(name: "task", value: "Text Generation"), .init(name: "per_page", value: "1000")
             ]), configuration)
+            let data = try await send(request, configuration: configuration)
+            return modelNames(in: data, provider: .cloudflare)
         case .ollama:
-            modelListRequest(baseURL.appending(path: "api/tags"), configuration)
+            let request = modelListRequest(baseURL.appending(path: "api/tags"), configuration)
+            let data = try await send(request, configuration: configuration)
+            return modelNames(in: data, provider: .ollama)
+        case .lmStudio:
+            let nativeURL = baseURL.deletingLastPathComponent().appending(path: "api/v1/models")
+            if let data = try? await send(modelListRequest(nativeURL, configuration), configuration: configuration) {
+                let parsed = modelNames(in: data, provider: .lmStudio)
+                if !parsed.isEmpty { return parsed }
+            }
+            let request = modelListRequest(baseURL.appending(path: "models"), configuration)
+            let data = try await send(request, configuration: configuration)
+            return modelNames(in: data, provider: .lmStudio)
         default:
-            modelListRequest(baseURL.appending(path: "models"), configuration)
+            let request = modelListRequest(baseURL.appending(path: "models"), configuration)
+            let data = try await send(request, configuration: configuration)
+            return modelNames(in: data, provider: configuration.provider)
         }
-        let data = try await send(request, configuration: configuration)
-        return modelNames(in: data, provider: configuration.provider)
     }
 
     @concurrent
@@ -185,12 +205,18 @@ nonisolated enum SummaryModelClient {
         URLRequest(url: url, timeoutInterval: listTimeout)
     }
 
-    private static func send(_ request: URLRequest, configuration: SummaryConfiguration) async throws -> Data {
+    private static func send(
+        _ request: URLRequest,
+        configuration: SummaryConfiguration,
+        useGoogleAPIKeyHeader: Bool = false
+    ) async throws -> Data {
         var request = request
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if configuration.provider == .anthropic {
             request.setValue(configuration.apiKey, forHTTPHeaderField: "x-api-key")
             request.setValue(anthropicVersion, forHTTPHeaderField: "anthropic-version")
+        } else if useGoogleAPIKeyHeader, !configuration.apiKey.isEmpty {
+            request.setValue(configuration.apiKey, forHTTPHeaderField: "x-goog-api-key")
         } else if !configuration.apiKey.isEmpty {
             request.setValue("Bearer \(configuration.apiKey)", forHTTPHeaderField: "Authorization")
         }
@@ -237,24 +263,163 @@ nonisolated enum SummaryModelClient {
         return line.count > 200 ? String(line.prefix(199)) + "…" : line
     }
 
+    private struct ParsedModel {
+        let name: String
+        let timestamp: Double
+        let apiOrder: Int
+    }
+
     static func modelNames(in data: Data, provider: SummaryProvider) -> [String] {
         guard let object = jsonObject(data) as? [String: Any] else { return [] }
         let items = (object["data"] ?? object["models"] ?? object["result"]) as? [[String: Any]] ?? []
-        let names = items.compactMap { item -> String? in
-            if let type = item["type"] as? String, provider == .vercel, type != "language" { return nil }
-            if let outputs = (item["architecture"] as? [String: Any])?["output_modalities"] as? [String], outputs != ["text"] { return nil }
-            let name = provider == .cloudflare ? item["name"] as? String : (item["id"] ?? item["name"] ?? item["model"]) as? String
-            guard let name else { return nil }
-            return name.hasPrefix("models/") ? String(name.dropFirst("models/".count)) : name
+        var bestByName: [String: ParsedModel] = [:]
+
+        for (index, item) in items.enumerated() {
+            guard let name = extractedModelName(from: item, provider: provider),
+                  isSelectableModel(name, item: item, provider: provider) else {
+                continue
+            }
+            let timestamp = extractedTimestamp(from: item)
+            if let existing = bestByName[name] {
+                if timestamp > existing.timestamp {
+                    bestByName[name] = ParsedModel(name: name, timestamp: timestamp, apiOrder: existing.apiOrder)
+                }
+            } else {
+                bestByName[name] = ParsedModel(name: name, timestamp: timestamp, apiOrder: index)
+            }
         }
-        let defaultNames = provider == .cloudflare ? [provider.defaultModel] : []
-        return Set(names + defaultNames).filter(writesText).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+
+        let curatedRank = Dictionary(uniqueKeysWithValues: provider.curatedModels.enumerated().map { ($0.element, $0.offset) })
+        let sorted = bestByName.values.sorted { lhs, rhs in
+            let lhsCurated = curatedRank[lhs.name]
+            let rhsCurated = curatedRank[rhs.name]
+            if let lhsCurated, let rhsCurated {
+                return lhsCurated < rhsCurated
+            }
+            if lhsCurated != nil { return true }
+            if rhsCurated != nil { return false }
+
+            let lhsDated = isDatedSnapshot(lhs.name)
+            let rhsDated = isDatedSnapshot(rhs.name)
+            if lhsDated != rhsDated {
+                return !lhsDated
+            }
+
+            if provider == .google {
+                let lhsScore = geminiVersionScore(lhs.name)
+                let rhsScore = geminiVersionScore(rhs.name)
+                if lhsScore != rhsScore {
+                    return lhsScore > rhsScore
+                }
+            }
+
+            if lhs.timestamp != rhs.timestamp {
+                return lhs.timestamp > rhs.timestamp
+            }
+
+            if provider == .anthropic {
+                return lhs.apiOrder < rhs.apiOrder
+            }
+
+            return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+        }
+
+        return sorted.map(\.name)
+    }
+
+    private static func extractedModelName(from item: [String: Any], provider: SummaryProvider) -> String? {
+        let raw: String? = switch provider {
+        case .cloudflare:
+            item["name"] as? String
+        case .lmStudio:
+            (item["key"] ?? item["id"] ?? item["name"]) as? String
+        default:
+            (item["id"] ?? item["name"] ?? item["model"]) as? String
+        }
+        guard let raw else { return nil }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        return trimmed.hasPrefix("models/") ? String(trimmed.dropFirst("models/".count)) : trimmed
+    }
+
+    private static func isSelectableModel(_ name: String, item: [String: Any], provider: SummaryProvider) -> Bool {
+        if provider == .openAI, isFineTunedModel(name) {
+            return false
+        }
+        if provider == .vercel, let type = item["type"] as? String, type != "language" {
+            return false
+        }
+        if provider == .lmStudio, let type = item["type"] as? String, type == "embeddings" || type == "embedding" {
+            return false
+        }
+        if provider == .google,
+           let methods = item["supportedGenerationMethods"] as? [String],
+           !methods.contains("generateContent") {
+            return false
+        }
+        if provider == .openRouter,
+           let architecture = item["architecture"] as? [String: Any] {
+            if let outputs = architecture["output_modalities"] as? [String], !outputs.contains("text") {
+                return false
+            }
+            if let inputs = architecture["input_modalities"] as? [String], !inputs.contains("text") {
+                return false
+            }
+        }
+        return writesText(name)
+    }
+
+    private static func isFineTunedModel(_ name: String) -> Bool {
+        let lower = name.lowercased()
+        return lower.hasPrefix("ft:") || lower.contains(":ft-")
+    }
+
+    private static func extractedTimestamp(from item: [String: Any]) -> Double {
+        for key in ["released", "created"] {
+            if let number = item[key] as? NSNumber {
+                return number.doubleValue
+            }
+        }
+        for key in ["created_at", "modified_at"] {
+            if let text = item[key] as? String, let date = parseISO8601Date(text) {
+                return date.timeIntervalSince1970
+            }
+        }
+        return 0
+    }
+
+    private static func parseISO8601Date(_ text: String) -> Date? {
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = fractional.date(from: text) {
+            return date
+        }
+        let standard = ISO8601DateFormatter()
+        standard.formatOptions = [.withInternetDateTime]
+        return standard.date(from: text)
+    }
+
+    private static func isDatedSnapshot(_ name: String) -> Bool {
+        name.range(of: #"-(20\d{2}-\d{2}-\d{2}|20\d{6}|\d{4})$"#, options: .regularExpression) != nil
+    }
+
+    private static func geminiVersionScore(_ name: String) -> Double {
+        guard let range = name.range(of: #"gemini-(\d+)(?:\.(\d+))?"#, options: [.regularExpression, .caseInsensitive]) else {
+            return 0
+        }
+        let matched = String(name[range]).dropFirst("gemini-".count)
+        let parts = matched.split(separator: ".")
+        let major = Double(parts.first ?? "") ?? 0
+        let minor = parts.count > 1 ? (Double(parts[1]) ?? 0) : 0
+        return major * 100 + minor
     }
 
     private static let excludedNameParts = [
         "muse", "embed", "whisper", "tts", "transcribe", "realtime", "audio", "image", "dall-e", "moderation",
-        "babbage", "davinci", "sora", "veo", "imagen", "lyria", "rerank", "guard", "aqa", "robotics", "computer-use", "-live",
-        "batch", "decision", "deep-research", "search-api", "codex", "banana", "antigravity", "genie",
+        "babbage", "davinci", "text-curie", "text-ada", "sora", "veo", "imagen", "lyria", "rerank", "guard", "aqa",
+        "robotics", "computer-use", "-live", "batch", "decision", "deep-research", "search-api", "codex",
+        "banana", "antigravity", "genie", "turbo-instruct", "-healthcare", "code-davinci", "code-cushman",
+        "text-similarity", "text-search",
     ]
 
     private static func writesText(_ name: String) -> Bool {

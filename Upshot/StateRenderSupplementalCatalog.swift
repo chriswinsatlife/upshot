@@ -26,16 +26,19 @@ enum StateRenderSupplementalCatalog {
         }
         for (variant, provider) in [
             ("empty", SummaryProvider.openAI), ("connected", .openAI), ("rejected", .openAI), ("cloudflare", .cloudflare),
-            ("apple-intelligence", .appleIntelligence), ("ollama", .ollama), ("custom", .custom), ("off", nil)
+            ("apple-intelligence", .appleIntelligence), ("ollama", .ollama), ("custom", .custom), ("off", nil),
+            ("saved-keys", .anthropic)
         ] as [(String, SummaryProvider?)] {
-            add("settings-cloud-summaries-\(variant)", "SummarySettingsSection", "struct SummarySettingsSection", 1000, 1000) {
+            add("settings-ai-\(variant)", "SettingsAIPane", "struct SettingsAIPane", 1000, 1000) {
                 SummarySettingsStore.shared.prepareRenderState(
                     provider: provider,
                     model: provider == .ollama ? "gemma4:latest" : provider == .custom ? "qwen4-35b" : nil,
-                    apiKey: ["connected", "rejected"].contains(variant) ? String(repeating: "0", count: 48) : "",
-                    serverAddress: provider == .custom ? "http://localhost:8000/v1" : ""
+                    apiKey: ["connected", "rejected", "saved-keys"].contains(variant) ? String(repeating: "0", count: 48) : "",
+                    serverAddress: provider == .custom ? "http://localhost:8000/v1" : "",
+                    verified: ["connected", "saved-keys"].contains(variant),
+                    savedProviders: variant == "saved-keys" ? [.openAI, .anthropic, .google] : []
                 )
-                SettingsNavigation.shared.prepareRenderState(selectedTab: .cloud)
+                SettingsNavigation.shared.prepareRenderState(selectedTab: .ai)
                 return AnyView(SettingsView())
             }
         }

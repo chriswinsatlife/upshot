@@ -57,7 +57,7 @@ enum SettingsShortcutsGroup: String, CaseIterable, Identifiable {
                 [.libraryPreview, .libraryEdit, .libraryRename, .libraryCopy, .libraryCopyText, .libraryDetectCodes, .libraryExport, .libraryReveal, .libraryTrash]
             ]
         case .settings:
-            [[.settings, .settingsScreenshots, .settingsVideo, .settingsOverlay, .settingsMCP, .settingsCloud, .settingsAbout]]
+            [[.settings, .settingsScreenshots, .settingsVideo, .settingsOverlay, .settingsCloud, .settingsAI, .settingsMCP, .settingsAbout]]
         case .other:
             [Self.ungroupedActions]
         }

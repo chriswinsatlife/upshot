@@ -148,7 +148,7 @@ enum CaptureHotkeyAction: String, CaseIterable, Identifiable {
     case recordingRestart, recordingDiscard
     case editorOpen, recordingEditorOpen
     case library, libraryScreenshots, libraryRecordings, restoreLastCapture
-    case settings, settingsScreenshots, settingsVideo, settingsOverlay, settingsMCP, settingsCloud, settingsAbout
+    case settings, settingsScreenshots, settingsVideo, settingsOverlay, settingsMCP, settingsCloud, settingsAI, settingsAbout
     case screenshotsFolder
     case libraryPreview, libraryEdit, libraryRename, libraryCopy, libraryExport, libraryReveal, libraryTrash, libraryRefresh
     case editorSave, editorSaveCopy, editorDone, editorShare, editorUndo, editorRedo
@@ -253,6 +253,7 @@ enum CaptureHotkeyAction: String, CaseIterable, Identifiable {
         case .settingsOverlay: "settings/overlay"
         case .settingsMCP: "settings/mcp"
         case .settingsCloud: "settings/cloud"
+        case .settingsAI: "settings/ai"
         case .settingsAbout: "settings/about"
         case .screenshotsFolder: "library/folder"
         case .libraryPreview: "library/preview"
@@ -336,11 +337,12 @@ enum CaptureHotkeyAction: String, CaseIterable, Identifiable {
         case .libraryRecordings: "Open Recording Library"
         case .restoreLastCapture: "Restore Last Capture"
         case .settings: "Open General Settings"
-        case .settingsScreenshots: "Open Screenshot Settings"
-        case .settingsVideo: "Open Recording Settings"
-        case .settingsOverlay: "Open Overlay Settings"
-        case .settingsMCP: "Open MCP Settings"
+        case .settingsScreenshots: "Open Screenshots Settings"
+        case .settingsVideo: "Open Screen Recording Settings"
+        case .settingsOverlay: "Open Quick Access Settings"
+        case .settingsMCP: "Open CLI & MCP Settings"
         case .settingsCloud: "Open Cloud Settings"
+        case .settingsAI: "Open AI Settings"
         case .settingsAbout: "Open About"
         case .screenshotsFolder: "Open Screenshots Folder"
         case .libraryPreview: "Preview Selected Capture"

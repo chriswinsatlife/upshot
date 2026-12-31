@@ -10,7 +10,7 @@ struct LiveRecordingSettingsSection: View {
     private static let countdownOptions = [0, 1, 3, 5, 10]
 
     var body: some View {
-        InterfaceSection("General") {
+        InterfaceSection("Recording") {
             InterfaceToggleRow("Dim screen while recording", isOn: $dimOutsideArea)
 
             InterfacePickerRow("Countdown", selection: $countdownSeconds) {
@@ -28,9 +28,7 @@ struct LiveRecordingSettingsSection: View {
                     text: $focusShortcutName
                 )
             }
-        }
 
-        InterfaceSection("Keystrokes") {
             InterfaceToggleRow("Record typed keys", isOn: $capturesTypedKeys)
         }
     }

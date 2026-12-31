@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 nonisolated enum SummaryProvider: String, CaseIterable, Identifiable, Sendable {
@@ -35,10 +36,71 @@ nonisolated enum SummaryProvider: String, CaseIterable, Identifiable, Sendable {
     var defaultModel: String {
         switch self {
         case .openAI: "gpt-6-luna"
-        case .anthropic: "claude-opus-5-6"
+        case .anthropic: "claude-haiku-5-5"
         case .google: Self.googleDefaultModel
-        case .cloudflare, .vercel, .openRouter: "openai/gpt-6-luna"
+        case .cloudflare: "@cf/openai/gpt-oss-120b"
+        case .vercel, .openRouter: "openai/gpt-6-luna"
         case .appleIntelligence, .ollama, .lmStudio, .custom: ""
+        }
+    }
+
+    var curatedModels: [String] {
+        switch self {
+        case .openAI:
+            [
+                "gpt-6-luna",
+                "gpt-6.1-terra",
+                "gpt-6.1-sol",
+                "gpt-6.3-astra",
+                "gpt-6.2-astra",
+                "gpt-6-sol",
+                "gpt-6-astra",
+                "gpt-4.1-mini",
+                "gpt-4.1",
+            ]
+        case .anthropic:
+            [
+                "claude-haiku-5-5",
+                "claude-sonnet-5-5",
+                "claude-opus-5-5",
+                "claude-sonnet-5-6",
+                "claude-opus-5-6",
+                "claude-fable-5-2",
+            ]
+        case .google:
+            [
+                "gemini-3.8-flash",
+                "gemini-flash-latest",
+                "gemini-3.5-flash-lite",
+                "gemini-helium",
+                "gemini-4-neon",
+                "gemini-3.7-flash",
+            ]
+        case .cloudflare:
+            [
+                "@cf/openai/gpt-oss-120b",
+                "@cf/meta/llama-4-scout-17b-16e-instruct",
+                "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+                "@cf/qwen/qwq-32b",
+            ]
+        case .vercel:
+            [
+                "openai/gpt-6-luna",
+                "openai/gpt-6.1-terra",
+                "google/gemini-3.8-flash",
+                "anthropic/claude-haiku-5-5",
+                "anthropic/claude-sonnet-5-5",
+            ]
+        case .openRouter:
+            [
+                "openai/gpt-6-luna",
+                "google/gemini-3.8-flash",
+                "anthropic/claude-haiku-5-5",
+                "openai/gpt-6.1-terra",
+                "anthropic/claude-sonnet-5-5",
+            ]
+        case .appleIntelligence, .ollama, .lmStudio, .custom:
+            []
         }
     }
 
@@ -84,7 +146,13 @@ nonisolated struct SummaryConfiguration: Equatable, Sendable {
     }
 
     var modelListIdentity: String {
-        [provider.rawValue, apiKey, baseURL?.absoluteString ?? ""].joined(separator: "\n")
+        [provider.rawValue, apiKey, accountID, baseURL?.absoluteString ?? ""].joined(separator: "\n")
+    }
+
+    var credentialFingerprint: String {
+        let material = [provider.rawValue, apiKey, accountID, baseURL?.absoluteString ?? ""].joined(separator: "\n")
+        let digest = SHA256.hash(data: Data(material.utf8))
+        return digest.map { String(format: "%02x", $0) }.joined()
     }
 
     var baseURL: URL? {

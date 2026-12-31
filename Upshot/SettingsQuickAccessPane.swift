@@ -56,9 +56,6 @@ struct SettingsQuickAccessPane: View {
                         }
                     }
                 }
-            }
-
-            InterfaceSection(nil) {
                 InterfaceToggleRow("Close after dragging", isOn: $closeAfterDragging)
                 InterfaceToggleRow("Close after uploading", isOn: $closeAfterUploading)
                 InterfacePickerRow("Save button", selection: saveButtonUsesFolderBinding) {
@@ -67,7 +64,7 @@ struct SettingsQuickAccessPane: View {
                 }
                 if !accessibilityGranted {
                     InterfaceRow("Card shortcuts in other apps") {
-                        Button("Enable…") {
+                        InterfaceActionButton("Enable…") {
                             CaptureShelfKeyboardShortcuts.requestAccessibility()
                             accessibilityGranted = CaptureShelfKeyboardShortcuts.accessibilityGranted
                         }

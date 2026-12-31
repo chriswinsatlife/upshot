@@ -37,7 +37,7 @@ private struct ScreenshotCaptureSettingsSection: View {
                 if let desktopIconError {
                     InterfaceRowStatusText(desktopIconError, isCritical: true)
                 }
-                InterfaceActionButton(desktopIconsManuallyHidden ? "Show" : "Hide", action: toggleDesktopIcons)
+                InterfaceActionButton(desktopIconsManuallyHidden ? "Show Now" : "Hide Now", action: toggleDesktopIcons)
             }
             InterfaceToggleRow("Trim menu bar from fullscreen captures", isOn: $trimFullscreenMenuBar)
             InterfaceToggleRow("Include floating Upshot UI in captures", isOn: $includeAppWindowsInCaptures)

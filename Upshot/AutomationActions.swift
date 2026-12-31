@@ -190,7 +190,7 @@ enum AutomationActions {
             default: model.cancelExport()
             }
         case .restoreLastCapture: CaptureHistoryActions.restoreLastCapture()
-        case .settings, .settingsScreenshots, .settingsVideo, .settingsOverlay, .settingsMCP, .settingsCloud, .settingsAbout:
+        case .settings, .settingsScreenshots, .settingsVideo, .settingsOverlay, .settingsMCP, .settingsCloud, .settingsAI, .settingsAbout:
             guard let tab = SettingsTab(rawValue: String(action.route.split(separator: "/").last!)) else {
                 throw AutomationError.message("Unknown settings tab.")
             }

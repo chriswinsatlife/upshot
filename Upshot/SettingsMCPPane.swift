@@ -132,11 +132,11 @@ struct MCPSettingsPane: View {
         switch cliStatus {
         case .installed(let url, _, let matches):
             if matches {
-                return "Linked at \(url.abbreviatedPath). Make sure \(url.deletingLastPathComponent().abbreviatedPath) is on your PATH."
+                return "Linked at \(url.abbreviatedPath). Add \(url.deletingLastPathComponent().abbreviatedPath) to PATH if `upshot` is not found."
             }
             return "Linked at \(url.abbreviatedPath) to another Upshot build. Click Reinstall to point to this app."
         case .notInstalled(let url):
-            return "Creates a symlink at \(url.abbreviatedPath) so you can run `upshot` from Terminal."
+            return "Creates a symlink at \(url.abbreviatedPath) to run `upshot` from Terminal."
         case .occupied(let url, _):
             return "An unrelated file already exists at \(url.abbreviatedPath). Inspect or remove it before installing."
         }

@@ -23,7 +23,7 @@ final class SettingsPermissions {
         var detail: String {
             switch self {
             case .screenRecording: "Required for screenshots and recordings."
-            case .microphone: "Narrate recordings and transcribe captions."
+            case .microphone: "Narrate recordings and generate transcripts."
             case .camera: "Add a camera bubble to recordings."
             }
         }

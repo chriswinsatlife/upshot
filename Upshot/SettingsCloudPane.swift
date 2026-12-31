@@ -11,17 +11,13 @@ struct CloudSettingsPane: View {
     @State private var isLoading = true
     @State private var tokenRevealed = false
     @State private var tokenCopied = false
-    @State private var setupGuideExpanded = true
 
     @State private var deployedWorkerVersion: String?
     @State private var latestWorkerVersion: String?
-    @State private var updateGuideURL = Self.setupGuideURL
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focusedCredentialField: CredentialField?
 
     private static let versionManifestURL = "https://raw.githubusercontent.com/chriswinsatlife/upshot/main/share_worker/version.json"
-    private static let setupGuideURL = "https://github.com/chriswinsatlife/upshot/tree/main/share_worker#readme"
 
     private var isWorkerOutdated: Bool {
         guard let deployed = deployedWorkerVersion, let latest = latestWorkerVersion else {
@@ -35,15 +31,23 @@ struct CloudSettingsPane: View {
         && !uploadToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
+    private var workerSectionFooter: String? {
+        if let failure = workerStatus.failureMessage {
+            return failure
+        }
+        if !isWorkerConfigured {
+            return "Deploy share_worker, then paste the Worker URL and upload token above."
+        }
+        return nil
+    }
+
     var body: some View {
         InterfaceFormPage {
-            InterfaceSection("Cloudflare Worker", footer: workerStatus.failureMessage, footerIsCritical: true) {
-                InterfaceRow("Worker") {
-                    Button("Open Setup Guide") {
-                        Self.open(Self.setupGuideURL)
-                    }
-                }
-
+            InterfaceSection(
+                "Cloudflare Worker",
+                footer: workerSectionFooter,
+                footerIsCritical: workerStatus.failureMessage != nil
+            ) {
                 workerURLRow
 
                 uploadTokenRow
@@ -51,24 +55,9 @@ struct CloudSettingsPane: View {
                 if isWorkerOutdated, let deployed = deployedWorkerVersion, let latest = latestWorkerVersion {
                     InterfaceRow("Worker update available") {
                         InterfaceRowStatusText("v\(deployed) → v\(latest)")
-                        Button("How to Update") {
-                            Self.open(updateGuideURL)
-                        }
                     }
                 }
             }
-
-            InterfaceSection(nil) {
-                DisclosureGroup(isExpanded: $setupGuideExpanded.animation(reduceMotion ? nil : .fold)) {
-                    InterfaceRow("1. Open the setup guide and deploy the worker") {}
-                    InterfaceRow("2. Paste the printed worker URL and upload token") {}
-                    InterfaceRow("3. Click Verify") {}
-                } label: {
-                    InterfaceRowLabel("Setup Guide")
-                }
-            }
-
-            SummarySettingsSection()
         }
         .onAppear {
             loadFromStore()
@@ -100,9 +89,9 @@ struct CloudSettingsPane: View {
 
             Group {
                 if tokenRevealed {
-                    TextField("", text: $uploadToken, prompt: Text("Paste your token"))
+                    TextField("", text: $uploadToken, prompt: Text("Paste upload token"))
                 } else {
-                    SecureField("", text: $uploadToken, prompt: Text("Paste your token"))
+                    SecureField("", text: $uploadToken, prompt: Text("Paste upload token"))
                 }
             }
             .labelsHidden()
@@ -124,7 +113,7 @@ struct CloudSettingsPane: View {
                 Button("Verify") {
                     Task { await testWorkerConnection() }
                 }
-                .disabled(!isWorkerConfigured)
+                .disabled(!isWorkerConfigured || workerStatus == .checking)
             }
 
             TextField("", text: $workerURL, prompt: Text("https://…workers.dev"))
@@ -146,18 +135,18 @@ struct CloudSettingsPane: View {
         .padding(.bottom, Space.xs)
     }
 
-    private static func open(_ address: String) {
-        if let url = URL(string: address) {
-            NSWorkspace.shared.open(url)
-        }
-    }
-
     private func loadFromStore() {
         if UpshotStorage.isRenderingStates {
-            workerURL = StateRenderer.scenario.contains("configured") || StateRenderer.scenario.contains("connected") || StateRenderer.scenario.contains("failed") ? "https://uploads.example.com" : ""
-            uploadToken = workerURL.isEmpty ? "" : String(repeating: "0", count: 64)
-            setupGuideExpanded = workerURL.isEmpty
-            workerStatus = StateRenderer.scenario.contains("connected") ? .connected : StateRenderer.scenario.contains("failed") ? .failed("Could not connect to the worker.") : .unchecked
+            let populated = StateRenderer.scenario.contains("configured")
+                || StateRenderer.scenario.contains("connected")
+                || StateRenderer.scenario.contains("failed")
+            workerURL = populated ? "https://uploads.example.com" : ""
+            uploadToken = populated ? String(repeating: "0", count: 64) : ""
+            workerStatus = StateRenderer.scenario.contains("connected")
+                ? .connected
+                : StateRenderer.scenario.contains("failed")
+                    ? .failed("Could not connect to the worker.")
+                    : .unchecked
             if StateRenderer.scenario.contains("update") {
                 deployedWorkerVersion = "1.2.0"
                 latestWorkerVersion = "1.3.0"
@@ -168,8 +157,6 @@ struct CloudSettingsPane: View {
         isLoading = true
         workerURL = store.workerURL
         uploadToken = store.uploadToken
-
-        setupGuideExpanded = workerURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
 
         DispatchQueue.main.async {
             isLoading = false
@@ -277,9 +264,6 @@ struct CloudSettingsPane: View {
             guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { return }
             let manifest = try JSONDecoder().decode(WorkerVersionManifest.self, from: data)
             latestWorkerVersion = manifest.version
-            if let guide = manifest.updateGuide, !guide.isEmpty {
-                updateGuideURL = guide
-            }
         } catch {
 
         }
@@ -307,12 +291,10 @@ struct CloudSettingsPane: View {
         }
         return false
     }
-
 }
 
 private struct WorkerVersionManifest: Decodable {
     let version: String
-    let updateGuide: String?
 }
 
 private enum CredentialField: Hashable {

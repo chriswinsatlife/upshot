@@ -10,6 +10,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     case annotate
     case textRecognition = "text-recognition"
     case cloud
+    case ai
     case mcp
     case advanced
     case about
@@ -19,7 +20,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     static let sidebarGroups: [[SettingsTab]] = [
         [.general, .shortcuts],
         [.quickAccess, .screenshots, .screenRecording, .annotate, .textRecognition],
-        [.cloud, .mcp, .advanced]
+        [.cloud, .ai, .mcp, .advanced]
     ]
 
     static let sidebarFooterTab: SettingsTab = .about
@@ -36,6 +37,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .annotate: "Annotate"
         case .textRecognition: "Text Recognition"
         case .cloud: "Cloud"
+        case .ai: "AI"
         case .mcp: "CLI & MCP"
         case .advanced: "Advanced"
         case .about: "About"
@@ -52,6 +54,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         case .annotate: "pencil.tip.crop.circle.fill"
         case .textRecognition: "text.viewfinder"
         case .cloud: "icloud"
+        case .ai: "sparkles"
         case .mcp: "point.3.filled.connected.trianglepath.dotted"
         case .advanced: "wrench.and.screwdriver.fill"
         case .about: "info.circle"
@@ -60,15 +63,15 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 
     var tint: Color {
         switch self {
-        case .general, .shortcuts, .about: InterfaceSidebarTint.gray
+        case .general, .shortcuts, .advanced, .about: InterfaceSidebarTint.gray
         case .quickAccess: InterfaceSidebarTint.green
         case .screenshots: InterfaceSidebarTint.blue
         case .screenRecording: InterfaceSidebarTint.red
         case .annotate: InterfaceSidebarTint.orange
         case .textRecognition: InterfaceSidebarTint.indigo
         case .cloud: InterfaceSidebarTint.teal
+        case .ai: InterfaceSidebarTint.purple
         case .mcp: InterfaceSidebarTint.pink
-        case .advanced: InterfaceSidebarTint.purple
         }
     }
 }
@@ -78,11 +81,21 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 final class SettingsNavigation {
     static let shared = SettingsNavigation()
 
-    var selectedTab: SettingsTab = .general
+    private static let selectedTabKey = "settingsSelectedTab"
+
+    var selectedTab: SettingsTab {
+        didSet {
+            guard !UpshotStorage.isRenderingStates else { return }
+            UpshotStorage.defaults.set(selectedTab.rawValue, forKey: Self.selectedTabKey)
+        }
+    }
     var searchText = ""
     private(set) var renderDetail: AnyView?
 
-    private init() {}
+    private init() {
+        let saved = UpshotStorage.defaults.string(forKey: Self.selectedTabKey).flatMap(SettingsTab.init(rawValue:))
+        selectedTab = saved ?? .general
+    }
 
     func prepareRenderState(selectedTab: SettingsTab, searchText: String = "", detail: AnyView? = nil) {
         assert(UpshotStorage.isRenderingStates)
@@ -159,6 +172,15 @@ private struct SettingsSidebar: View {
 
     @ViewBuilder
     private var tabRows: some View {
+        if let missing = permissions.missingRequired {
+            InterfaceSidebarRow("Permission Needed", systemImage: "exclamationmark.triangle", tint: InterfaceSidebarTint.orange, isSelected: false) {
+                permissions.request(missing)
+            }
+            .help("Upshot needs \(missing.title) access to capture.")
+            .transition(.blurPop)
+            Spacer()
+                .frame(height: InterfaceMetrics.sidebarGroupSpacing)
+        }
         ForEach(Array(SettingsTab.sidebarGroups.enumerated()), id: \.offset) { index, group in
             if index > 0 {
                 Spacer()
@@ -202,16 +224,8 @@ private struct SettingsSidebar: View {
 
     private var footerRows: some View {
         VStack(alignment: .leading, spacing: 1) {
-            if let missing = permissions.missingRequired {
-                InterfaceSidebarRow("Permission Needed", systemImage: "exclamationmark.triangle", tint: InterfaceSidebarTint.orange, isSelected: false) {
-                    permissions.request(missing)
-                }
-                .help("Upshot needs \(missing.title) access to capture.")
-                .transition(.blurPop)
-            }
             tabRow(SettingsTab.sidebarFooterTab)
         }
-        .motion(value: permissions.missingRequired)
         .padding(.horizontal, Space.ml)
         .padding(.vertical, Space.ml)
     }
@@ -316,8 +330,9 @@ struct SettingsSearchEntry: Identifiable, Equatable {
         SettingsSearchEntry(title: "Keep line breaks", tab: .textRecognition, keywords: "ocr"),
         SettingsSearchEntry(title: "Detect links", tab: .textRecognition, keywords: "ocr url"),
         SettingsSearchEntry(title: "Detect QR codes and barcodes after capture", tab: .textRecognition, keywords: "ocr scan"),
-        SettingsSearchEntry(title: "Cloudflare upload", tab: .cloud, keywords: "share link worker deploy"),
-        SettingsSearchEntry(title: "Summaries", tab: .cloud, keywords: "ai provider model api key openai anthropic google vercel openrouter apple intelligence ollama lm studio custom"),
+        SettingsSearchEntry(title: "Cloudflare Worker", tab: .cloud, keywords: "share link worker url upload token"),
+        SettingsSearchEntry(title: "Summaries & Chapters", tab: .ai, keywords: "ai llm provider model api key openai anthropic google cloudflare vercel openrouter apple intelligence ollama lm studio custom"),
+        SettingsSearchEntry(title: "Saved API Keys", tab: .ai, keywords: "ai provider key openai anthropic google cloudflare vercel openrouter"),
         SettingsSearchEntry(title: "Allow CLI & AI agents", tab: .mcp, keywords: "cli mcp server agent client terminal"),
         SettingsSearchEntry(title: "Command-line tool", tab: .mcp, keywords: "cli install symlink upshot terminal path"),
         SettingsSearchEntry(title: "Keep capture history", tab: .advanced, keywords: "retention days delete trash"),
@@ -376,6 +391,8 @@ private struct SettingsDetailView: View {
                 SettingsTextRecognitionPane()
             case .cloud:
                 CloudSettingsPane()
+            case .ai:
+                SettingsAIPane()
             case .mcp:
                 MCPSettingsPane()
             case .advanced:

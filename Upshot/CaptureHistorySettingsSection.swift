@@ -29,11 +29,9 @@ struct CaptureHistorySettingsSection: View {
                 }
             }
 
-            HStack {
-                Spacer(minLength: 0)
-                Button("Open Capture History", action: CaptureHistoryActions.openCaptureHistory)
+            InterfaceRow("History") {
+                InterfaceActionButton("Open Library", systemImage: "square.grid.2x2", action: CaptureHistoryActions.openCaptureHistory)
             }
-            .frame(minHeight: InterfaceMetrics.rowMinimumHeight)
         }
         .motion(value: keptRetentionDays > 0)
         .onChange(of: retentionDays) { _, days in

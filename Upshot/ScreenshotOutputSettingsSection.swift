@@ -58,13 +58,13 @@ struct ScreenshotOutputSettingsSection: View {
             }
         }
 
-        InterfaceSection(nil) {
+        InterfaceSection("Image Processing") {
             InterfaceToggleRow("Convert to sRGB profile", isOn: $convertToSRGB)
             InterfaceToggleRow("Scale Retina screenshots to 1x", isOn: $scaleToOneX)
             InterfaceToggleRow("Add 1px border", isOn: $border)
         }
 
-        InterfaceSection(nil, footer: fileNameFooter, footerIsCritical: fileNameTemplateError != nil) {
+        InterfaceSection("File Naming", footer: fileNameFooter, footerIsCritical: fileNameTemplateError != nil) {
             ScreenshotFileNameTemplateRow()
                 .onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { fileNamePreviewDate = $0 }
             InterfaceToggleRow("Add @2x to Retina file names", isOn: $retinaSuffix)
