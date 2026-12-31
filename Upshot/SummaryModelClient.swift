@@ -362,15 +362,25 @@ nonisolated enum SummaryModelClient {
     }
 
     private static func hasStructuredKeyRejection(in data: Data) -> Bool {
-        guard let object = jsonObject(data) as? [String: Any],
-              let error = object["error"] as? [String: Any] else { return false }
+        let json = jsonObject(data)
+        guard let object = json as? [String: Any] ?? (json as? [[String: Any]])?.first else { return false }
         let keyCodes = Set(["invalid_api_key", "api_key_invalid", "api_key_expired"])
-        if let code = (error["code"] as? String)?.lowercased(), keyCodes.contains(code) {
-            return true
+        if let error = object["error"] as? [String: Any] {
+            if let code = (error["code"] as? String)?.lowercased(), keyCodes.contains(code) {
+                return true
+            }
+            if let details = error["details"] as? [[String: Any]] {
+                for detail in details {
+                    if let detailReason = (detail["reason"] as? String)?.lowercased(), keyCodes.contains(detailReason) {
+                        return true
+                    }
+                }
+            }
         }
-        if let details = error["details"] as? [[String: Any]] {
-            for detail in details {
-                if let detailReason = (detail["reason"] as? String)?.lowercased(), keyCodes.contains(detailReason) {
+        if let errors = object["errors"] as? [[String: Any]] {
+            let cloudflareAuthCodes = Set([9106, 9109])
+            for entry in errors {
+                if let numericCode = entry["code"] as? Int, cloudflareAuthCodes.contains(numericCode) {
                     return true
                 }
             }
