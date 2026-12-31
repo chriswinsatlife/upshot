@@ -99,9 +99,6 @@ final class SummarySettingsStore {
                 cachedModelsByProvider[provider] = CachedModelCatalog(fingerprint: fingerprint, models: cached)
             }
         }
-        if customAPIKeyOrigin == nil, hasAPIKey(for: .custom) {
-            customAPIKeyOrigin = currentCustomOrigin
-        }
     }
 
     var currentCustomOrigin: String? {

@@ -327,6 +327,18 @@ nonisolated enum SummaryModelClient {
     private static func isExplicitAuthenticationRejection(_ reason: String?) -> Bool {
         guard let reason else { return false }
         let lower = reason.lowercased()
+        let nonAuthDenials = [
+            "for this model",
+            "access to model",
+            "permission",
+            "quota",
+            "billing",
+            "credit",
+            "rate limit",
+        ]
+        if nonAuthDenials.contains(where: { lower.contains($0) }) {
+            return false
+        }
         let authPhrases = [
             "api key not valid",
             "invalid api key",
@@ -482,10 +494,14 @@ nonisolated enum SummaryModelClient {
         guard let raw else { return nil }
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
+        let normalized: String
         if provider == .google, trimmed.hasPrefix("models/") {
-            return String(trimmed.dropFirst("models/".count))
+            normalized = String(trimmed.dropFirst("models/".count)).trimmingCharacters(in: .whitespacesAndNewlines)
+        } else {
+            normalized = trimmed
         }
-        return trimmed
+        guard !normalized.isEmpty else { return nil }
+        return normalized
     }
 
     private static func isSelectableModel(
