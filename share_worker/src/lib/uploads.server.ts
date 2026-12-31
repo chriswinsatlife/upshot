@@ -53,14 +53,13 @@ export async function getTranscript(
   }
 }
 
-let schema: Promise<Array<string>> | undefined;
+let schemaIsCurrent = false;
 
-export function ensureSchema(): Promise<Array<string>> {
-  schema ??= applySchema().catch((error: unknown) => {
-    schema = undefined;
-    throw error;
-  });
-  return schema;
+export async function ensureSchema(): Promise<Array<string>> {
+  if (schemaIsCurrent) return [];
+  const applied = await applySchema();
+  schemaIsCurrent = true;
+  return applied;
 }
 
 async function applySchema(): Promise<Array<string>> {
@@ -69,16 +68,23 @@ async function applySchema(): Promise<Array<string>> {
     table: string,
     columns: Array<[name: string, definition: string]>,
   ) => {
-    const existing = await env.DB.prepare(`PRAGMA table_info(${table})`).all<{
-      name: string;
-    }>();
-    const names = new Set(existing.results.map((row) => row.name));
+    const columnNames = async () => {
+      const { results } = await env.DB.prepare(
+        `PRAGMA table_info(${table})`,
+      ).all<{ name: string }>();
+      return new Set(results.map((row) => row.name));
+    };
+    const names = await columnNames();
     for (const [name, definition] of columns) {
       if (names.has(name)) continue;
-      await env.DB.exec(
-        `ALTER TABLE ${table} ADD COLUMN ${name} ${definition}`,
-      );
-      applied.push(`${table}.${name}`);
+      try {
+        await env.DB.exec(
+          `ALTER TABLE ${table} ADD COLUMN ${name} ${definition}`,
+        );
+        applied.push(`${table}.${name}`);
+      } catch (error) {
+        if (!(await columnNames()).has(name)) throw error;
+      }
     }
   };
 
