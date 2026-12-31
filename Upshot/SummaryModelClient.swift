@@ -316,7 +316,7 @@ nonisolated enum SummaryModelClient {
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
             let reason = reason(in: data)
-            if status == 401 || (status == 400 && Self.isExplicitAuthenticationRejection(reason)) {
+            if status == 401 || (status == 400 && Self.isExplicitAuthenticationRejection(data: data, reason: reason)) {
                 throw SummaryModelError.rejectedKey(name)
             }
             throw SummaryModelError.failed(name, reason ?? "HTTP \(status)")
@@ -324,17 +324,26 @@ nonisolated enum SummaryModelClient {
         return data
     }
 
-    private static func isExplicitAuthenticationRejection(_ reason: String?) -> Bool {
+    private static func isExplicitAuthenticationRejection(data: Data, reason: String?) -> Bool {
+        if hasStructuredKeyRejection(in: data) {
+            return true
+        }
         guard let reason else { return false }
         let lower = reason.lowercased()
         let nonAuthDenials = [
-            "for this model",
-            "access to model",
+            "model",
             "permission",
             "quota",
             "billing",
             "credit",
             "rate limit",
+            "rate-limit",
+            "too many requests",
+            "overloaded",
+            "access",
+            "region",
+            "location",
+            "tier",
         ]
         if nonAuthDenials.contains(where: { lower.contains($0) }) {
             return false
@@ -344,12 +353,29 @@ nonisolated enum SummaryModelClient {
             "invalid api key",
             "please pass a valid api key",
             "incorrect api key",
-            "authentication failed",
             "invalid x-api-key",
             "missing api key",
             "api_key_invalid",
+            "api key expired",
         ]
         return authPhrases.contains { lower.contains($0) }
+    }
+
+    private static func hasStructuredKeyRejection(in data: Data) -> Bool {
+        guard let object = jsonObject(data) as? [String: Any],
+              let error = object["error"] as? [String: Any] else { return false }
+        let keyCodes = Set(["invalid_api_key", "api_key_invalid", "api_key_expired"])
+        if let code = (error["code"] as? String)?.lowercased(), keyCodes.contains(code) {
+            return true
+        }
+        if let details = error["details"] as? [[String: Any]] {
+            for detail in details {
+                if let detailReason = (detail["reason"] as? String)?.lowercased(), keyCodes.contains(detailReason) {
+                    return true
+                }
+            }
+        }
+        return false
     }
 
     private static func jsonObject(_ data: Data) -> Any? {

@@ -199,9 +199,21 @@ struct SummaryProviderChecks {
         check(googleBlankIDError == "Google: The model list could not be read.", "Google blank models/ error: \(googleBlankIDError)")
         _ = ScriptedServer.takeExchanges()
 
-        ScriptedServer.expect(400, #"{"error":{"message":"API key not valid for this model"}}"#)
-        let modelScopedError = await failure { _ = try await SummaryModelClient.answer(instructions: "", input: "x", configuration: configuration(.openAI)) }
-        check(modelScopedError == "OpenAI: API key not valid for this model", "HTTP 400 model-scoped denial not misclassified as rejectedKey: \(modelScopedError)")
+        for deniedMessage in [
+            "API key not valid for this model",
+            "API key not valid for the requested model",
+            "Missing API key permissions for this model",
+            "Authentication failed: rate-limit exceeded",
+        ] {
+            ScriptedServer.expect(400, #"{"error":{"message":"\#(deniedMessage)"}}"#)
+            let denialError = await failure { _ = try await SummaryModelClient.answer(instructions: "", input: "x", configuration: configuration(.openAI)) }
+            check(denialError == "OpenAI: \(deniedMessage)", "HTTP 400 non-auth denial not misclassified as rejectedKey: \(denialError)")
+            _ = ScriptedServer.takeExchanges()
+        }
+
+        ScriptedServer.expect(400, #"{"error":{"status":"INVALID_ARGUMENT","message":"Request failed","details":[{"reason":"API_KEY_INVALID"}]}}"#)
+        let structuredInvalidKeyError = await failure { _ = try await SummaryModelClient.answer(instructions: "", input: "x", configuration: configuration(.google)) }
+        check(structuredInvalidKeyError == "Google rejected the API key.", "Structured Google API_KEY_INVALID rejected: \(structuredInvalidKeyError)")
         _ = ScriptedServer.takeExchanges()
     }
 
