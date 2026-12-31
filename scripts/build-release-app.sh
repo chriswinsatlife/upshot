@@ -18,7 +18,8 @@ DERIVED_DATA="${UPSHOT_RELEASE_DERIVED_DATA:-$PROJECT_DIR/.local/release-derived
 BUILD="$(date +%s)"
 
 xcodebuild build -project "$PROJECT_DIR/Upshot.xcodeproj" -scheme Upshot -configuration Release \
-    -destination platform=macOS -derivedDataPath "$DERIVED_DATA" -skipPackagePluginValidation \
+    -destination generic/platform=macOS -derivedDataPath "$DERIVED_DATA" -skipPackagePluginValidation \
+    ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
     CURRENT_PROJECT_VERSION="$BUILD" UPSHOT_BUNDLE_IDENTIFIER=co.chrisyork.upshot \
     UPSHOT_SPARKLE_UPDATES_ENABLED=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO \
     CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO
@@ -26,6 +27,7 @@ xcodebuild build -project "$PROJECT_DIR/Upshot.xcodeproj" -scheme Upshot -config
 APP="$DERIVED_DATA/Build/Products/Release/Upshot.app"
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")" == co.chrisyork.upshot ]]
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Contents/Info.plist")" == "$BUILD" ]]
+for architecture in arm64 x86_64; do lipo "$APP/Contents/MacOS/Upshot" -verify_arch "$architecture"; done
 rm -f "$OUTPUT"
 /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$APP" "$OUTPUT"
 printf 'Built Upshot build %s: %s\n' "$BUILD" "$OUTPUT"

@@ -267,6 +267,9 @@ VERSION="$(plist 'Print :CFBundleShortVersionString')"
 APP_SIGNATURE="$(codesign -d --verbose=2 "$APP" 2>&1)"
 grep -qF "Authority=$SIGNING_IDENTITY" <<< "$APP_SIGNATURE" || fail "The exported app is not signed by $SIGNING_IDENTITY."
 codesign --verify --deep --strict "$APP"
+for architecture in arm64 x86_64; do
+    lipo "$APP/Contents/MacOS/$APP_NAME" -verify_arch "$architecture" || fail "The app was not built for $architecture."
+done
 APP_ENTITLEMENTS="$(codesign -d --entitlements - --xml "$APP" 2>/dev/null)"
 [[ "$APP_ENTITLEMENTS" != *get-task-allow* ]] || fail 'The app has the get-task-allow entitlement.'
 for entitlement in device.audio-input device.camera files.user-selected.read-only; do
