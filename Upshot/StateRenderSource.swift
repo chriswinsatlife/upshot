@@ -4,8 +4,7 @@ enum StateRenderSource {
     private static let locations: [String: [(String, Int)]] = [
         "Upshot/AfterCaptureSettingsSection.swift": [
             ("struct AfterCaptureActionsSection: View {", 3),
-            ("private struct ScreenshotAfterCaptureRow: View {", 25),
-            ("private struct AfterCaptureToggleRow: View {", 50),
+            ("private struct AfterCaptureActionRow: View {", 16),
         ],
         "Upshot/AnnotationBackgroundInspector.swift": [
             ("private enum AnnotationBackgroundFillLibrary: CaseIterable, Hashable {", 4),
@@ -87,8 +86,8 @@ enum StateRenderSource {
             ("struct HotkeyShortcut: Codable, Equatable, Hashable {", 5),
             ("struct Modifiers: OptionSet, Codable, Equatable, Hashable {", 6),
             ("enum CaptureHotkeyAction: String, CaseIterable, Identifiable {", 144),
-            ("AppAlerts.shortcutActionFailed(actionTitle: title, error: error).runModal()", 398),
-            ("enum CaptureHotkeyPreferences {", 405),
+            ("AppAlerts.shortcutActionFailed(actionTitle: title, error: error).runModal()", 400),
+            ("enum CaptureHotkeyPreferences {", 407),
         ],
         "Upshot/CaptureLibraryInspector.swift": [
             ("struct CaptureLibraryInspector: View {", 4),
@@ -209,7 +208,7 @@ enum StateRenderSource {
             ("enum RecordingExportPreferences {", 3),
             ("struct RecordingExportOptionsPopover: View {", 32),
             ("struct RecordingExportResolutionControls: View {", 207),
-            ("struct RecordingExportButton<Label: View>: View {", 257),
+            ("struct RecordingExportButton<Label: View>: View {", 259),
         ],
         "Upshot/RecordingExportSettingsSection.swift": [
             ("struct RecordingExportSettingsSection: View {", 3),
@@ -365,6 +364,11 @@ enum StateRenderSource {
             ("private struct ScrollingCaptureHeightReadout: View {", 263),
             ("enum RenderState: String, CaseIterable {", 289),
         ],
+        "Upshot/SettingsAIPane.swift": [
+            ("struct SettingsAIPane: View {", 3),
+            ("private enum ModelMenuSelection: Hashable {", 17),
+            ("private struct ProviderCredentialKey: Equatable {", 22),
+        ],
         "Upshot/SettingsAdvancedPane.swift": [
             ("struct SettingsAdvancedPane: View {", 3),
         ],
@@ -373,9 +377,9 @@ enum StateRenderSource {
         ],
         "Upshot/SettingsCloudPane.swift": [
             ("struct CloudSettingsPane: View {", 4),
-            ("struct PingResponse: Decodable { let version: String? }", 289),
-            ("private struct WorkerVersionManifest: Decodable {", 313),
-            ("private enum CredentialField: Hashable {", 318),
+            ("struct PingResponse: Decodable { let version: String? }", 273),
+            ("private struct WorkerVersionManifest: Decodable {", 296),
+            ("private enum CredentialField: Hashable {", 300),
         ],
         "Upshot/SettingsGeneralPane.swift": [
             ("struct SettingsGeneralPane: View {", 5),
@@ -400,14 +404,11 @@ enum StateRenderSource {
         ],
         "Upshot/SettingsView.swift": [
             ("enum SettingsTab: String, CaseIterable, Identifiable {", 4),
-            ("final class SettingsNavigation {", 78),
-            ("struct SettingsView: View {", 95),
-            ("private struct SettingsSidebar: View {", 123),
-            ("struct SettingsSearchEntry: Identifiable, Equatable {", 246),
-            ("private struct SettingsDetailView: View {", 332),
-        ],
-        "Upshot/SummarySettingsSection.swift": [
-            ("struct SummarySettingsSection: View {", 3),
+            ("final class SettingsNavigation {", 81),
+            ("struct SettingsView: View {", 108),
+            ("private struct SettingsSidebar: View {", 136),
+            ("struct SettingsSearchEntry: Identifiable, Equatable {", 260),
+            ("private struct SettingsDetailView: View {", 347),
         ],
         "Upshot/TeleprompterOverlayPresenter.swift": [
             ("struct TeleprompterNotchShape: Shape {", 6),
