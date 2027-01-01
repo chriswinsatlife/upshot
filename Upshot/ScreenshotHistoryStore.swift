@@ -372,8 +372,12 @@ final class ScreenshotHistoryStore {
         ])
 
         let wasRecordingProject = item.recordingSessionPath != nil
+        let libraryID = item.recordingSessionPath.map {
+            "recording:\(URL(fileURLWithPath: $0, isDirectory: true).standardizedFileURL.path)"
+        } ?? item.id.uuidString
         items.removeAll { $0.id == item.id }
         saveMetadata()
+        CaptureLibraryIndex.shared.remove(ids: [libraryID])
         if wasRecordingProject {
             RecordingProjectStore.shared.reload()
         }
@@ -387,6 +391,7 @@ final class ScreenshotHistoryStore {
         }
         items.removeAll { $0.recordingSessionPath == standardizedPath }
         saveMetadata()
+        CaptureLibraryIndex.shared.remove(ids: ["recording:\(standardizedPath)"])
     }
 
     @discardableResult

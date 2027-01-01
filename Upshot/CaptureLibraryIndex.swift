@@ -58,6 +58,7 @@ final class CaptureLibraryIndex {
     @ObservationIgnored private var unreadable: Set<String> = []
     @ObservationIgnored private var runner: Task<Void, Never>?
     @ObservationIgnored private var unpublished: [String: CaptureAnalysis] = [:]
+    @ObservationIgnored private var removedIDs: Set<String> = []
     @ObservationIgnored private var publishTask: Task<Void, Never>?
     @ObservationIgnored private var started = false
     @ObservationIgnored private var auditedIdentities: [String: ScreenshotFileIdentity] = [:]
@@ -107,13 +108,26 @@ final class CaptureLibraryIndex {
             defer { loadTask = nil }
             do {
             let loaded = try await store.loadAll()
-            analyses = loaded.current
-            skippedRecordIDs = await store.skippedRecordIDs
-            deferredAnalyses = loaded.deferred
+            var loadedCurrent = loaded.current
+            var loadedDeferred = loaded.deferred
+            if !removedIDs.isEmpty {
+                let stale = removedIDs.filter { loadedCurrent[$0] != nil || loadedDeferred[$0] != nil }
+                for id in removedIDs {
+                    loadedCurrent.removeValue(forKey: id)
+                    loadedDeferred.removeValue(forKey: id)
+                }
+                if !stale.isEmpty {
+                    let idsToRemove = Array(stale)
+                    Task { await store.remove(ids: idsToRemove) }
+                }
+            }
+            analyses = loadedCurrent
+            skippedRecordIDs = (await store.skippedRecordIDs).subtracting(removedIDs)
+            deferredAnalyses = loadedDeferred
             auditedIdentities = loaded.cohort
             isLoaded = true
             revision &+= 1
-            CaptureLibraryModel.shared.indexDidChange(changed: Set(loaded.current.keys))
+            CaptureLibraryModel.shared.indexDidChange(changed: Set(loadedCurrent.keys))
             CaptureSearchCoordinator.scheduleSync()
             if let latestItems { sync(latestItems) } else { CaptureLibraryModel.shared.refresh() }
             } catch {
@@ -152,18 +166,62 @@ final class CaptureLibraryIndex {
         settingsDidChange()
     }
 
+    func remove(ids: [String]) {
+        let unique = Set(ids)
+        guard !unique.isEmpty else { return }
+        removedIDs.formUnion(unique)
+        var removedPublished: Set<String> = []
+        for id in unique {
+            if analyses.removeValue(forKey: id) != nil {
+                removedPublished.insert(id)
+            }
+            unpublished.removeValue(forKey: id)
+            deferredAnalyses.removeValue(forKey: id)
+            skippedRecordIDs.remove(id)
+            latestItemsByID.removeValue(forKey: id)
+        }
+        if let currentItems = latestItems {
+            latestItems = currentItems.filter { !unique.contains($0.id) }
+        }
+        readQueue.removeAll { unique.contains($0.id) }
+        sortQueue.removeAll { unique.contains($0.id) }
+        updateCounts()
+        if !removedPublished.isEmpty {
+            revision &+= 1
+            CaptureLibraryModel.shared.indexDidChange(changed: removedPublished)
+            CaptureSearchCoordinator.scheduleSync()
+        }
+        let idsToRemove = Array(unique)
+        Task { await store.remove(ids: idsToRemove) }
+    }
+
+    private func isCurrentlyLive(_ id: String) -> Bool {
+        !removedIDs.contains(id) && (latestItems == nil || latestItemsByID[id] != nil)
+    }
+
     func sync(_ items: [CaptureLibraryItem]) {
         latestItems = items
         latestItemsByID = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        guard isLoaded else { load(); return }
         let live = Set(items.lazy.map(\.id))
+        removedIDs.subtract(live)
+        guard isLoaded else { load(); return }
 
         if !items.isEmpty {
-            let gone = analyses.keys.filter { !live.contains($0) }
+            let tracked = Set(analyses.keys).union(unpublished.keys).union(deferredAnalyses.keys)
+            let gone = tracked.filter { !live.contains($0) }
             if !gone.isEmpty {
-                for id in gone { analyses[id] = nil }
-                revision &+= 1
-                Task { await store.remove(ids: gone) }
+                var removedPublished = false
+                for id in gone {
+                    if analyses.removeValue(forKey: id) != nil { removedPublished = true }
+                    unpublished.removeValue(forKey: id)
+                    deferredAnalyses.removeValue(forKey: id)
+                    skippedRecordIDs.remove(id)
+                }
+                readQueue.removeAll { gone.contains($0.id) }
+                sortQueue.removeAll { gone.contains($0.id) }
+                if removedPublished { revision &+= 1 }
+                let idsToRemove = Array(gone)
+                Task { await store.remove(ids: idsToRemove) }
             }
         }
         guard UpshotPreferences.libraryAnalyzeCaptures else {
@@ -296,6 +354,10 @@ final class CaptureLibraryIndex {
             await updateHistoricalAttempt(id, state: .failed)
             return true
         }
+        guard isCurrentlyLive(id) else {
+            await store.remove(ids: [id])
+            return true
+        }
         deferredAnalyses[id] = nil
         analyses[id] = accepted
         revision &+= 1
@@ -371,7 +433,12 @@ final class CaptureLibraryIndex {
                     let fileURL = item.fileURL
                     accepted.pixelFingerprint = await Task.detached(priority: .utility) { CaptureImageFingerprint.pixels(at: fileURL) }.value
                 }
+                guard isCurrentlyLive(item.id) else { continue }
                 guard await store.save(accepted, featurePrint: result.featurePrint) else { continue }
+                guard isCurrentlyLive(item.id) else {
+                    await store.remove(ids: [item.id])
+                    continue
+                }
                 if !item.isVideo, accepted.sourceIdentity.map({ auditedIdentities[item.id]?.hasSameContentAttributes(as: $0) }) != true {
                     let payload = CaptureFileMetadataPayload(
                         captureID: item.id,
@@ -388,8 +455,15 @@ final class CaptureLibraryIndex {
                         ScreenshotMetadataWriter.write(payload, to: fileURL)
                     }.value
                     if let identity { accepted.sourceIdentity = identity }
-                    guard accepted.matchesSource(at: fileURL) else { continue }
+                    guard isCurrentlyLive(item.id), accepted.matchesSource(at: fileURL) else {
+                        if !isCurrentlyLive(item.id) { await store.remove(ids: [item.id]) }
+                        continue
+                    }
                     _ = await store.save(accepted, featurePrint: nil)
+                }
+                guard isCurrentlyLive(item.id) else {
+                    await store.remove(ids: [item.id])
+                    continue
                 }
                 unpublished[item.id] = accepted
                 schedulePublish()
@@ -432,12 +506,30 @@ final class CaptureLibraryIndex {
         publishTask?.cancel()
         publishTask = nil
         guard !unpublished.isEmpty else { return }
-        let changed = Set(unpublished.keys)
-        let validated = unpublished.filter { id, analysis in
-            latestItemsByID[id].map { $0.isVideo || $0.thumbnailKey == analysis.fingerprint } ?? true
+        var validated: [String: CaptureAnalysis] = [:]
+        var droppedDeleted: [String] = []
+        for (id, analysis) in unpublished {
+            if removedIDs.contains(id) {
+                droppedDeleted.append(id)
+                continue
+            }
+            if let current = latestItemsByID[id] {
+                if current.isVideo || current.thumbnailKey == analysis.fingerprint {
+                    validated[id] = analysis
+                }
+            } else if latestItems == nil {
+                validated[id] = analysis
+            } else {
+                droppedDeleted.append(id)
+            }
         }
-        analyses.merge(validated) { _, new in new }
         unpublished = [:]
+        if !droppedDeleted.isEmpty {
+            Task { await store.remove(ids: droppedDeleted) }
+        }
+        guard !validated.isEmpty else { return }
+        let changed = Set(validated.keys)
+        analyses.merge(validated) { _, new in new }
         revision &+= 1
         CaptureLibraryModel.shared.indexDidChange(changed: changed)
         CaptureSearchCoordinator.scheduleSync()
@@ -505,6 +597,7 @@ actor CaptureLibraryIndexStore {
         var deferred: [String: CaptureAnalysis] = [:]
         var inferredCount = 0
         var recognitionCount = 0
+        var prunedOrphanCount = 0
         var recognizedIDs: Set<String> = []
         for file in files {
             var recordID = owners[file.lastPathComponent]
@@ -515,6 +608,14 @@ actor CaptureLibraryIndexStore {
                     throw CaptureHistoricalSearchMigration.Failure.incompleteImport
                 }
                 if !analysis.id.hasPrefix("recording:"), repair.history[analysis.id] == nil {
+                    if Self.isTrashedOrphan(analysis, priorRows: priorRows, cohort: cohort, fileManager: manager) {
+                        remove(ids: [analysis.id])
+                        prunedOrphanCount += 1
+                        AppLog.event("library", "capture_library_orphan_pruned", fields: [
+                            "record": AppLog.identifier(analysis.id)
+                        ])
+                        continue
+                    }
                     throw CaptureHistoricalSearchMigration.Failure.incompleteImport
                 }
                 let attributes = try manager.attributesOfItem(atPath: file.path)
@@ -583,9 +684,28 @@ actor CaptureLibraryIndexStore {
         }
         AppLog.event("library", "capture_library_index_reconciled", fields: [
             "current": String(result.count), "inferred_metadata_only": String(inferredCount),
-            "deferred": String(deferred.count), "targeted_recognition": String(recognitionCount), "skipped": String(skippedRecordIDs.count)
+            "deferred": String(deferred.count), "targeted_recognition": String(recognitionCount),
+            "pruned_orphans": String(prunedOrphanCount), "skipped": String(skippedRecordIDs.count)
         ])
         return (result, deferred, cohort?.identities ?? [:])
+    }
+
+    private static func isTrashedOrphan(
+        _ analysis: CaptureAnalysis,
+        priorRows: [String: CaptureHistoricalSearchMigration.PriorSearchRow],
+        cohort: CaptureHistoricalSearchCohort?,
+        fileManager: FileManager
+    ) -> Bool {
+        guard cohort?.identities[analysis.id] == nil,
+              let separator = analysis.fingerprint.lastIndex(of: ":") else {
+            return false
+        }
+        if let prior = priorRows[analysis.id], fileManager.fileExists(atPath: prior.path) {
+            return false
+        }
+        let sourcePath = String(analysis.fingerprint[..<separator])
+        guard !sourcePath.isEmpty else { return false }
+        return !fileManager.fileExists(atPath: sourcePath)
     }
 
     func validateSources(current: [String: CaptureAnalysis], deferred: [String: CaptureAnalysis]) -> (current: [String: CaptureAnalysis], deferred: [String: CaptureAnalysis]) {
@@ -824,6 +944,8 @@ extension CaptureLibraryIndex {
         precondition(UpshotStorage.isRenderingStates)
         analyses = fixtureAnalyses
         deferredAnalyses = fixtureDeferredAnalyses
+        unpublished = [:]
+        removedIDs = []
         readingCaptureIDs = Set(fixtureDeferredAnalyses.compactMap { id, analysis in
             let deferred = analysis.deferredAnalysis
             return (deferred?.automaticRecognitionState ?? deferred?.historicalSearch?.state) == .running ? id : nil
