@@ -95,6 +95,7 @@ final class StateRenderWallpaperView: NSView {
 }
 
 final class StateRenderTitledWindow: NSWindow {
+    var suppressesAutomaticTextFocus = false
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
     override var isKeyWindow: Bool { true }
@@ -106,6 +107,13 @@ final class StateRenderTitledWindow: NSWindow {
     @objc func _hasActiveAppearance() -> Bool { true }
     @objc func _hasActiveAppearanceIgnoringKeyFocus() -> Bool { true }
     @objc func _hasActiveAppearanceForStandardWindowButton(_ button: Int) -> Bool { true }
+
+    override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+        if suppressesAutomaticTextFocus, responder is NSSecureTextField || responder is NSTextView {
+            return super.makeFirstResponder(nil)
+        }
+        return super.makeFirstResponder(responder)
+    }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         super.performKeyEquivalent(with: event) || StateRenderKeyRouting.performEditCommand(event, in: self)
@@ -361,8 +369,11 @@ extension StateRenderStage {
 
     @discardableResult
     func addWindow(_ kind: StateRenderAppWindow, view: AnyView) -> NSWindow {
+        let styleMask: NSWindow.StyleMask = kind == .settings
+            ? [.titled, .closable, .resizable, .fullSizeContentView]
+            : [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
         let window = StateRenderTitledWindow(contentRect: CGRect(origin: .zero, size: kind.contentSize),
-                                             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                                             styleMask: styleMask,
                                              backing: .buffered, defer: false)
         configure(window)
         window.title = kind.title
@@ -370,6 +381,11 @@ extension StateRenderStage {
         window.titlebarAppearsTransparent = false
         window.toolbarStyle = kind == .settings ? .automatic : .unified
         window.hasShadow = true
+        if kind == .settings {
+            window.standardWindowButton(.miniaturizeButton)?.isEnabled = false
+            window.standardWindowButton(.zoomButton)?.isEnabled = false
+            window.suppressesAutomaticTextFocus = !UpshotStorage.isPresentingLiveState
+        }
         let controller = NSHostingController(rootView: Self.rootView(view))
         controller.sizingOptions = []
         window.contentViewController = controller
@@ -378,6 +394,9 @@ extension StateRenderStage {
         window.setContentSize(CGSize(width: kind.contentSize.width, height: kind.contentSize.height + toolbarHeight))
         window.center()
         present(window)
+        if kind == .settings, !UpshotStorage.isPresentingLiveState {
+            window.makeFirstResponder(nil)
+        }
         return window
     }
 

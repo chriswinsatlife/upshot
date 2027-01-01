@@ -102,6 +102,8 @@ struct CloudSettingsPane: View {
             .labelsHidden()
             .font(.dsBody)
             .lineLimit(1)
+            .textContentType(.init(rawValue: ""))
+            .autocorrectionDisabled(true)
             .interfaceFieldChrome()
             .focused($focusedCredentialField, equals: .uploadToken)
             .accessibilityLabel("Upload Token")

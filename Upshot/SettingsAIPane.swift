@@ -257,6 +257,8 @@ struct SettingsAIPane: View {
             .labelsHidden()
             .font(.dsBody)
             .lineLimit(1)
+            .textContentType(.init(rawValue: ""))
+            .autocorrectionDisabled(true)
             .interfaceFieldChrome()
             .accessibilityLabel("\(provider.title) API Key")
             .id("api-key-\(provider.rawValue)-\(keyRevealed)")
