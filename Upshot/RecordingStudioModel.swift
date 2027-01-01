@@ -86,6 +86,7 @@ final class RecordingStudioModel {
                 || oldValue.cursorClickBounce != style.cursorClickBounce
                 || oldValue.cursorClickBounceDuration != style.cursorClickBounceDuration {
                 rebuildPointerTimeline()
+                rebuildPreviewReframe()
                 AppLog.event("recording", "cursor_motion_changed", fields: [
                     "smoothing": style.cursorSmoothing.map { String($0) } ?? "legacy",
                     "stiffness": String(style.cursorSpringStiffnessMultiplier),
@@ -99,7 +100,9 @@ final class RecordingStudioModel {
                 rebuildCameraLayoutTimeline()
             } else if unchangedCamera != style.camera || oldValue.padding != style.padding
                 || oldValue.paddingSides != style.paddingSides
-                || oldValue.cornerRadius != style.cornerRadius {
+                || oldValue.cornerRadius != style.cornerRadius
+                || oldValue.hidesCursor != style.hidesCursor
+                || oldValue.cursorScale != style.cursorScale {
                 rebuildMotionTimeline()
             }
             scheduleProjectSave()
@@ -291,7 +294,13 @@ final class RecordingStudioModel {
     private(set) var motionTimeline = RecordingStudioMotionTimeline.none
     private var reframeFocusTimeline: PointerTimeline?
     private var reframeFocusResolved = false
-    private(set) var subtitleCues: [RecordingSubtitleCue] = []
+    // nil means never transcribed. An explicit empty list survives a round trip
+    // and prevents share summaries from recreating removed speech.
+    private var storedSubtitleCues: [RecordingSubtitleCue]?
+    private(set) var subtitleCues: [RecordingSubtitleCue] {
+        get { storedSubtitleCues ?? [] }
+        set { storedSubtitleCues = newValue }
+    }
     private(set) var subtitleTimeline = SubtitleTimeline.empty
     private(set) var transcriptWords: [RecordingTranscriptWord] = []
     private(set) var karaokeTimeline = KaraokeTimeline.empty
@@ -365,6 +374,29 @@ final class RecordingStudioModel {
     private var cameraMatteTask: Task<Void, Never>?
     private(set) var shareItemID: UUID?
 
+    var canEnhanceMicrophone: Bool {
+        guard replacementAudio == nil, let manifest, manifest.includesMicrophone else { return false }
+        return screenTracks.filter { $0.mediaType == .audio }.count == (manifest.includesSystemAudio ? 2 : 1)
+    }
+
+    var voiceSettings = RecordingVoiceSettings() {
+        willSet {
+            guard isLoaded, !isApplyingDocument, voiceSettings != newValue else { return }
+            let previous = voiceSettings
+            registerUndo("Microphone processing") { $0.voiceSettings = previous }
+        }
+        didSet {
+            guard voiceSettings != oldValue else { return }
+            updatePlaybackVolume()
+            scheduleProjectSave()
+        }
+    }
+
+    private var microphoneProcessing: RecordingMicrophoneProcessing? {
+        guard canEnhanceMicrophone else { return nil }
+        return RecordingMicrophoneProcessing(settings: voiceSettings, manifest: manifest)
+    }
+
     var audioVolume: CGFloat = 1 {
         didSet {
             updatePlaybackVolume()
@@ -381,7 +413,8 @@ final class RecordingStudioModel {
             recordingVolume: Double(audioVolume),
             clips: audioClips,
             trackIDs: playbackClipTrackIDs,
-            clipTimeline: replacementAudio == nil ? clipTimeline : nil
+            clipTimeline: replacementAudio == nil ? clipTimeline : nil,
+            microphone: microphoneProcessing
         )
     }
 
@@ -781,7 +814,7 @@ final class RecordingStudioModel {
         showsSpeedBadge = document.showsSpeedBadge ?? false
         speedBadgePlacement = document.speedBadgePlacement ?? .topRight
         showsSubtitles = document.showsSubtitles ?? true
-        subtitleCues = document.subtitleCues ?? []
+        storedSubtitleCues = document.subtitleCues
         subtitleTimeline = SubtitleTimeline(cues: subtitleCues)
         transcriptWords = document.subtitleWords ?? []
         karaokeTimeline = KaraokeTimeline(cues: subtitleCues, words: transcriptWords)
@@ -792,6 +825,7 @@ final class RecordingStudioModel {
         exportAspectMode = document.exportAspectContentMode
         videoCropRect = document.normalizedVideoCropRect
         audioExportFormat = document.audioExportFormatValue
+        voiceSettings = document.voiceSettings ?? RecordingVoiceSettings()
         audioVolume = CGFloat(RecordingAudioGain.normalized(document.audioVolume ?? 1))
     }
 
@@ -875,7 +909,7 @@ final class RecordingStudioModel {
         audioClips.removeAll()
         audioTracksByFile.removeAll()
         overlayImages.removeAll()
-        subtitleCues.removeAll()
+        storedSubtitleCues = nil
         transcriptWords.removeAll()
         subtitleTimeline = .empty
         karaokeTimeline = .empty
@@ -2571,7 +2605,7 @@ final class RecordingStudioModel {
             showsSpeedBadge: showsSpeedBadge ? true : nil,
             speedBadgePlacement: speedBadgePlacement == .topRight ? nil : speedBadgePlacement,
             showsSubtitles: showsSubtitles,
-            subtitleCues: subtitleCues.isEmpty ? nil : subtitleCues,
+            subtitleCues: storedSubtitleCues,
             subtitleWords: transcriptWords.isEmpty ? nil : transcriptWords,
             subtitleStyle: subtitleStyle,
             exportAspect: exportAspect,
@@ -2583,6 +2617,7 @@ final class RecordingStudioModel {
             replacementAudioDisplayName: replacementAudio?.displayName,
             audioExportFormat: audioExportFormat,
             audioVolume: Double(audioVolume),
+            voiceSettings: voiceSettings.enabled ? voiceSettings : nil,
             cameraSource: cameraSource
         )
     }
@@ -2891,6 +2926,7 @@ final class RecordingStudioModel {
                     localeIdentifier: selectedLocale
                 )
                 guard !Task.isCancelled else { return }
+                self?.transcriptionTask = nil
                 self?.applyTranscription(transcript)
                 AppLog.event("recording", "transcription_completed", fields: [
                     "operation_id": operationID,
@@ -2913,25 +2949,40 @@ final class RecordingStudioModel {
     }
 
     private func applyTranscription(_ transcript: RecordingTranscript) {
-        subtitleCues = transcript.cues
-        subtitleTimeline = SubtitleTimeline(cues: transcript.cues)
-        transcriptWords = transcript.words
-        karaokeTimeline = KaraokeTimeline(cues: transcript.cues, words: transcript.words)
-        showsSubtitles = !transcript.cues.isEmpty
-        transcriptionCompleted = true
-        transcriptionState = .idle
-        updateActiveTranscriptWord()
-        scheduleProjectSave()
+        replaceTranscription(
+            cues: transcript.cues, words: transcript.words, visible: !transcript.cues.isEmpty,
+            completed: true, actionName: "Transcribe Audio"
+        )
     }
 
     func removeTranscription() {
-        transcriptionCompleted = false
-        subtitleCues = []
-        subtitleTimeline = .empty
-        transcriptWords = []
-        karaokeTimeline = .empty
-        activeTranscriptWordIndex = nil
+        replaceTranscription(cues: [], words: [], visible: showsSubtitles, completed: false, actionName: "Remove Subtitles")
+    }
+
+    private func replaceTranscription(
+        cues: [RecordingSubtitleCue]?, words: [RecordingTranscriptWord],
+        visible: Bool, completed: Bool, actionName: String
+    ) {
+        transcriptionTask?.cancel()
+        transcriptionTask = nil
+        let previous = storedSubtitleCues
+        let previousWords = transcriptWords
+        let wasVisible = showsSubtitles
+        let wasCompleted = transcriptionCompleted
+        registerUndo(actionName) { target in
+            target.replaceTranscription(
+                cues: previous, words: previousWords, visible: wasVisible,
+                completed: wasCompleted, actionName: actionName
+            )
+        }
+        storedSubtitleCues = cues
+        subtitleTimeline = SubtitleTimeline(cues: subtitleCues)
+        transcriptWords = words
+        karaokeTimeline = KaraokeTimeline(cues: subtitleCues, words: words)
+        showsSubtitles = visible
+        transcriptionCompleted = completed
         transcriptionState = .idle
+        updateActiveTranscriptWord()
         scheduleProjectSave()
     }
 
@@ -3028,6 +3079,7 @@ final class RecordingStudioModel {
             subtitleCues,
             words: transcriptWords,
             cutRanges: merged,
+            previous: clipTimeline,
             surviving: next
         )
         if updatedCues != subtitleCues {
@@ -3060,6 +3112,7 @@ final class RecordingStudioModel {
         _ cues: [RecordingSubtitleCue],
         words: [RecordingTranscriptWord],
         cutRanges: [ClosedRange<TimeInterval>],
+        previous: RecordingClipTimeline,
         surviving timeline: RecordingClipTimeline
     ) -> [RecordingSubtitleCue] {
         guard !words.isEmpty, !cues.isEmpty else { return cues }
@@ -3076,15 +3129,17 @@ final class RecordingStudioModel {
             let nextCueStart = position < byStart.count - 1
                 ? result[byStart[position + 1]].start
                 : .infinity
-            result[index].text = words
-                .filter { word in
-                    word.start >= cue.start - 0.001
-                        && word.start < nextCueStart - 0.001
-                        && timeline.editorTime(forSourceTime: word.midpoint) != nil
-                }
-                .map(\.text)
-                .joined()
-                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let original = words.filter {
+                $0.start >= cue.start - 0.001 && $0.start < min(nextCueStart, cue.end) - 0.001
+            }
+            let before = original.filter { previous.editorTime(forSourceTime: $0.midpoint) != nil }
+            let after = before.filter { timeline.editorTime(forSourceTime: $0.midpoint) != nil }
+            guard before.count != after.count else { continue }
+            // A cut must never restore words the user corrected or erased.
+            // If the edit cannot be aligned safely, withhold the partial caption.
+            result[index].text = RecordingHandoff.captionAfterCut(
+                text: cue.text, original: original, before: before, after: after
+            )
         }
         return result
     }
@@ -3370,6 +3425,7 @@ final class RecordingStudioModel {
         configuration.deliveryOptions = exportDeliveryOptions
         if !includesGIF { configuration.deliveryOptions.format = .video }
         configuration.sourcePixelScale = manifest?.pixelScale ?? 1
+        configuration.microphone = microphoneProcessing
         configuration.recordedAudioTrackNames = [
             manifest?.includesSystemAudio == true ? "System Audio" : nil,
             manifest?.includesMicrophone == true ? "Microphone" : nil
@@ -3393,6 +3449,7 @@ final class RecordingStudioModel {
             showsCamera: showsCameraLayer,
             cameraAspect: cameraVideoAspect,
             layoutTimeline: cameraLayoutTimeline,
+            pointer: pointerTimeline.location(at:),
             cues: zoomEnabled ? zoomCues : [],
             capture: pointerCapture,
             clipTimeline: clipTimeline,
@@ -3618,7 +3675,8 @@ final class RecordingStudioModel {
             replacementURL: replacementAudio?.url,
             format: audioExportFormat,
             volume: Double(audioVolume),
-            monoAudio: exportDeliveryOptions.monoAudio
+            monoAudio: exportDeliveryOptions.monoAudio,
+            microphone: microphoneProcessing
         )
         let suggestedFileName = audioExportSuggestedFileName
         let dockProgressID = DockExportProgressCoordinator.shared.start()
@@ -3767,7 +3825,7 @@ final class RecordingStudioModel {
             do {
                 let result = try await CloudUploader.shared.upload(
                     itemID: itemID, fileURL: uploadURL, title: options.trimmedTitleOrNil,
-                    socialEnabled: options.socialEnabled, notes: options.trimmedNotesOrNil,
+                    socialEnabled: options.socialEnabled, password: options.password, notes: options.trimmedNotesOrNil,
                     exportConfiguration: configuration, renderedDocument: sharingDocument,
                     onExportProgress: { [weak self] progress in
                         Task { @MainActor [weak self] in

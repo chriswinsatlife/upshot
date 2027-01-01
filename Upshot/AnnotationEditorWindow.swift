@@ -437,7 +437,7 @@ struct AnnotationEditorWindow: View {
                     itemID: UUID(),
                     fileURL: resultURL,
                     title: options.trimmedTitleOrNil,
-                    socialEnabled: options.socialEnabled
+                    socialEnabled: options.socialEnabled, password: options.password
                 )
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(result.url, forType: .string)

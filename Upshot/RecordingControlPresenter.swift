@@ -65,7 +65,7 @@ struct RecordingSessionControls: View {
             ) {
                 RecordingPenPresenter.toggleLivePen()
             }
-            .disabled(manager.state != .recording)
+            .disabled(manager.state != .recording || manager.recordsDeviceScreen)
 
             InterfaceToolbarButton(
                 "Clear pen annotations",

@@ -104,6 +104,9 @@ struct StudioCameraLayoutPicker: View {
                     }
                 }
 
+                InterfaceToggleRow("Keep cursor clear during zoom", isOn: $model.style.camera.avoidsCursor)
+                    .help("Move the picture-in-picture camera away from the cursor and loupe during zooms.")
+
                 InterfaceToggleRow("Camera reacts to zoom", isOn: Binding(
                     get: { model.style.camera.shrinksDuringZoom },
                     set: {

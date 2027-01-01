@@ -21,13 +21,10 @@ export function getAuthor(): Author | null {
 }
 
 export async function getUploadById(id: string): Promise<Upload | null> {
-  const find = () => db.query.uploads.findFirst({ where: eq(uploads.id, id) });
-  // A share page can be the first request after an update, before any API
-  // call has added the new columns.
-  const row = await find().catch(async () => {
-    await ensureSchema();
-    return find();
-  });
+  // Migrate generated-code shares before reading the new access column,
+  // including deployments where the SQL migration already added it as link.
+  await ensureSchema();
+  const row = await db.query.uploads.findFirst({ where: eq(uploads.id, id) });
 
   if (!row) return null;
 
@@ -86,6 +83,7 @@ async function applySchema(): Promise<Array<string>> {
         if (!(await columnNames()).has(name)) throw error;
       }
     }
+    return names;
   };
 
   await env.DB.exec(
@@ -95,7 +93,7 @@ async function applySchema(): Promise<Array<string>> {
     "CREATE INDEX IF NOT EXISTS idx_uploads_created_at ON uploads(created_at DESC)",
   );
 
-  await addColumns("uploads", [
+  const uploadColumns = await addColumns("uploads", [
     ["media_type", "TEXT NOT NULL DEFAULT 'image'"],
     ["duration", "REAL"],
     ["title", "TEXT"],
@@ -112,6 +110,17 @@ async function applySchema(): Promise<Array<string>> {
     ["settings", "TEXT"],
     ["audio_key", "TEXT"],
   ]);
+
+  if (uploadColumns.has("access_hash")) {
+    // The desktop app previously reserved 32-character IDs for private shares.
+    // Consume the legacy verifier once so an owner can later rotate it or
+    // change access without a cold start undoing their selection.
+    await env.DB.prepare(
+      `UPDATE uploads SET access = 'password',
+       password_hash = 'code:' || coalesce(access_hash, ''), access_hash = NULL
+       WHERE length(id) = 32 AND password_hash IS NULL`,
+    ).run();
+  }
 
   await env.DB.exec(
     "CREATE TABLE IF NOT EXISTS comments (id TEXT PRIMARY KEY, upload_id TEXT NOT NULL, viewer_id TEXT NOT NULL, author_name TEXT NOT NULL, author_avatar TEXT, text TEXT NOT NULL, timestamp REAL, created_at TEXT NOT NULL DEFAULT (datetime('now')))",
@@ -161,6 +170,16 @@ async function applySchema(): Promise<Array<string>> {
     "CREATE INDEX IF NOT EXISTS idx_attempts_key ON attempts(key)",
   );
 
+  await env.DB.batch([
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS watch_sessions (
+      upload_id TEXT NOT NULL REFERENCES uploads(id) ON DELETE CASCADE,
+      session_id TEXT NOT NULL, watched INTEGER NOT NULL DEFAULT 0,
+      clicked INTEGER NOT NULL DEFAULT 0, started TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY(upload_id, session_id))`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS video_actions (
+      upload_id TEXT PRIMARY KEY REFERENCES uploads(id) ON DELETE CASCADE,
+      label TEXT NOT NULL, url TEXT NOT NULL)`),
+  ]);
   return applied;
 }
 

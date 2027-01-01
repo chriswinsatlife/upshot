@@ -4,8 +4,25 @@ import { EditableTitle } from "./editable-title";
 import { MoreMenu } from "./more-menu";
 import { ShareMenu } from "./share-menu";
 import type { ManageTab } from "./rail";
+import { Button } from "@/kobra/ui/button";
+import { useEngagement } from "@/lib/use-engagement";
 import { formatTimeAgo, formatViews } from "@/lib/format";
 import { useShare } from "@/lib/use-share";
+
+function RecordingAction() {
+  const { item, isOwner } = useShare();
+  const { action, click } = useEngagement(item.id, !isOwner);
+  if (!action) return null;
+  return (
+    <Button
+      nativeButton={false}
+      render={<a href={action.url} target="_blank" rel="noopener noreferrer" />}
+      onClick={click}
+    >
+      {action.label}
+    </Button>
+  );
+}
 
 export function ShareHeader({
   onManage,
@@ -19,6 +36,7 @@ export function ShareHeader({
     <header className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 ps-5 pe-4 pt-4 pb-3">
       <EditableTitle />
       <div className="row-span-2 flex items-center gap-2">
+        {item.kind === "video" ? <RecordingAction /> : null}
         <MoreMenu onManage={onManage} />
         <DownloadMenu />
         <ShareMenu onManageAccess={() => onManage("access")} />

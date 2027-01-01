@@ -58,6 +58,7 @@ nonisolated final class RecordingAudioExporter: @unchecked Sendable {
         let format: RecordingAudioFormat
         var volume: Double = 1
         var monoAudio = false
+        var microphone: RecordingMicrophoneProcessing?
     }
 
     enum ExportError: LocalizedError {
@@ -111,7 +112,8 @@ nonisolated final class RecordingAudioExporter: @unchecked Sendable {
         output.audioMix = RecordingAudioGain.makeMix(
             tracks: tracks,
             volume: configuration.volume,
-            clipTimeline: configuration.replacementURL == nil ? timeline : nil
+            clipTimeline: configuration.replacementURL == nil ? timeline : nil,
+            microphone: configuration.replacementURL == nil ? configuration.microphone : nil
         )
         output.alwaysCopiesSampleData = false
         reader.add(output)

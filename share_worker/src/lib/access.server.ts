@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { and, count, eq, gt, lt } from "drizzle-orm";
 import { env } from "cloudflare:workers";
 import type { Upload } from "@/db/schema";
@@ -75,6 +76,17 @@ export async function passwordMatches(
   password: string,
   stored: string | null,
 ): Promise<boolean> {
+  // Only random 128-bit codes issued by the Mac app use this format.
+  // Owner-chosen passwords continue to use the salted password verifier.
+  if (stored?.startsWith("code:")) {
+    const code = password.trim().toLowerCase();
+    if (!/^[a-f0-9]{32}$/.test(code) || !/^code:[a-f0-9]{64}$/.test(stored))
+      return false;
+    return timingSafeEqual(
+      createHash("sha256").update(code).digest(),
+      Buffer.from(stored.slice(5), "hex"),
+    );
+  }
   const [salt, expected] = stored?.split(":") ?? [];
   if (!salt || !expected) return false;
   const actual = await derive(password, salt);
@@ -98,14 +110,17 @@ function passwordCookieName(id: string): string {
 }
 
 export async function passwordCookie(upload: Upload): Promise<string> {
+  const maxAge = upload.passwordHash?.startsWith("code:")
+    ? 8 * 60 * 60
+    : PASSWORD_MAX_AGE;
   return cookieHeader(
     passwordCookieName(upload.id),
     await signValue({
       id: upload.id,
       version: await passwordVersion(upload),
-      exp: secondsFromNow(PASSWORD_MAX_AGE),
+      exp: secondsFromNow(maxAge),
     }),
-    PASSWORD_MAX_AGE,
+    maxAge,
   );
 }
 

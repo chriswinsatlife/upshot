@@ -49,6 +49,7 @@ nonisolated struct ZoomCue: Identifiable, Codable, Equatable, Sendable {
     var isEnabled: Bool
     var isImplicit: Bool
     var skipsEasing: Bool
+    var usesLoupe = false
 
     init(
         id: UUID = UUID(),
@@ -89,6 +90,7 @@ nonisolated struct ZoomCue: Identifiable, Codable, Equatable, Sendable {
         case isEnabled
         case isImplicit
         case skipsEasing
+        case usesLoupe
     }
 
     init(from decoder: any Decoder) throws {
@@ -104,6 +106,7 @@ nonisolated struct ZoomCue: Identifiable, Codable, Equatable, Sendable {
         boundsBias = Self.unit(try container.decodeIfPresent(Double.self, forKey: .boundsBias) ?? 0.25)
         isEnabled = try container.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? true
         isImplicit = try container.decodeIfPresent(Bool.self, forKey: .isImplicit) ?? false
+        usesLoupe = try container.decodeIfPresent(Bool.self, forKey: .usesLoupe) ?? false
         skipsEasing = try container.decodeIfPresent(Bool.self, forKey: .skipsEasing) ?? false
     }
 
@@ -118,6 +121,7 @@ nonisolated struct ZoomCue: Identifiable, Codable, Equatable, Sendable {
         try container.encode(Self.unit(boundsBias), forKey: .boundsBias)
         try container.encode(isEnabled, forKey: .isEnabled)
         try container.encode(isImplicit, forKey: .isImplicit)
+        if usesLoupe { try container.encode(true, forKey: .usesLoupe) }
         try container.encode(skipsEasing, forKey: .skipsEasing)
     }
 
@@ -276,6 +280,8 @@ nonisolated struct ViewportTimeline: Sendable {
         zoomMotion: RecordingZoomMotionSettings? = nil,
         visibleFractionAtTime: ((TimeInterval, Double) -> CGSize)? = nil
     ) -> ViewportTimeline {
+        // Loupes magnify a local region without moving the entire screen.
+        let cues = cues.filter { !$0.usesLoupe }
         let visible = VisibleFraction(visibleFraction)
         let duration = clipTimeline.duration
         guard duration.isFinite, duration > 0 else { return .identity }
@@ -506,7 +512,7 @@ nonisolated struct ViewportTimeline: Sendable {
 
     /// User-authored intent wins over generic behavior. Within the same class,
     /// the most recently started active cue wins deterministically.
-    private static func activeCue(
+    static func activeCue(
         at time: TimeInterval,
         cues: [ZoomCue]
     ) -> ZoomCue? {

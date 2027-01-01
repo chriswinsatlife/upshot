@@ -169,6 +169,7 @@ enum RecordingSessionRenderer {
             showsCamera: style.camera.isVisible,
             cameraAspect: cameraAspect ?? RecordingCameraLayoutResolver.defaultCameraAspect,
             layoutTimeline: cameraLayoutTimeline,
+            pointer: { pointerTimeline?.location(at: $0) },
             cues: zoomEnabled ? zoomCues : [],
             capture: capture,
             clipTimeline: clipTimeline,
@@ -236,6 +237,7 @@ enum RecordingSessionRenderer {
         configuration.deliveryOptions = RecordingExportOptionStore.load(from: session.directoryURL) ?? RecordingExportDeliveryOptions()
         configuration.deliveryOptions.format = .video
         configuration.sourcePixelScale = manifest?.pixelScale ?? 1
+        configuration.microphone = RecordingMicrophoneProcessing(settings: document?.voiceSettings, manifest: manifest)
         configuration.recordedAudioTrackNames = [
             manifest?.includesSystemAudio == true ? "System Audio" : nil,
             manifest?.includesMicrophone == true ? "Microphone" : nil

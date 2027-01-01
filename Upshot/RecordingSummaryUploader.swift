@@ -13,15 +13,14 @@ nonisolated enum RecordingSummaryUploader {
     static func uploadSummary(
         uploadID: String,
         uploadedFileURL: URL,
-        session: RecordingSession?,
-        isEditedCut: Bool,
+        narration: CloudSidecarUploader.Narration,
         configuration: SummaryConfiguration,
         creds: CloudCredentials
     ) async {
         let started = ContinuousClock.now
         var fields = ["provider": configuration.provider.rawValue, "model": configuration.model]
         do {
-            guard let transcript = try await transcript(uploadedFileURL: uploadedFileURL, session: session, isEditedCut: isEditedCut) else {
+            guard let transcript = try await transcript(uploadedFileURL: uploadedFileURL, narration: narration) else {
                 AppLog.event("recording", "share_summary_skipped", fields: fields.merging(["reason": "no_speech"]) { $1 })
                 return
             }
@@ -48,16 +47,28 @@ nonisolated enum RecordingSummaryUploader {
         }
     }
 
-    private static func transcript(uploadedFileURL: URL, session: RecordingSession?, isEditedCut: Bool) async throws -> String? {
-        if let session, let written = CloudSidecarUploader.transcriptText(session: session, isEditedCut: isEditedCut) {
-            return spoken(written)
-        }
-        do {
-            let transcript = try await RecordingTranscriptionService.transcribe(screenMovieURL: uploadedFileURL)
-            return spoken(transcript.cues.map(\.text).joined(separator: "\n"))
-        } catch RecordingTranscriptionService.TranscriptionError.noNarrationTrack {
+    private static func transcript(
+        uploadedFileURL: URL,
+        narration: CloudSidecarUploader.Narration
+    ) async throws -> String? {
+        let handoff: RecordingHandoff
+        switch narration {
+        case .omitted:
             return nil
+        case .captions(let saved):
+            handoff = saved
+        case .transcribeMovie:
+            do {
+                let transcript = try await RecordingTranscriptionService.transcribe(screenMovieURL: uploadedFileURL)
+                guard let generated = RecordingHandoff(cues: transcript.cues, words: [], timeline: nil) else {
+                    return nil
+                }
+                handoff = generated
+            } catch RecordingTranscriptionService.TranscriptionError.noNarrationTrack {
+                return nil
+            }
         }
+        return spoken(handoff.completedCues.map(\.text).joined(separator: "\n"))
     }
 
     private static func spoken(_ text: String) -> String? {

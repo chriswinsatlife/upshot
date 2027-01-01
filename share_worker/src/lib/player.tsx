@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 
 interface Player {
   attach: (element: HTMLVideoElement | null) => void;
+  element: () => HTMLVideoElement | null;
   time: () => number;
   seek: (seconds: number, play?: boolean) => void;
   pause: () => void;
@@ -23,7 +24,7 @@ const TIME_EVENTS = ["timeupdate", "seeking", "seeked", "loadedmetadata"];
 function createPlayer(): Player {
   let video: HTMLVideoElement | null = null;
   let detach: (() => void) | null = null;
-  let pending: number | null = null;
+  let pending: { seconds: number; play: boolean } | null = null;
   const listeners = new Set<() => void>();
   const notify = () => {
     for (const listener of listeners) listener();
@@ -34,11 +35,15 @@ function createPlayer(): Player {
       detach?.();
       detach = null;
       video = element;
+      notify();
       if (!element) return;
       for (const event of TIME_EVENTS) element.addEventListener(event, notify);
       const applyPending = () => {
-        if (pending !== null) element.currentTime = pending;
+        if (!pending) return;
+        const { seconds, play } = pending;
         pending = null;
+        element.currentTime = seconds;
+        if (play) void element.play().catch(() => undefined);
       };
       element.addEventListener("loadedmetadata", applyPending);
       if (element.readyState >= 1) applyPending();
@@ -49,17 +54,21 @@ function createPlayer(): Player {
         element.removeEventListener("loadedmetadata", applyPending);
       };
     },
-    time: () => pending ?? video?.currentTime ?? 0,
+    element: () => video,
+    time: () => pending?.seconds ?? video?.currentTime ?? 0,
     seek(seconds, play = false) {
       if (!video || video.readyState < 1) {
-        pending = seconds;
+        pending = { seconds, play };
         notify();
         return;
       }
       video.currentTime = seconds;
       if (play) void video.play().catch(() => undefined);
     },
-    pause: () => video?.pause(),
+    pause() {
+      if (pending) pending.play = false;
+      video?.pause();
+    },
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);

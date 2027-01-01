@@ -4,7 +4,7 @@ const CORS_HEADERS = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
   "access-control-allow-headers":
-    "Authorization, Content-Type, Content-Length, Range, X-Filename, X-Media-Type, X-Width, X-Height, X-Duration, X-Title",
+    "Authorization, Content-Type, Content-Length, Range, X-Filename, X-Media-Type, X-Width, X-Height, X-Duration, X-Title, X-Social-Enabled, X-Access-Hash",
 } as const;
 
 export function withCors(response: Response): Response {
@@ -25,7 +25,9 @@ export function json(
   init: ResponseInit | number = {},
 ): Response {
   const responseInit = typeof init === "number" ? { status: init } : init;
-  return withCors(Response.json(body, responseInit));
+  const headers = new Headers(responseInit.headers);
+  headers.set("cache-control", "private, no-store");
+  return withCors(Response.json(body, { ...responseInit, headers }));
 }
 
 export function optionsResponse(): Response {

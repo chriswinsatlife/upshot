@@ -24,7 +24,7 @@ final class RecordingAreaHighlightPresenter {
 
     func show(source: ScreenRecordingSource) {
         hide()
-        guard UpshotPreferences.recordingDimOutsideArea else { return }
+        guard source.deviceID == nil, UpshotPreferences.recordingDimOutsideArea else { return }
         self.source = source
         if case .area(let display, let rect) = source.kind,
            let screen = ActiveDisplayResolver.screen(for: display.displayID) {
@@ -130,6 +130,7 @@ final class RecordingAreaHighlightPresenter {
 extension ScreenRecordingSource {
     var liveRecordingRect: CGRect {
         switch kind {
+        case .device: return .zero
         case .fullscreen(let display):
             return ActiveDisplayResolver.screen(for: display.displayID)?.frame ?? Self.appKitRect(display.frame)
         case .area(_, let rect):

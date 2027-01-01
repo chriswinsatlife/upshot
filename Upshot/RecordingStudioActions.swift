@@ -90,8 +90,47 @@ struct StudioActionFooter: View {
             }
 
             exportButton
+                .contextMenu {
+                    Button("Save Written Walkthrough…") { saveWalkthrough() }
+                        .disabled(!includesNarration || model.subtitleCues.isEmpty)
+                }
         }
         .buttonStyle(.interfaceAction)
+    }
+
+    private var includesNarration: Bool {
+        RecordingHandoff.includesNarration(
+            replaced: model.replacementAudio != nil, volume: Double(model.audioVolume),
+            removeAudio: model.exportSettings.removeAudio
+        )
+    }
+
+    private var handoff: RecordingHandoff? {
+        guard includesNarration else { return nil }
+        return RecordingHandoff(cues: model.subtitleCues, words: model.transcriptWords, timeline: model.clipTimeline)
+    }
+
+    private var suggestedShareTitle: String {
+        let name = model.projectDisplayName
+        guard let session = model.session, session.loadProjectMetadata()?.displayName == nil,
+              RecordingHandoff.hasAutomaticName(name) else { return name }
+        return handoff?.title ?? name
+    }
+
+    private func saveWalkthrough() {
+        guard let handoff else {
+            let alert = NSAlert()
+            alert.messageText = "No transcript remains in the selected clips."
+            alert.runModal()
+            return
+        }
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = model.projectDisplayName + ".md"
+        panel.begin { response in
+            guard response == .OK, let url = panel.url else { return }
+            do { try handoff.guide.write(to: url, atomically: true, encoding: .utf8) }
+            catch { NSAlert(error: error).runModal() }
+        }
     }
 
     private var exportButton: some View {
@@ -129,7 +168,7 @@ struct StudioActionFooter: View {
         .disabled(!model.isLoaded)
         .popover(isPresented: $isShareOptionsPresented, arrowEdge: .top) {
             CloudUploadOptionsPopover(
-                suggestedTitle: model.projectDisplayName,
+                suggestedTitle: suggestedShareTitle,
                 publishedPreviewURL: model.shareItemID.flatMap { CloudUploader.shared.uploadedPreviewURLs[$0] },
                 publishedShareURL: model.shareItemID.flatMap { CloudUploader.shared.uploadedURLs[$0] },
                 allowsNotes: true,
